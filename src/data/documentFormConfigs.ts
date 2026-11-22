@@ -126,6 +126,14 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
     defaultCustomTermTitle: 'Minimum Order Quantity',
     defaultCustomTermDesc: 'The buyer agrees to maintain a minimum order quantity (MOQ) of 500 units per quarter to sustain the discounted unit pricing.'
   },
+  'equipments-machinery-lease': {
+    id: 'equipments-machinery-lease',
+    title: 'Equipment & Machinery Lease Agreement',
+    isUnilateral: false,
+    firstPartyRole: 'Owner',
+    secondPartyRole: 'User',
+    coreSectionTitle: 'Equipment & Machinery Lease Terms'
+  },
   'name-change-affidavit': {
     id: 'name-change-affidavit',
     title: 'Name Change Affidavit',

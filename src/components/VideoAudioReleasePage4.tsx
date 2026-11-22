@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, X, Check } from 'lucide-react';
 import { WhiteSelect } from './WhiteSelect';
 import { TopicHeader } from './TopicHeader';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -326,12 +327,12 @@ export const VideoAudioReleasePage4: React.FC<VideoAudioReleasePage4Props> = ({
             Write details (shoot / recording date, place, topic, or title){' '}
             <span className="text-red-500">*</span>
           </label>
-          <textarea
-            rows={2}
+          <AutoExpandTextarea
+            minRows={2}
             value={value.mediaDetails}
             onChange={(e) => update('mediaDetails', e.target.value)}
             placeholder="e.g. Recorded on 20 Nov 2026 at Studio Mumbai — Product Interview & Reels"
-            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
       </div>

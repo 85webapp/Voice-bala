@@ -43,3 +43,105 @@
     animation: none;
   }
 }
+
+.topic-taper-divider {
+  position: relative;
+}
+
+.topic-taper-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(203, 213, 225, 0.35) 0%,
+    rgba(148, 163, 184, 0.85) 50%,
+    rgba(203, 213, 225, 0.35) 100%
+  );
+  clip-path: polygon(0% 42%, 50% 0%, 100% 42%, 100% 58%, 50% 100%, 0% 58%);
+}
+
+:root {
+  color-scheme: light;
+}
+
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"] {
+  color-scheme: light;
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  color-scheme: light;
+  cursor: pointer;
+}
+
+@keyframes agent-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes agent-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+  75% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes agent-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes eq-pulse {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-agent-bob {
+  animation: agent-bob 2.8s ease-in-out infinite;
+}
+
+.animate-agent-wave {
+  transform-box: fill-box;
+  transform-origin: bottom right;
+  animation: agent-wave 1.8s ease-in-out infinite;
+}
+
+.animate-agent-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: agent-blink 4s ease-in-out infinite;
+}
+
+.animate-eq-bar {
+  transform-origin: bottom;
+  animation: eq-pulse 0.75s ease-in-out infinite;
+}

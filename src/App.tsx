@@ -15,6 +15,7 @@ import { MenuView } from './components/MenuView';
 import { ProfileModal } from './components/ProfileModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
+import { AgentWelcomeModal } from './components/AgentWelcomeModal';
 import { ServiceFormView } from './components/ServiceFormView';
 import { GstRegistrationWizard } from './components/GstRegistrationWizard';
 import { UdyamRegistrationWizard } from './components/UdyamRegistrationWizard';
@@ -77,6 +78,7 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isAgentWelcomeOpen, setIsAgentWelcomeOpen] = useState(false);
   const [isSupportPageOpen, setIsSupportPageOpen] = useState(false);
   const [isCheckStepsOpen, setIsCheckStepsOpen] = useState(false);
 
@@ -149,11 +151,17 @@ export default function App() {
   };
 
   const handleLoginSuccess = (loginData: Partial<UserProfile>) => {
-    setProfile((prev) => ({
-      ...prev,
+    const nextProfile: UserProfile = {
+      ...profile,
       ...loginData,
       isLoggedIn: true
-    }));
+    };
+    setProfile(nextProfile);
+    // Persist synchronously before opening AgentWelcomeModal so voice engine immediately reads gender & name
+    try {
+      localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
+    } catch {}
+    setIsAgentWelcomeOpen(true);
   };
 
   const openDocumentWizard = (doc: LegalDocument) => {
@@ -249,11 +257,15 @@ export default function App() {
               return <CommercialNocWizardView {...commonProps} />;
             }
 
-            // 3. Rent & Lease Agreements (Rent Agreement, Commercial/Equipment Lease - MTA Compliant)
+            // 3. Rent & Lease Agreements (Real Estate Rent / Tenancy — Exclude Equipment & Machinery Lease)
+            const isEquipmentOrMachinery = lowerTitle.includes('equipment') || lowerTitle.includes('machinery');
             if (
-              /\brent\b/.test(lowerTitle) ||
-              /\b(sub-?lease|lease)\b/.test(lowerTitle) ||
-              /\btenancy\b/.test(lowerTitle)
+              !isEquipmentOrMachinery &&
+              (
+                /\brent\b/.test(lowerTitle) ||
+                /\b(sub-?lease|lease)\b/.test(lowerTitle) ||
+                /\btenancy\b/.test(lowerTitle)
+              )
             ) {
               return <RentLeaseWizardView {...commonProps} />;
             }
@@ -438,9 +450,9 @@ export default function App() {
                           setIsSupportPageOpen(true);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803d] group-hover:bg-[#166534] hover:bg-[#166534] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803d] group-hover:bg-[#166534] hover:bg-[#166534] text-white font-bold text-xs shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <span>Make Call or Message</span>
+                        <span>Call or Messages</span>
                         <span className="font-extrabold text-sm">→</span>
                       </button>
                     </div>
@@ -483,7 +495,7 @@ export default function App() {
                           setIsCheckStepsOpen(true);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803d] group-hover:bg-[#166534] hover:bg-[#166534] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803d] group-hover:bg-[#166534] hover:bg-[#166534] text-white font-bold text-xs shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <span>Check Steps</span>
                         <span className="font-extrabold text-sm">→</span>
@@ -666,6 +678,22 @@ export default function App() {
         <AuthModal
           onClose={() => setIsAuthOpen(false)}
           onLoginSuccess={handleLoginSuccess}
+        />
+      )}
+
+      {/* Animated AI Agent Welcome Popup (Lio / Lumi) after Login */}
+      {isAgentWelcomeOpen && (
+        <AgentWelcomeModal
+          userName={profile.name}
+          gender={profile.gender}
+          onContinueSelf={() => {
+            setProfile((prev) => ({ ...prev, assistantMode: 'self' }));
+            setIsAgentWelcomeOpen(false);
+          }}
+          onContinueWithAgent={() => {
+            setProfile((prev) => ({ ...prev, assistantMode: 'assistant' }));
+            setIsAgentWelcomeOpen(false);
+          }}
         />
       )}
     </div>

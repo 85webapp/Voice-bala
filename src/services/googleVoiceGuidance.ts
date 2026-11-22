@@ -575,9 +575,74 @@ function splitClientSpeechChunks(text: string, maxLength = 185): string[] {
   return chunks.length > 0 ? chunks : [text];
 }
 
+export type VoiceGender = 'male' | 'female' | 'other';
+
+export function getAgentPersona(gender?: VoiceGender): {
+  agentName: 'Leo' | 'Lumi';
+  hindiName: 'लियो' | 'लुमी';
+  isMale: boolean;
+} {
+  const isMale = gender === 'male';
+  return {
+    agentName: isMale ? 'Leo' : 'Lumi',
+    hindiName: isMale ? 'लियो' : 'लुमी',
+    isMale
+  };
+}
+
+function getActiveUserVoiceContext(): { name: string; gender: VoiceGender; isLoggedIn: boolean } {
+  if (typeof window === 'undefined') {
+    return { name: '', gender: 'female', isLoggedIn: false };
+  }
+  try {
+    const raw = localStorage.getItem('ctc_user_profile_v2');
+    if (!raw) return { name: '', gender: 'female', isLoggedIn: false };
+    const parsed = JSON.parse(raw);
+    const isLoggedIn = Boolean(parsed?.isLoggedIn);
+    const rawName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+    const name = rawName && rawName !== 'Verified Member' ? rawName : '';
+    const gender: VoiceGender =
+      parsed?.gender === 'male' || parsed?.gender === 'female' || parsed?.gender === 'other'
+        ? parsed.gender
+        : 'female';
+    return { name, gender, isLoggedIn };
+  } catch {
+    return { name: '', gender: 'female', isLoggedIn: false };
+  }
+}
+
+function personalizeVoiceScript(rawText: string, userLang: VoiceLanguageCode, userName: string): string {
+  const cleanName = userName.trim();
+  if (!cleanName) return rawText;
+  const firstName = cleanName.split(/\s+/)[0] || cleanName;
+  if (rawText.toLowerCase().includes(firstName.toLowerCase())) {
+    return rawText;
+  }
+
+  if (userLang === 'hi') {
+    if (/^नमस्कार[!\s।,]*/.test(rawText)) {
+      return rawText.replace(/^नमस्कार[!\s।,]*/, `नमस्कार ${firstName} जी! `);
+    }
+    return `${firstName} जी, ${rawText}`;
+  }
+
+  if (userLang === 'en') {
+    if (/^Hello[!\s.,]*/i.test(rawText)) {
+      return rawText.replace(/^Hello[!\s.,]*/i, `Hello ${firstName}! `);
+    }
+    return `${firstName}, ${rawText}`;
+  }
+
+  if (/^नमस्कार[!\s।,]*/.test(rawText)) {
+    return rawText.replace(/^नमस्कार[!\s।,]*/, `नमस्कार ${firstName}! `);
+  }
+  return `${firstName}, ${rawText}`;
+}
+
 function getResolvedVoicePayload(serviceKey: string): {
   canonicalKey: string;
   userLang: VoiceLanguageCode;
+  gender: VoiceGender;
   textToSpeak: string;
   chunks: string[];
 } | null {
@@ -591,7 +656,12 @@ function getResolvedVoicePayload(serviceKey: string): {
   const rawText = serviceData[userLang] || serviceData['hi'] || '';
   if (!rawText) return null;
 
-  const textToSpeak = rawText
+  const userCtx = getActiveUserVoiceContext();
+  const maybePersonalized = userCtx.isLoggedIn && userCtx.name
+    ? personalizeVoiceScript(rawText, userLang, userCtx.name)
+    : rawText;
+
+  const textToSpeak = maybePersonalized
     .replace(/['"“”‘’]/g, '')
     .replace(/सबमिट/g, 'सब्मिट')
     .replace(/\s+/g, ' ')
@@ -601,6 +671,7 @@ function getResolvedVoicePayload(serviceKey: string): {
   return {
     canonicalKey,
     userLang,
+    gender: userCtx.gender,
     textToSpeak,
     chunks: splitClientSpeechChunks(textToSpeak, 185)
   };
@@ -777,8 +848,8 @@ export function getMicrophonePermissionState(): MicPermissionState {
 }
 
 /**
- * Unlocks AudioContext (with 1-sample silent buffer) & persistent HTMLAudioElement synchronously inside a user gesture.
- * Required by Chrome Mobile, iOS Safari, and Desktop browsers before async TTS playback.
+ * Unlocks AudioContext (with 1-sample silent buffer) & primes playback cleanly inside a user gesture.
+ * Never mutates sharedAudioElement while real audio may immediately load onto it.
  */
 export function unlockAudioForPlayback() {
   if (typeof window === 'undefined') return;
@@ -804,41 +875,35 @@ export function unlockAudioForPlayback() {
     }
   } catch {}
 
-  // 2. Unlock persistent HTMLAudioElement synchronously using a tiny silent WAV backup
+  // 2. Prime a dedicated one-off silent audio element once without touching sharedAudioElement
   try {
+    if (!isAudioElementUnlocked) {
+      isAudioElementUnlocked = true;
+      const warmAudio = new Audio(SILENT_WAV_DATA_URI);
+      warmAudio.muted = true;
+      warmAudio.volume = 0;
+      (warmAudio as any).playsInline = true;
+      const p = warmAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          try { warmAudio.pause(); } catch {}
+        }).catch(() => {
+          // Will unlock natively on real play() inside gesture
+        });
+      }
+    }
     if (!sharedAudioElement) {
       sharedAudioElement = new Audio();
       sharedAudioElement.preload = 'auto';
       (sharedAudioElement as any).playsInline = true;
     }
-    if (!isAudioElementUnlocked) {
-      sharedAudioElement.muted = true;
-      sharedAudioElement.src = SILENT_WAV_DATA_URI;
-      const p = sharedAudioElement.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          if (sharedAudioElement) {
-            if (sharedAudioElement.src === SILENT_WAV_DATA_URI) {
-              sharedAudioElement.pause();
-            }
-            sharedAudioElement.muted = false;
-          }
-          isAudioElementUnlocked = true;
-        }).catch(() => {
-          if (sharedAudioElement) {
-            sharedAudioElement.muted = false;
-          }
-        });
-      } else {
-        sharedAudioElement.muted = false;
-        isAudioElementUnlocked = true;
-      }
-    }
+    sharedAudioElement.muted = false;
+    sharedAudioElement.volume = 1.0;
   } catch {}
 }
 
 /**
- * Silently probes & warms up /api/tts-audio on app mount so Vercel serverless lambdas
+ * Silently probes & warms up /api/tts-audio on app mount so serverless lambdas
  * respond fast on first click and unavailability is known ahead of clicks.
  */
 function probeTtsBackend() {
@@ -864,27 +929,18 @@ function probeTtsBackend() {
 
 /**
  * Called on initial app mount:
- * 1. Requests microphone permission cleanly upon visiting the site/domain.
- * 2. Binds first-gesture audio unlock across all browsers.
- * 3. Warms up /api/tts-audio backend endpoint.
+ * 1. Binds first-gesture audio unlock across all browsers (without triggering unsolicited mic prompts).
+ * 2. Warms up /api/tts-audio backend endpoint.
  */
 export function initVoiceAndMicPermissions() {
   if (typeof window === 'undefined') return;
 
   probeTtsBackend();
 
-  if (!initialMicPromptAttempted) {
-    initialMicPromptAttempted = true;
-    void requestMicrophonePermission(false);
-  }
-
   if (!globalUnlockBound) {
     globalUnlockBound = true;
     const handleFirstInteraction = () => {
       unlockAudioForPlayback();
-      if (micPermissionStatus === 'unknown' || micPermissionStatus === 'prompt') {
-        void requestMicrophonePermission(false);
-      }
       window.removeEventListener('pointerdown', handleFirstInteraction, true);
       window.removeEventListener('touchstart', handleFirstInteraction, true);
       window.removeEventListener('click', handleFirstInteraction, true);
@@ -948,7 +1004,10 @@ export function isServiceVoicePlaying(serviceKey?: string): boolean {
  * 1 & 2. Voice resolution with instant fallback:
  * Requested language -> Hindi ('hi-IN') -> Indian English ('en-IN') -> Default voice
  */
-function resolveVoiceAndLanguage(langCode: VoiceLanguageCode): { voice: SpeechSynthesisVoice | null; lang: string } {
+function resolveVoiceAndLanguage(
+  langCode: VoiceLanguageCode,
+  gender: VoiceGender = 'female'
+): { voice: SpeechSynthesisVoice | null; lang: string } {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return { voice: null, lang: 'hi-IN' };
   }
@@ -956,7 +1015,47 @@ function resolveVoiceAndLanguage(langCode: VoiceLanguageCode): { voice: SpeechSy
   const voices = window.speechSynthesis.getVoices() || [];
   const requestedTag = VOICE_LANGUAGE_TAGS[langCode] || 'hi-IN';
 
+  const matchesGenderHint = (v: SpeechSynthesisVoice): boolean => {
+    const n = v.name.toLowerCase();
+    if (gender === 'male') {
+      return (
+        n.includes('male') ||
+        n.includes('madhur') ||
+        n.includes('prabhat') ||
+        n.includes('hemant') ||
+        n.includes('ravi') ||
+        n.includes('rishabh') ||
+        n.includes('arjun') ||
+        n.includes('david') ||
+        n.includes('mark') ||
+        n.includes('daniel') ||
+        n.includes('alex')
+      );
+    }
+    return (
+      n.includes('female') ||
+      n.includes('swara') ||
+      n.includes('neerja') ||
+      n.includes('lekha') ||
+      n.includes('veena') ||
+      n.includes('kalpana') ||
+      n.includes('heera') ||
+      n.includes('samantha') ||
+      n.includes('victoria')
+    );
+  };
+
   if (voices.length > 0) {
+    const exactGenderVoice = voices.find(
+      (v) => v.lang.replace('_', '-').toLowerCase() === requestedTag.toLowerCase() && matchesGenderHint(v)
+    );
+    if (exactGenderVoice) return { voice: exactGenderVoice, lang: exactGenderVoice.lang };
+
+    const prefixGenderVoice = voices.find(
+      (v) => v.lang.replace('_', '-').toLowerCase().startsWith(langCode.toLowerCase()) && matchesGenderHint(v)
+    );
+    if (prefixGenderVoice) return { voice: prefixGenderVoice, lang: prefixGenderVoice.lang };
+
     const exactVoice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === requestedTag.toLowerCase());
     if (exactVoice) return { voice: exactVoice, lang: exactVoice.lang };
 
@@ -1055,13 +1154,14 @@ export function stopServiceVoice() {
   notifyListeners();
 }
 
-async function playChunkWithWebAudioFallback(
+async function playChunkWithWebAudio(
   audioBuffer: ArrayBuffer,
   textToSpeak: string,
   userLang: VoiceLanguageCode,
   canonicalKey: string,
   thisSession: number,
-  onChunkComplete: () => void
+  onChunkComplete: () => void,
+  gender: VoiceGender = 'female'
 ) {
   if (thisSession !== currentPlaySessionId) return;
 
@@ -1073,7 +1173,7 @@ async function playChunkWithWebAudioFallback(
   }
 
   if (!sharedAudioContext) {
-    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession);
+    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
     return;
   }
 
@@ -1088,8 +1188,21 @@ async function playChunkWithWebAudioFallback(
 
     const source = sharedAudioContext.createBufferSource();
     source.buffer = decoded;
-    source.playbackRate.value = 1.3;
-    source.connect(sharedAudioContext.destination);
+    // Constant sample-rate pitch shift with zero WSOLA fluctuation:
+    // Male (Leo): steady deeper baritone at 0.88x + subtle chest warmth
+    // Female (Lumi): clean natural tone
+    source.playbackRate.value = gender === 'male' ? 0.88 : 1.04;
+
+    if (gender === 'male') {
+      const lowShelf = sharedAudioContext.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.value = 180;
+      lowShelf.gain.value = 4.5;
+      source.connect(lowShelf);
+      lowShelf.connect(sharedAudioContext.destination);
+    } else {
+      source.connect(sharedAudioContext.destination);
+    }
 
     source.onended = () => {
       if (currentAudioBufferSource === source) {
@@ -1106,21 +1219,29 @@ async function playChunkWithWebAudioFallback(
     notifyListeners();
   } catch (err) {
     if (thisSession !== currentPlaySessionId) return;
-    console.warn('[VoiceGuidance] Web Audio fallback failed, using SpeechSynthesis:', err);
-    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession);
+    console.warn('[VoiceGuidance] Web Audio playback failed, using SpeechSynthesis:', err);
+    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
   }
 }
 
-function playChunkWithHtmlAudioFirst(
+function playChunkCleanly(
   audioBuffer: ArrayBuffer,
   textToSpeak: string,
   userLang: VoiceLanguageCode,
   canonicalKey: string,
   thisSession: number,
-  onChunkComplete: () => void
+  onChunkComplete: () => void,
+  gender: VoiceGender = 'female'
 ) {
   if (thisSession !== currentPlaySessionId) return;
 
+  // Male voice ("Leo") always uses decoded Web Audio BufferSource so pitch is rock-steady (zero fluctuation)
+  if (gender === 'male') {
+    void playChunkWithWebAudio(audioBuffer, textToSpeak, userLang, canonicalKey, thisSession, onChunkComplete, 'male');
+    return;
+  }
+
+  // Female voice ("Lumi" / default) uses clean single-setup HTMLAudioElement (preservesPitch = true, 1.25x)
   const blob = new Blob([audioBuffer], { type: 'audio/mpeg' });
   const blobUrl = URL.createObjectURL(blob);
   if (thisSession !== currentPlaySessionId) {
@@ -1140,15 +1261,13 @@ function playChunkWithHtmlAudioFirst(
 
   audio.muted = false;
   audio.volume = 1.0;
+  audio.defaultPlaybackRate = 1.25;
+  audio.playbackRate = 1.25;
+  const anyAudio = audio as any;
+  anyAudio.preservesPitch = true;
+  anyAudio.mozPreservesPitch = true;
+  anyAudio.webkitPreservesPitch = true;
   audio.src = blobUrl;
-  audio.defaultPlaybackRate = 1.3;
-  audio.playbackRate = 1.3;
-  (audio as any).preservesPitch = true;
-
-  audio.onloadedmetadata = () => {
-    if (thisSession !== currentPlaySessionId) return;
-    audio.playbackRate = 1.3;
-  };
 
   audio.onplay = () => {
     if (thisSession !== currentPlaySessionId) {
@@ -1156,7 +1275,6 @@ function playChunkWithHtmlAudioFirst(
       return;
     }
     audio.muted = false;
-    audio.playbackRate = 1.3;
     currentPlayingServiceKey = canonicalKey;
     notifyListeners();
   };
@@ -1169,7 +1287,7 @@ function playChunkWithHtmlAudioFirst(
   audio.onerror = () => {
     if (thisSession !== currentPlaySessionId) return;
     console.warn('[VoiceGuidance] HTML5 Blob audio failed, trying Web Audio API...');
-    void playChunkWithWebAudioFallback(audioBuffer, textToSpeak, userLang, canonicalKey, thisSession, onChunkComplete);
+    void playChunkWithWebAudio(audioBuffer, textToSpeak, userLang, canonicalKey, thisSession, onChunkComplete, 'female');
   };
 
   const playPromise = audio.play();
@@ -1181,14 +1299,13 @@ function playChunkWithHtmlAudioFirst(
           return;
         }
         audio.muted = false;
-        audio.playbackRate = 1.3;
         currentPlayingServiceKey = canonicalKey;
         notifyListeners();
       })
       .catch((playErr) => {
         if (thisSession !== currentPlaySessionId) return;
         console.warn('[VoiceGuidance] HTMLAudio play interrupted/blocked, trying Web Audio API:', playErr);
-        void playChunkWithWebAudioFallback(audioBuffer, textToSpeak, userLang, canonicalKey, thisSession, onChunkComplete);
+        void playChunkWithWebAudio(audioBuffer, textToSpeak, userLang, canonicalKey, thisSession, onChunkComplete, 'female');
       });
   }
 }
@@ -1201,7 +1318,8 @@ function playChunkSequence(
   textToSpeak: string,
   canonicalKey: string,
   thisSession: number,
-  preloadedBuffer?: ArrayBuffer
+  preloadedBuffer?: ArrayBuffer,
+  gender: VoiceGender = 'female'
 ) {
   if (thisSession !== currentPlaySessionId) return;
   if (index >= chunks.length) {
@@ -1218,7 +1336,7 @@ function playChunkSequence(
     }
     const nextCached = chunkAudioCache.get(getChunkCacheKey(userLang, chunks[nextIdx]));
     if (nextCached) {
-      playChunkSequence(chunks, chunkPromises, nextIdx, userLang, textToSpeak, canonicalKey, thisSession, nextCached);
+      playChunkSequence(chunks, chunkPromises, nextIdx, userLang, textToSpeak, canonicalKey, thisSession, nextCached, gender);
     } else {
       void chunkPromises[nextIdx].then((nextBuf) => {
         if (thisSession !== currentPlaySessionId) return;
@@ -1226,13 +1344,13 @@ function playChunkSequence(
           stopServiceVoice();
           return;
         }
-        playChunkSequence(chunks, chunkPromises, nextIdx, userLang, textToSpeak, canonicalKey, thisSession, nextBuf);
+        playChunkSequence(chunks, chunkPromises, nextIdx, userLang, textToSpeak, canonicalKey, thisSession, nextBuf, gender);
       });
     }
   };
 
   if (preloadedBuffer) {
-    playChunkWithHtmlAudioFirst(preloadedBuffer, textToSpeak, userLang, canonicalKey, thisSession, advanceNext);
+    playChunkCleanly(preloadedBuffer, textToSpeak, userLang, canonicalKey, thisSession, advanceNext, gender);
     return;
   }
 
@@ -1240,13 +1358,13 @@ function playChunkSequence(
     if (thisSession !== currentPlaySessionId) return;
     if (!buf) {
       if (index === 0) {
-        fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession);
+        fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
       } else {
         stopServiceVoice();
       }
       return;
     }
-    playChunkWithHtmlAudioFirst(buf, textToSpeak, userLang, canonicalKey, thisSession, advanceNext);
+    playChunkCleanly(buf, textToSpeak, userLang, canonicalKey, thisSession, advanceNext, gender);
   });
 }
 
@@ -1265,7 +1383,7 @@ export function playServiceVoice(serviceKey: string) {
     return;
   }
 
-  const { canonicalKey, userLang, textToSpeak, chunks } = resolved;
+  const { canonicalKey, userLang, gender, textToSpeak, chunks } = resolved;
   const thisSession = ++currentPlaySessionId;
 
   // Synchronously mark active & unlock browser audio inside the click gesture
@@ -1275,7 +1393,7 @@ export function playServiceVoice(serviceKey: string) {
 
   // If /api/tts-audio is known unavailable (404/405), run SpeechSynthesis synchronously while user gesture is valid
   if (ttsBackendStatus === 'unavailable') {
-    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession);
+    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
     return;
   }
 
@@ -1283,7 +1401,93 @@ export function playServiceVoice(serviceKey: string) {
   const chunkPromises = chunks.map((chunk) => fetchSingleTtsChunk(chunk, userLang));
   const cachedFirst = chunkAudioCache.get(getChunkCacheKey(userLang, chunks[0]));
 
-  playChunkSequence(chunks, chunkPromises, 0, userLang, textToSpeak, canonicalKey, thisSession, cachedFirst);
+  playChunkSequence(chunks, chunkPromises, 0, userLang, textToSpeak, canonicalKey, thisSession, cachedFirst, gender);
+}
+
+export function buildAgentWelcomeScript(
+  userName: string,
+  gender: VoiceGender = 'female',
+  langCode?: VoiceLanguageCode
+): string {
+  const userLang =
+    langCode ||
+    ((typeof window !== 'undefined'
+      ? localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2')
+      : 'hi') as VoiceLanguageCode) ||
+    'hi';
+  const trimmedName = (userName || '').trim();
+  const hasRealName = Boolean(trimmedName && trimmedName !== 'Verified Member' && trimmedName !== 'Member');
+  const firstName = hasRealName ? trimmedName.split(/\s+/)[0] || trimmedName : '';
+  const persona = getAgentPersona(gender);
+
+  if (userLang === 'en') {
+    const greeting = firstName ? `Welcome to CTC Legal App, ${firstName}. ` : 'Welcome to CTC Legal App. ';
+    return `${greeting}My name is ${persona.agentName}. You can continue with me and I will guide you at every step on what to do. Or if you want to handle everything manually yourself, you can click Continue with Myself.`;
+  }
+  if (userLang === 'mr') {
+    const greeting = firstName ? `नमस्कार ${firstName} जी, ` : '';
+    return `${greeting}माझे नाव ${persona.hindiName} आहे आणि सीटीसी लीगल ॲपमध्ये तुमचे स्वागत आहे. तुम्ही माझ्यासोबत पुढे जाऊ शकता, मी तुम्हाला प्रत्येक टप्प्यावर काय करायचे ते सांगेन. किंवा जर तुम्हाला सर्व काही स्वतः मॅन्युअल करायचे असेल तर तुम्ही कंटिन्यू विद माय सेल्फ वर क्लिक करू शकता.`;
+  }
+  if (userLang === 'gu') {
+    const greeting = firstName ? `નમસ્તે ${firstName} જી, ` : '';
+    return `${greeting}મારું નામ ${persona.hindiName} છે અને સીટીસી લીગલ એપમાં તમારું સ્વાગત છે. તમે મારી સાથે આગળ વધી શકો છો, હું તમને દરેક સ્ટેપ પર જણાવીશ કે ક્યાં શું કરવું. અથવા જો તમે જાતે જ બધું મેન્યુઅલ કરવા માંગતા હો, તો તમે કન્ટિન્યુ વિથ માય સેલ્ફ પર ક્લિક કરી શકો છો.`;
+  }
+  if (userLang === 'pa') {
+    const greeting = firstName ? `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ${firstName} ਜੀ, ` : '';
+    return `${greeting}ਮੇਰਾ ਨਾਮ ${persona.hindiName} ਹੈ ਅਤੇ ਸੀਟੀਸੀ ਲੀਗਲ ਐਪ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਤੁਸੀਂ ਮੇਰੇ ਨਾਲ ਅੱਗੇ ਵਧ ਸਕਦੇ ਹੋ, ਮੈਂ ਤੁਹਾਨੂੰ ਹਰ ਸਟੈਪ ਤੇ ਦੱਸਾਂਗਾ ਕਿ ਕਿੱਥੇ ਕੀ ਕਰਨਾ ਹੈ। ਜਾਂ ਫਿਰ ਜੇਕਰ ਤੁਸੀਂ ਖੁਦ ਮੈਨੂਅਲ ਸਾਰਾ ਕੁਝ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ ਤਾਂ ਤੁਸੀਂ ਕੰਟੀਨਿਊ ਵਿਦ ਮਾਈ ਸੈਲਫ ਤੇ ਕਲਿੱਕ ਕਰ ਸਕਦੇ ਹੋ।`;
+  }
+
+  const hindiGreeting = firstName ? `नमस्कार ${firstName} जी, ` : '';
+  if (persona.isMale) {
+    return `${hindiGreeting}मेरा नाम लियो है और आपका स्वागत है सीटीसी लीगल ऐप में। आप मेरे साथ आगे बढ़ सकते हैं, मैं आपको हर स्टेप पर बताऊंगा कि कहां पर क्या करना है। या फिर आप खुद से सारी चीजें मैन्युअल करना चाहते हैं तो आप कंटिन्यू विद माय सेल्फ पर क्लिक कर सकते हैं।`;
+  }
+  return `${hindiGreeting}मेरा नाम लुमी है और आपका स्वागत है सीटीसी लीगल ऐप में। आप मेरे साथ आगे बढ़ सकते हैं, मैं आपको हर स्टेप पर बताऊंगी कि कहां पर क्या करना है। या फिर आप खुद से सारी चीजें मैन्युअल करना चाहते हैं तो आप कंटिन्यू विद माय सेल्फ पर क्लिक कर सकते हैं।`;
+}
+
+export function prefetchAgentWelcomeVoice(userName: string, gender: VoiceGender = 'female') {
+  if (typeof window === 'undefined' || ttsBackendStatus === 'unavailable') return;
+  const userLang = (localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2') || 'hi') as VoiceLanguageCode;
+  const rawScript = buildAgentWelcomeScript(userName, gender, userLang);
+  const textToSpeak = rawScript
+    .replace(/['"“”‘’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chunks = splitClientSpeechChunks(textToSpeak, 185);
+  for (const chunk of chunks) {
+    const cacheKey = getChunkCacheKey(userLang, chunk);
+    if (!chunkAudioCache.has(cacheKey) && !inFlightChunkFetches.has(cacheKey)) {
+      void fetchSingleTtsChunk(chunk, userLang);
+    }
+  }
+}
+
+export function playAgentWelcomeVoice(userName: string, gender: VoiceGender = 'female') {
+  if (typeof window === 'undefined') return;
+  stopServiceVoice();
+
+  const userLang = (localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2') || 'hi') as VoiceLanguageCode;
+  const rawScript = buildAgentWelcomeScript(userName, gender, userLang);
+  const textToSpeak = rawScript
+    .replace(/['"“”‘’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chunks = splitClientSpeechChunks(textToSpeak, 185);
+  const canonicalKey = `agent_welcome_${gender === 'male' ? 'leo' : 'lumi'}`;
+  const thisSession = ++currentPlaySessionId;
+
+  currentPlayingServiceKey = canonicalKey;
+  notifyListeners();
+  unlockAudioForPlayback();
+
+  if (ttsBackendStatus === 'unavailable') {
+    fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
+    return;
+  }
+
+  const chunkPromises = chunks.map((chunk) => fetchSingleTtsChunk(chunk, userLang));
+  const cachedFirst = chunkAudioCache.get(getChunkCacheKey(userLang, chunks[0]));
+
+  playChunkSequence(chunks, chunkPromises, 0, userLang, textToSpeak, canonicalKey, thisSession, cachedFirst, gender);
 }
 
 function splitSpeechChunks(text: string, maxLength = 160): string[] {
@@ -1307,7 +1511,13 @@ function splitSpeechChunks(text: string, maxLength = 160): string[] {
 /**
  * Fallback to browser SpeechSynthesis when /api/tts-audio or HTMLAudioElement is unavailable
  */
-function fallbackToSpeechSynthesis(textToSpeak: string, userLang: VoiceLanguageCode, canonicalKey: string, thisSession: number) {
+function fallbackToSpeechSynthesis(
+  textToSpeak: string,
+  userLang: VoiceLanguageCode,
+  canonicalKey: string,
+  thisSession: number,
+  gender: VoiceGender = 'female'
+) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
     if (thisSession === currentPlaySessionId) {
       stopServiceVoice();
@@ -1323,7 +1533,7 @@ function fallbackToSpeechSynthesis(textToSpeak: string, userLang: VoiceLanguageC
       window.speechSynthesis.cancel();
     }
 
-    const { voice, lang } = resolveVoiceAndLanguage(userLang);
+    const { voice, lang } = resolveVoiceAndLanguage(userLang, gender);
     const chunks = splitSpeechChunks(textToSpeak, 160);
     let chunkIndex = 0;
 
@@ -1351,8 +1561,8 @@ function fallbackToSpeechSynthesis(textToSpeak: string, userLang: VoiceLanguageC
       (window as any).currentUtterance = utterance;
 
       utterance.lang = lang;
-      utterance.rate = 1.3;
-      utterance.pitch = 1.0;
+      utterance.rate = gender === 'male' ? 1.05 : 1.25;
+      utterance.pitch = gender === 'male' ? 0.80 : 1.08;
       utterance.volume = 1.0;
       if (voice) utterance.voice = voice;
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { WhiteSelect } from './WhiteSelect';
 import { AddressFieldGroup } from './AddressFieldGroup';
-import { DateOfBirthPicker } from './DateOfBirthPicker';
+import { DateOfBirthPicker, SmartDatePicker } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 
@@ -685,20 +685,14 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Board Resolution / Auth Letter Date{' '}
-                  {authDateMandatory ? (
-                    <span className="text-red-500 font-bold">*</span>
-                  ) : (
-                    <span className="text-slate-400 font-normal">(Optional)</span>
-                  )}
-                </label>
-                <input
-                  type="date"
-                  required={authDateMandatory}
+                <SmartDatePicker
+                  label="Board Resolution / Auth Letter Date"
                   value={companyDetails.authLetterDate}
-                  onChange={(e) => updateDetail('authLetterDate', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  onChange={(val) => updateDetail('authLetterDate', val)}
+                  required={authDateMandatory}
+                  optionalLabel={!authDateMandatory}
+                  compact
+                  placeholder="DD/MM/YYYY"
                 />
               </div>
 

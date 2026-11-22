@@ -1,6 +1,7 @@
 import React from 'react';
 import { WhiteSelect } from './WhiteSelect';
 import { TopicHeader } from './TopicHeader';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -367,12 +368,12 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
           <label className="block text-xs font-bold text-slate-700 mb-1">
             Description
           </label>
-          <textarea
-            rows={2}
+          <AutoExpandTextarea
+            minRows={2}
             value={value.workDescription}
             onChange={(e) => update('workDescription', e.target.value)}
             placeholder="Short summary"
-            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
 

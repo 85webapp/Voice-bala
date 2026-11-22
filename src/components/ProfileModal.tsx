@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { X, Plus, Camera, Search, Check, ShieldCheck } from 'lucide-react';
-import { UserProfile } from '../types';
+import { X, Plus, Camera, Search, Check } from 'lucide-react';
+import { UserGender, UserProfile } from '../types';
 import { STATE_CITIES_MAP, INDIAN_STATES_LIST } from '../data/indianCities';
 import { WhiteSelect } from './WhiteSelect';
 
@@ -68,7 +68,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setErrorMsg('Please enter a valid 10-digit mobile number.');
       return;
     }
-    onSaveProfile({ ...formData, phone: cleanPhone });
+    const updatedProfile: UserProfile = {
+      ...formData,
+      phone: cleanPhone,
+      gender: formData.gender || 'female'
+    };
+    try {
+      const savedUsers = localStorage.getItem('ctc_registered_users');
+      if (savedUsers) {
+        const users = JSON.parse(savedUsers);
+        if (users[cleanPhone]) {
+          users[cleanPhone] = {
+            ...users[cleanPhone],
+            name: updatedProfile.name,
+            gender: updatedProfile.gender
+          };
+          localStorage.setItem('ctc_registered_users', JSON.stringify(users));
+        }
+      }
+    } catch {}
+    onSaveProfile(updatedProfile);
     setSaveSuccess(true);
     setTimeout(() => {
       setSaveSuccess(false);
@@ -150,6 +169,36 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               placeholder="e.g. Ramesh Kumar"
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
+          </div>
+
+          {/* Gender (Voice Companion: Male = Lio, Female/Other = Lumi) */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Gender <span className="text-slate-400 font-normal">(Voice Assistant: Leo / Lumi)</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: 'male', label: 'Male' },
+                { value: 'female', label: 'Female' },
+                { value: 'other', label: 'Other' }
+              ] as const).map((g) => {
+                const selected = (formData.gender || 'female') === g.value;
+                return (
+                  <button
+                    key={g.value}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, gender: g.value as UserGender })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      selected
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Mobile Number & Email */}

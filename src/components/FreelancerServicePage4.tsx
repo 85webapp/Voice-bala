@@ -2,6 +2,7 @@ import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { WhiteSelect } from './WhiteSelect';
 import { TopicHeader } from './TopicHeader';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -345,12 +346,12 @@ export const FreelancerServicePage4: React.FC<FreelancerServicePage4Props> = ({
           <label className="block text-xs sm:text-sm font-bold text-slate-900 mb-1.5">
             Description <span className="text-slate-400 font-normal">(Optional)</span>
           </label>
-          <textarea
-            rows={2}
+          <AutoExpandTextarea
+            minRows={2}
             value={value.workDescription}
             onChange={(e) => update('workDescription', e.target.value)}
             placeholder="Add brief project details or specifications..."
-            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
 

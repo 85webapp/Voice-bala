@@ -51,6 +51,8 @@ export interface OrderItem {
   shippingStatus?: 'Pending Dispatch' | 'Dispatched via Speed Post' | 'Delivered' | 'Not Ordered';
 }
 
+export type UserGender = 'male' | 'female' | 'other';
+
 export interface UserProfile {
   name: string;
   phone: string;
@@ -59,5 +61,7 @@ export interface UserProfile {
   state: string;
   gstin?: string;
   avatarUrl?: string;
+  gender?: UserGender;
+  assistantMode?: 'assistant' | 'self';
   isLoggedIn?: boolean;
 }

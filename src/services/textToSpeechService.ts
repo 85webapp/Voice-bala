@@ -72,10 +72,28 @@ class TextToSpeechService {
     });
   }
 
+  private getUserContext(): { name: string; gender: 'male' | 'female' | 'other'; isLoggedIn: boolean } {
+    if (typeof window === 'undefined') return { name: '', gender: 'female', isLoggedIn: false };
+    try {
+      const raw = localStorage.getItem('ctc_user_profile_v2');
+      if (!raw) return { name: '', gender: 'female', isLoggedIn: false };
+      const parsed = JSON.parse(raw);
+      const isLoggedIn = Boolean(parsed?.isLoggedIn);
+      const rawName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+      const name = rawName && rawName !== 'Verified Member' ? rawName : '';
+      const gender = parsed?.gender === 'male' || parsed?.gender === 'female' || parsed?.gender === 'other'
+        ? parsed.gender
+        : 'female';
+      return { name, gender, isLoggedIn };
+    } catch {
+      return { name: '', gender: 'female', isLoggedIn: false };
+    }
+  }
+
   /**
-   * Selects the highest quality natural/neural voice available for the language.
+   * Selects the highest quality natural/neural voice available for the language and gender.
    */
-  private findBestVoice(langCode: string): SpeechSynthesisVoice | null {
+  private findBestVoice(langCode: string, gender: 'male' | 'female' | 'other' = 'female'): SpeechSynthesisVoice | null {
     if (this.voices.length === 0 && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       this.voices = window.speechSynthesis.getVoices();
     }
@@ -83,6 +101,42 @@ class TextToSpeechService {
 
     const lowerLang = langCode.toLowerCase();
     const prefix = lowerLang.split('-')[0];
+
+    const matchesGender = (v: SpeechSynthesisVoice) => {
+      const n = v.name.toLowerCase();
+      if (gender === 'male') {
+        return (
+          n.includes('male') ||
+          n.includes('madhur') ||
+          n.includes('prabhat') ||
+          n.includes('hemant') ||
+          n.includes('ravi') ||
+          n.includes('rishabh') ||
+          n.includes('arjun') ||
+          n.includes('david') ||
+          n.includes('mark') ||
+          n.includes('daniel') ||
+          n.includes('alex')
+        );
+      }
+      return (
+        n.includes('female') ||
+        n.includes('swara') ||
+        n.includes('neerja') ||
+        n.includes('lekha') ||
+        n.includes('veena') ||
+        n.includes('kalpana') ||
+        n.includes('heera') ||
+        n.includes('samantha') ||
+        n.includes('victoria')
+      );
+    };
+
+    const genderMatch = this.voices.find((v) => {
+      const vLang = v.lang.toLowerCase();
+      return (vLang.startsWith(prefix) || vLang.includes(prefix)) && matchesGender(v);
+    });
+    if (genderMatch) return genderMatch;
 
     // Priority 1: Indian Natural / Google / Neural / Online voices matching language
     const naturalIndian = this.voices.find((v) => {
@@ -127,8 +181,16 @@ class TextToSpeechService {
     this.stop();
 
     const currentLang = getStoredAudioLanguage();
+    const userCtx = this.getUserContext();
     const langConfig = SUPPORTED_LANGUAGES.find((l) => l.code === currentLang) || SUPPORTED_LANGUAGES[0];
-    const script = customScript || this.getServiceVoiceScript(serviceTitle, currentLang);
+    const baseScript = customScript || this.getServiceVoiceScript(serviceTitle, currentLang);
+    let script = baseScript;
+    if (userCtx.isLoggedIn && userCtx.name) {
+      const firstName = userCtx.name.split(/\s+/)[0] || userCtx.name;
+      if (!script.toLowerCase().includes(firstName.toLowerCase())) {
+        script = currentLang === 'hi' ? `${firstName} जी, ${script}` : `${firstName}, ${script}`;
+      }
+    }
     const cleanText = script
       .replace(/[*_#]/g, '')
       .replace(/सबमिट/g, 'सब्मिट')
@@ -145,12 +207,11 @@ class TextToSpeechService {
 
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = langConfig.speechCode;
-      // 0.93 rate produces clear, articulate speech that is easy to understand without sounding rushed
-      utterance.rate = 0.93;
-      utterance.pitch = 1.0;
+      utterance.rate = userCtx.gender === 'male' ? 0.90 : 0.96;
+      utterance.pitch = userCtx.gender === 'male' ? 0.80 : 1.08;
       utterance.volume = 1.0;
 
-      const chosenVoice = this.findBestVoice(langConfig.speechCode);
+      const chosenVoice = this.findBestVoice(langConfig.speechCode, userCtx.gender);
       if (chosenVoice) {
         utterance.voice = chosenVoice;
       }

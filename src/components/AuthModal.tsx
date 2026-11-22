@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, Phone, User, Lock, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { UserProfile } from '../types';
+import { X, Phone, User, Lock, CheckCircle2 } from 'lucide-react';
+import { UserGender, UserProfile } from '../types';
 import { playConfirmationChime } from '../services/encryptionService';
+import { unlockAudioForPlayback, prefetchAgentWelcomeVoice } from '../services/googleVoiceGuidance';
 
 interface AuthModalProps {
   onClose: () => void;
@@ -15,8 +16,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Register form state (Name, Mobile, Password, Confirm Password)
+  // Register form state (Name, Gender, Mobile, Password, Confirm Password)
   const [regName, setRegName] = useState('');
+  const [regGender, setRegGender] = useState<UserGender | ''>('');
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
@@ -29,7 +31,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
   const [errorMsg, setErrorMsg] = useState('');
 
   // Retrieve existing registered users from localStorage
-  const getRegisteredUsers = (): Record<string, { name: string; phone: string; password: string }> => {
+  const getRegisteredUsers = (): Record<string, { name: string; phone: string; password: string; gender?: UserGender }> => {
     try {
       const saved = localStorage.getItem('ctc_registered_users');
       return saved ? JSON.parse(saved) : {};
@@ -45,6 +47,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     const cleanPhone = regPhone.replace(/\D/g, '');
     if (!regName.trim()) {
       setErrorMsg('Please enter your full name.');
+      return;
+    }
+    if (!regGender) {
+      setErrorMsg('Please select your gender.');
       return;
     }
     if (cleanPhone.length !== 10) {
@@ -66,7 +72,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       users[cleanPhone] = {
         name: regName.trim(),
         phone: cleanPhone,
-        password: regPassword
+        password: regPassword,
+        gender: regGender
       };
       localStorage.setItem('ctc_registered_users', JSON.stringify(users));
     } catch (err) {
@@ -113,6 +120,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     }
 
     const resolvedName = existingUser?.name || 'Verified Member';
+    const resolvedGender: UserGender = existingUser?.gender || 'female';
+
+    // Unlock audio context & pre-warm welcome TTS inside the login click gesture
+    unlockAudioForPlayback();
+    prefetchAgentWelcomeVoice(resolvedName === 'Verified Member' ? '' : resolvedName, resolvedGender);
 
     // Green tick + sound chime
     playConfirmationChime();
@@ -125,10 +137,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       onLoginSuccess({
         name: resolvedName,
         phone: cleanPhone,
+        gender: resolvedGender,
         isLoggedIn: true
       });
       onClose();
-    }, 1000);
+    }, 450);
   };
 
   return (
@@ -261,6 +274,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
                     onChange={(e) => setRegName(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
+                </div>
+              </div>
+
+              {/* 1b. Gender */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Gender <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { value: 'male', label: 'Male' },
+                    { value: 'female', label: 'Female' },
+                    { value: 'other', label: 'Other' }
+                  ] as const).map((g) => {
+                    const selected = regGender === g.value;
+                    return (
+                      <button
+                        key={g.value}
+                        type="button"
+                        onClick={() => setRegGender(g.value)}
+                        className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

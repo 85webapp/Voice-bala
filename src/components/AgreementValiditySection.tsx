@@ -47,6 +47,8 @@ const NUMBERS_1_TO_31 = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
 interface AgreementValiditySectionProps {
   topicNumber?: number;
+  title?: string;
+  question?: string;
   value: AgreementValidityValue;
   onChange: (next: AgreementValidityValue) => void;
   isAffidavit?: boolean;
@@ -54,20 +56,24 @@ interface AgreementValiditySectionProps {
 
 export const AgreementValiditySection: React.FC<AgreementValiditySectionProps> = ({
   topicNumber,
+  title = 'Agreement Validity',
+  question,
   value,
   onChange,
   isAffidavit = false
 }) => {
+  const resolvedQuestion =
+    question ||
+    (isAffidavit
+      ? 'How long will this agreement / affidavit stay valid?'
+      : 'How long will the agreement stay valid?');
+
   return (
     <div className="space-y-2.5">
       <TopicHeader
         number={topicNumber}
-        title="Agreement Validity"
-        question={
-          isAffidavit
-            ? 'How long will this agreement / affidavit stay valid?'
-            : 'How long will the agreement stay valid?'
-        }
+        title={title}
+        question={resolvedQuestion}
         required
       />
 

@@ -554,11 +554,20 @@ async function getSupabasePool() {
   const connectionString = process.env.SUPABASE_CONNECTION_STRING;
   if (!connectionString) return null;
   if (!pgPool) {
-    const { default: pg } = await import('pg');
-    pgPool = new pg.Pool({
-      connectionString,
-      ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false }
-    });
+    try {
+      const { default: pg } = await import('pg');
+      pgPool = new pg.Pool({
+        connectionString,
+        connectionTimeoutMillis: 2000,
+        ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false }
+      });
+    } catch {
+      console.warn('[AI Studio] DB not connected — mock active');
+      pgPool = {
+        query: async () => ({ rows: [] }),
+        connect: async () => ({ query: async () => ({ rows: [] }), release: () => {} })
+      };
+    }
   }
   return pgPool;
 }

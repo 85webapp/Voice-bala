@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { WhiteSelect } from './WhiteSelect';
 import { TopicHeader } from './TopicHeader';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
   CircleIndicator,
   optionCardClass,
@@ -324,12 +325,12 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
           question="Describe your work or video"
           required
         />
-        <textarea
-          rows={2}
+        <AutoExpandTextarea
+          minRows={2}
           value={value.workDescription}
           onChange={(e) => update('workDescription', e.target.value)}
           placeholder="Describe your work or video story in short form"
-          className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+          className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
         />
       </div>
 

@@ -167,6 +167,64 @@ import {
   VIDEO_AUDIO_NOTICE_OPTIONS,
   VIDEO_AUDIO_WRITTEN_RULES_OPTIONS
 } from './VideoAudioReleasePage4';
+import {
+  ProprietorshipDeedPage4,
+  ProprietorshipSoleOwnershipSection,
+  ProprietorshipDeedDetails,
+  DEFAULT_PROPRIETORSHIP_DEED_DETAILS,
+  validateProprietorshipDeedPage4,
+  formatProprietorshipCancelNotice,
+  formatProprietorshipFinancialSummary,
+  PROPRIETORSHIP_TERRITORY_OPTIONS,
+  PROPRIETORSHIP_PLATFORM_OPTIONS,
+  PROPRIETORSHIP_NOTICE_METHOD_OPTIONS,
+  PROPRIETORSHIP_WRITTEN_RULES_OPTIONS,
+  PROPRIETORSHIP_TRUTH_CONFIRM_LABEL,
+  PROPRIETORSHIP_RESPONSIBILITY_LABEL,
+  PROPRIETORSHIP_SOLE_OWNERSHIP_LABEL
+} from './ProprietorshipDeedPage4';
+import {
+  FounderAgreementPage4,
+  FounderAgreementDetails,
+  DEFAULT_FOUNDER_AGREEMENT_DETAILS,
+  validateFounderAgreementPage4,
+  formatFounderSplitSummary,
+  formatFounderWorkCategory,
+  formatFounderSellingTerritory,
+  formatFounderMoneyTreatment,
+  formatFounderExitRuleSummary,
+  FOUNDER_NAME_STATUS_OPTIONS,
+  FOUNDER_SELLING_TERRITORY_OPTIONS,
+  FOUNDER_MONEY_MODES,
+  FOUNDER_WHO_PUTS_MONEY_OPTIONS,
+  FOUNDER_REMOVAL_OPTIONS,
+  FOUNDER_TIME_COMMITMENT_OPTIONS,
+  FOUNDER_BIG_DECISION_OPTIONS,
+  FOUNDER_CONFIDENTIALITY_KEEP_PRIVATE_LABEL,
+  FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL,
+  FOUNDER_DISPUTE_OPTIONS,
+  FOUNDER_WRITTEN_RULES_OPTIONS,
+  FOUNDER_NOTICE_OPTIONS
+} from './FounderAgreementPage4';
+import {
+  EquipmentLeasePage4,
+  EquipmentLeaseOwnRulesSection,
+  EquipmentLeaseDetails,
+  DEFAULT_EQUIPMENT_LEASE_DETAILS,
+  validateEquipmentLeasePage4,
+  getEffectiveEquipmentLeaseOwnRules,
+  formatEquipmentRentSummary,
+  EQUIPMENT_LEASE_PERIOD_OPTIONS,
+  EQUIPMENT_CONDITION_OPTIONS,
+  EQUIPMENT_MAINTENANCE_OPTIONS,
+  EQUIPMENT_DAMAGE_OPTIONS,
+  EQUIPMENT_SUBLEASE_OPTIONS,
+  EQUIPMENT_RETURN_CONDITION_OPTIONS,
+  EQUIPMENT_DISPUTE_OPTIONS,
+  EQUIPMENT_WRITTEN_RULES_OPTIONS,
+  EQUIPMENT_NOTICE_METHOD_OPTIONS
+} from './EquipmentLeasePage4';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { SignatoryAuthoritySection } from './SignatoryAuthoritySection';
 import { TopicHeader } from './TopicHeader';
 
@@ -224,14 +282,27 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return selectedDocTitle === 'Video/Audio Release Form';
   }, [selectedDocTitle]);
 
+  const isProprietorshipForm = useMemo(() => {
+    return selectedDocTitle === 'Proprietorship Declaration Deed';
+  }, [selectedDocTitle]);
+
+  const isFounderForm = useMemo(() => {
+    return selectedDocTitle === 'Founder and Co-Founder Agreement';
+  }, [selectedDocTitle]);
+
+  const isEquipmentLeaseForm = useMemo(() => {
+    return selectedDocTitle === 'Equipment & Machinery Lease Agreement';
+  }, [selectedDocTitle]);
+
   const isRentOrLeaseDoc = useMemo(() => {
+    if (isEquipmentLeaseForm) return false;
     const t = selectedDocTitle.toLowerCase();
     return (
       /\brent\b/.test(t) ||
       /\b(sub-?lease|lease)\b/.test(t) ||
       /\btenan/.test(t)
     );
-  }, [selectedDocTitle]);
+  }, [selectedDocTitle, isEquipmentLeaseForm]);
 
   const isAffidavitDoc = useMemo(() => {
     return selectedDocTitle.toLowerCase().includes('affidavit');
@@ -358,11 +429,21 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [videoAudioDetails, setVideoAudioDetails] = useState<VideoAudioReleaseDetails>(
     DEFAULT_VIDEO_AUDIO_DETAILS
   );
+  const [proprietorshipDetails, setProprietorshipDetails] = useState<ProprietorshipDeedDetails>(
+    DEFAULT_PROPRIETORSHIP_DEED_DETAILS
+  );
+  const [founderDetails, setFounderDetails] = useState<FounderAgreementDetails>(
+    DEFAULT_FOUNDER_AGREEMENT_DETAILS
+  );
+  const [equipmentLeaseDetails, setEquipmentLeaseDetails] = useState<EquipmentLeaseDetails>(
+    DEFAULT_EQUIPMENT_LEASE_DETAILS
+  );
   const [agreementValidity, setAgreementValidity] = useState<AgreementValidityValue>(
     DEFAULT_AGREEMENT_VALIDITY
   );
   const [signatoryAuthorized, setSignatoryAuthorized] = useState(false);
   const [showSignatoryError, setShowSignatoryError] = useState(false);
+  const [showSoleOwnershipError, setShowSoleOwnershipError] = useState(false);
 
   // Key-Value Pair Custom Terms (Empty array by default)
   const [customTerms, setCustomTerms] = useState<CustomKeyValueTerm[]>([]);
@@ -655,6 +736,24 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
+      } else if (isProprietorshipForm) {
+        const err = validateProprietorshipDeedPage4(proprietorshipDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isFounderForm) {
+        const err = validateFounderAgreementPage4(founderDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isEquipmentLeaseForm) {
+        const err = validateEquipmentLeasePage4(equipmentLeaseDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
       } else {
         if (!scopeOfWork.trim()) {
           showToast('Please fill in Deliverables & Scope of Work.', 'warning');
@@ -690,6 +789,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         setShowSignatoryError(true);
         showToast(
           'Please tick "Yes, I am authorized to enter this agreement." under Signatory Authority Confirmation.',
+          'warning'
+        );
+        return false;
+      }
+
+      if (isProprietorshipForm && !proprietorshipDetails.soleOwnershipDeclared) {
+        setShowSoleOwnershipError(true);
+        showToast(
+          'Please tick the Sole Ownership / No Partners declaration before continuing.',
           'warning'
         );
         return false;
@@ -1495,6 +1603,340 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   videoAudioDetails.hasOwnRules !== 'Yes'
                 )
               ]
+            : isProprietorshipForm
+            ? [
+                fieldEntry('Deliverables & Scope of Work', proprietorshipDetails.declarationFacts, false),
+                fieldEntry('Business / Proprietorship Name', proprietorshipDetails.businessName, true),
+                fieldEntry(
+                  'Financial Condition & Fees',
+                  formatProprietorshipFinancialSummary(proprietorshipDetails),
+                  false
+                ),
+                fieldEntry(
+                  'Territory',
+                  proprietorshipDetails.territory === 'Specific State / City'
+                    ? `Specific State / City: ${proprietorshipDetails.territorySpecific}`
+                    : proprietorshipDetails.territory,
+                  false,
+                  PROPRIETORSHIP_TERRITORY_OPTIONS
+                ),
+                fieldEntry(
+                  'Applicable Platform',
+                  proprietorshipDetails.applicablePlatform === 'Specific website, app, or online'
+                    ? `Specific website, app, or online: ${proprietorshipDetails.platformWebsiteOrApp}`
+                    : proprietorshipDetails.applicablePlatform === 'Other platform or medium'
+                    ? `Other platform or medium: ${proprietorshipDetails.platformOtherDetail}`
+                    : proprietorshipDetails.applicablePlatform,
+                  false,
+                  PROPRIETORSHIP_PLATFORM_OPTIONS
+                ),
+                fieldEntry(
+                  'Cancel and Notice Period',
+                  formatProprietorshipCancelNotice(proprietorshipDetails),
+                  false
+                ),
+                fieldEntry(
+                  'Official Notice Method',
+                  proprietorshipDetails.officialNoticeMethod,
+                  false,
+                  PROPRIETORSHIP_NOTICE_METHOD_OPTIONS
+                ),
+                fieldEntry(
+                  'Only Written Rules & Changes',
+                  proprietorshipDetails.writtenRulesChecks.join(' | '),
+                  false,
+                  PROPRIETORSHIP_WRITTEN_RULES_OPTIONS
+                ),
+                checkboxEntry(
+                  PROPRIETORSHIP_TRUTH_CONFIRM_LABEL,
+                  proprietorshipDetails.truthConfirmed,
+                  false
+                ),
+                checkboxEntry(
+                  PROPRIETORSHIP_RESPONSIBILITY_LABEL,
+                  proprietorshipDetails.responsibilityAccepted,
+                  false
+                ),
+                fieldEntry(
+                  'Extra Note',
+                  proprietorshipDetails.hasExtraNote ? proprietorshipDetails.extraNoteText : '',
+                  true
+                ),
+                fieldEntry(
+                  'Declaration Validity',
+                  formatAgreementValidity(proprietorshipDetails.declarationValidity),
+                  false,
+                  AGREEMENT_VALIDITY_OPTIONS_LABELS
+                ),
+                checkboxEntry(
+                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  signatoryAuthorized,
+                  false
+                ),
+                checkboxEntry(
+                  `Sole Ownership / No Partners (${PROPRIETORSHIP_SOLE_OWNERSHIP_LABEL})`,
+                  proprietorshipDetails.soleOwnershipDeclared,
+                  false
+                )
+              ]
+            : isFounderForm
+            ? [
+                fieldEntry(
+                  'Name & Registered Status',
+                  founderDetails.nameRegisteredStatus,
+                  false,
+                  [...FOUNDER_NAME_STATUS_OPTIONS]
+                ),
+                ...(founderDetails.nameRegisteredStatus !==
+                'Not finalized yet — will decide the name later'
+                  ? [
+                      fieldEntry(
+                        'Business / Project Name',
+                        founderDetails.businessProjectName,
+                        false
+                      )
+                    ]
+                  : []),
+                fieldEntry('Business / Project Details', founderDetails.businessProjectDetails, false),
+                fieldEntry('Work / Product / Category', formatFounderWorkCategory(founderDetails), false),
+                fieldEntry(
+                  'Where to Sell / Provide Service',
+                  formatFounderSellingTerritory(founderDetails),
+                  false,
+                  [...FOUNDER_SELLING_TERRITORY_OPTIONS]
+                ),
+                fieldEntry('Ownership & Share Split', formatFounderSplitSummary(founderDetails), false),
+                fieldEntry('Founder Role', founderDetails.founderRoleDetails, false),
+                fieldEntry('Co-Founder Role', founderDetails.coFounderRoleDetails, false),
+                fieldEntry(
+                  'Money, Investment & Expenses Mode',
+                  founderDetails.moneyContributionMode,
+                  false,
+                  FOUNDER_MONEY_MODES
+                ),
+                ...(founderDetails.moneyContributionMode === 'Both put in agreed money or share'
+                  ? [
+                      fieldEntry('Founder Money / Share (₹)', founderDetails.founderMoneyAmount, false),
+                      fieldEntry('Co-Founder Money / Share (₹)', founderDetails.coFounderMoneyAmount, false),
+                      fieldEntry('How Money Will Be Counted', founderDetails.moneyCountedMethods.join(', '), false),
+                      fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
+                    ]
+                  : founderDetails.moneyContributionMode === 'One puts money, other puts work / time'
+                  ? [
+                      fieldEntry(
+                        'Who Puts Money',
+                        founderDetails.whoPutsMoney,
+                        false,
+                        [...FOUNDER_WHO_PUTS_MONEY_OPTIONS]
+                      ),
+                      fieldEntry('Amount (₹) & Work / Time Details', founderDetails.oneMoneyOtherWorkDetails, false),
+                      fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
+                    ]
+                  : [fieldEntry('Expense Share / Investment Condition', founderDetails.expenseShareCondition, false)]),
+                fieldEntry(
+                  'Leaving or Exit Rule',
+                  formatFounderExitRuleSummary(founderDetails),
+                  false
+                ),
+                fieldEntry(
+                  'Removing a Founder for No Work or Breach',
+                  founderDetails.founderRemovalRule,
+                  false,
+                  FOUNDER_REMOVAL_OPTIONS
+                ),
+                fieldEntry(
+                  'Time Commitment & Competing Work',
+                  founderDetails.timeCommitmentRule,
+                  false,
+                  FOUNDER_TIME_COMMITMENT_OPTIONS
+                ),
+                fieldEntry(
+                  'Big Decisions & Spending Approval',
+                  founderDetails.bigDecisionRulesSelected.join(' | '),
+                  false,
+                  FOUNDER_BIG_DECISION_OPTIONS
+                ),
+                fieldEntry(
+                  'Amount / Decision Limit',
+                  founderDetails.spendingLimitDecisionDetails,
+                  true
+                ),
+                checkboxEntry(
+                  FOUNDER_CONFIDENTIALITY_KEEP_PRIVATE_LABEL,
+                  founderDetails.confidentialityKeepPrivate,
+                  false
+                ),
+                checkboxEntry(
+                  FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL,
+                  founderDetails.confidentialityNoMisuse,
+                  false
+                ),
+                fieldEntry(
+                  'Confidentiality Extra Details',
+                  founderDetails.hasConfidentialityExtra ? founderDetails.confidentialityExtraDetails : '',
+                  true
+                ),
+                fieldEntry(
+                  'Handling Dispute',
+                  founderDetails.disputeResolutionMethod,
+                  false,
+                  FOUNDER_DISPUTE_OPTIONS
+                ),
+                fieldEntry(
+                  'Only Written Rules & Amendments',
+                  founderDetails.writtenRulesChecks.join(' | '),
+                  false,
+                  FOUNDER_WRITTEN_RULES_OPTIONS
+                ),
+                fieldEntry(
+                  'Official Notice Method',
+                  founderDetails.officialNoticeMethod,
+                  false,
+                  FOUNDER_NOTICE_OPTIONS
+                ),
+                fieldEntry(
+                  'Agreement Validity',
+                  formatAgreementValidity(founderDetails.agreementValidity),
+                  false,
+                  AGREEMENT_VALIDITY_OPTIONS_LABELS
+                ),
+                checkboxEntry(
+                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  signatoryAuthorized,
+                  false
+                ),
+                fieldEntry(
+                  'Custom Terms Added',
+                  customTerms.length > 0
+                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
+                    : '',
+                  true
+                )
+              ]
+            : isEquipmentLeaseForm
+            ? [
+                fieldEntry(
+                  'Lease Period (Max 11 Months)',
+                  equipmentLeaseDetails.leasePeriod,
+                  false,
+                  EQUIPMENT_LEASE_PERIOD_OPTIONS
+                ),
+                fieldEntry('Equipment / Machinery Type', equipmentLeaseDetails.equipmentType, false),
+                fieldEntry('Main Work / Function', equipmentLeaseDetails.mainWorkFunction, false),
+                fieldEntry('Vehicle / Registration / Serial / Model Number', equipmentLeaseDetails.serialModelNumber, false),
+                fieldEntry('Other Identification Marks / Accessories', equipmentLeaseDetails.otherMarksAccessories, true),
+                fieldEntry('Number of Units / Quantity', equipmentLeaseDetails.quantityUnits, false),
+                fieldEntry(
+                  'Condition at Handover',
+                  equipmentLeaseDetails.conditionAtHandover === 'Used / Running Condition'
+                    ? `Used / Running Condition — ${equipmentLeaseDetails.conditionUsedExplain}`
+                    : equipmentLeaseDetails.conditionAtHandover === 'Needs Repair / As Is'
+                    ? `Needs Repair / As Is — ${equipmentLeaseDetails.conditionRepairExplain}`
+                    : equipmentLeaseDetails.conditionAtHandover,
+                  false,
+                  EQUIPMENT_CONDITION_OPTIONS
+                ),
+                fieldEntry('Purpose of Lease / Allowed Work', equipmentLeaseDetails.allowedWorkPurpose, false),
+                fieldEntry('Which work is not allowed?', equipmentLeaseDetails.disallowedWork, false),
+                fieldEntry('Lease Start Date', equipmentLeaseDetails.leaseStartDate, false),
+                fieldEntry('Location / Site Area', equipmentLeaseDetails.locationSiteArea, false),
+                fieldEntry('Lease Rent and Payment Terms', formatEquipmentRentSummary(equipmentLeaseDetails), false),
+                fieldEntry(
+                  'Security Deposit or Advance',
+                  equipmentLeaseDetails.securityDepositType === 'none'
+                    ? 'No Security Deposit or Advance'
+                    : `₹${equipmentLeaseDetails.securityDepositAmount} | Return: ${
+                        equipmentLeaseDetails.depositRefundPolicy === 'Custom return condition'
+                          ? equipmentLeaseDetails.depositRefundCustom
+                          : equipmentLeaseDetails.depositRefundPolicy
+                      }`,
+                  false
+                ),
+                fieldEntry(
+                  'Maintenance, Repair and Running Cost',
+                  equipmentLeaseDetails.maintenanceResponsibility === 'Custom Arrangement'
+                    ? `Custom (${equipmentLeaseDetails.maintenanceCustomParty}): ${equipmentLeaseDetails.maintenanceCustomDetail}`
+                    : equipmentLeaseDetails.maintenanceResponsibility ===
+                        'Owner handles major maintenance/repairs and User handles daily use/running cost' &&
+                      equipmentLeaseDetails.maintenanceSpecialCondition.trim()
+                    ? `${equipmentLeaseDetails.maintenanceResponsibility} | Special Condition: ${equipmentLeaseDetails.maintenanceSpecialCondition.trim()}`
+                    : equipmentLeaseDetails.maintenanceResponsibility,
+                  false,
+                  EQUIPMENT_MAINTENANCE_OPTIONS
+                ),
+                fieldEntry(
+                  'Damage, Loss or Theft Responsibility',
+                  equipmentLeaseDetails.damageResponsibilities.join(' | ') +
+                    (equipmentLeaseDetails.hasDamageExtraDetails && equipmentLeaseDetails.damageExtraDetails.trim()
+                      ? ` | Extra details: ${equipmentLeaseDetails.damageExtraDetails.trim()}`
+                      : ''),
+                  false,
+                  EQUIPMENT_DAMAGE_OPTIONS
+                ),
+                fieldEntry(
+                  'No Sub-Leasing or Transfer to Others',
+                  equipmentLeaseDetails.subLeaseRule === 'Allowed only with written consent of Owner'
+                    ? `Allowed only with written consent of Owner (${equipmentLeaseDetails.subLeasePermissionCondition})`
+                    : equipmentLeaseDetails.subLeaseRule,
+                  false,
+                  EQUIPMENT_SUBLEASE_OPTIONS
+                ),
+                fieldEntry(
+                  'Cancellation Notice Period',
+                  `${equipmentLeaseDetails.cancelNoticeNumber} ${equipmentLeaseDetails.cancelNoticeUnit}`,
+                  false
+                ),
+                fieldEntry(
+                  'Return Condition',
+                  equipmentLeaseDetails.returnConditions.join(' | ') +
+                    (equipmentLeaseDetails.returnConditionNote.trim()
+                      ? ` | Note: ${equipmentLeaseDetails.returnConditionNote.trim()}`
+                      : ''),
+                  false,
+                  EQUIPMENT_RETURN_CONDITION_OPTIONS
+                ),
+                fieldEntry(
+                  'Handling a Dispute',
+                  equipmentLeaseDetails.disputeMethod ===
+                    'As per courts / rules of the state or city where the agreement is made' &&
+                    equipmentLeaseDetails.disputeCityState.trim()
+                    ? `${equipmentLeaseDetails.disputeMethod} (${equipmentLeaseDetails.disputeCityState.trim()})`
+                    : equipmentLeaseDetails.disputeMethod,
+                  false,
+                  EQUIPMENT_DISPUTE_OPTIONS
+                ),
+                fieldEntry(
+                  'Only Written Rules',
+                  equipmentLeaseDetails.writtenRulesChecks.join(' | '),
+                  false,
+                  EQUIPMENT_WRITTEN_RULES_OPTIONS
+                ),
+                fieldEntry(
+                  'Official Notice Methods',
+                  equipmentLeaseDetails.noticeMethods.join(' | '),
+                  false,
+                  EQUIPMENT_NOTICE_METHOD_OPTIONS
+                ),
+                fieldEntry(
+                  'Agreement Validity',
+                  formatAgreementValidity(equipmentLeaseDetails.agreementValidity),
+                  false,
+                  AGREEMENT_VALIDITY_OPTIONS_LABELS
+                ),
+                checkboxEntry(
+                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  signatoryAuthorized,
+                  false
+                ),
+                fieldEntry('Has Own Rules?', equipmentLeaseDetails.hasOwnRules, false, ['Yes', 'No']),
+                fieldEntry(
+                  'Your Extra Rules List',
+                  equipmentLeaseDetails.hasOwnRules === 'Yes'
+                    ? getEffectiveEquipmentLeaseOwnRules(equipmentLeaseDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
+                    : 'None',
+                  equipmentLeaseDetails.hasOwnRules !== 'Yes'
+                )
+              ]
             : [
                 fieldEntry(docConfig.coreSectionTitle || 'Scope / Statement / Core Clauses', scopeOfWork, true),
                 fieldEntry('Consideration / Financial Terms', considerationAmount, true),
@@ -1720,6 +2162,50 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ...videoAudioDetails,
                 ownRules: getEffectiveVideoAudioOwnRules(videoAudioDetails)
               },
+              signatoryAuthorized
+            }
+          : isProprietorshipForm
+          ? {
+              scopeOfWork: `${proprietorshipDetails.businessName ? `${proprietorshipDetails.businessName} — ` : ''}${proprietorshipDetails.declarationFacts}`,
+              considerationAmount: formatProprietorshipFinancialSummary(proprietorshipDetails),
+              durationMonths: formatAgreementValidity(proprietorshipDetails.declarationValidity),
+              exclusivityTerritory: `${
+                proprietorshipDetails.territory === 'Specific State / City'
+                  ? proprietorshipDetails.territorySpecific
+                  : proprietorshipDetails.territory
+              } | Platform: ${
+                proprietorshipDetails.applicablePlatform === 'Specific website, app, or online'
+                  ? proprietorshipDetails.platformWebsiteOrApp
+                  : proprietorshipDetails.applicablePlatform === 'Other platform or medium'
+                  ? proprietorshipDetails.platformOtherDetail
+                  : proprietorshipDetails.applicablePlatform
+              }`,
+              noticePeriod: formatProprietorshipCancelNotice(proprietorshipDetails),
+              proprietorshipDetails,
+              signatoryAuthorized
+            }
+          : isFounderForm
+          ? {
+              scopeOfWork: `${
+                founderDetails.nameRegisteredStatus !==
+                  'Not finalized yet — will decide the name later' &&
+                founderDetails.businessProjectName.trim()
+                  ? `${founderDetails.businessProjectName.trim()} — `
+                  : ''
+              }${founderDetails.businessProjectDetails}${
+                formatFounderWorkCategory(founderDetails)
+                  ? ` (${formatFounderWorkCategory(founderDetails)})`
+                  : ''
+              }`,
+              considerationAmount: `${formatFounderSplitSummary(founderDetails)} | ${founderDetails.moneyContributionMode}${
+                formatFounderMoneyTreatment(founderDetails)
+                  ? ` (${formatFounderMoneyTreatment(founderDetails)})`
+                  : ''
+              }`,
+              durationMonths: formatAgreementValidity(founderDetails.agreementValidity),
+              exclusivityTerritory: `${formatFounderSellingTerritory(founderDetails)} | ${founderDetails.timeCommitmentRule}`,
+              noticePeriod: formatFounderExitRuleSummary(founderDetails),
+              founderDetails,
               signatoryAuthorized
             }
           : {
@@ -2113,12 +2599,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             {/* Page 2 Distinct Header - Soft eye-friendly styling */}
             <div className="-mt-1 bg-slate-50 text-slate-900 rounded-2xl p-3.5 sm:p-4 shadow-2xs border border-slate-200 mb-2">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center font-black text-base border border-blue-200">
-                  1
-                </div>
+                {!isProprietorshipForm && (
+                  <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center font-black text-base border border-blue-200">
+                    1
+                  </div>
+                )}
                 <div>
                   <h3 className="text-base sm:text-lg font-black tracking-wide uppercase text-slate-900">
-                    1st Party Details Only
+                    {isProprietorshipForm ? 'First Party Details' : '1st Party Details Only'}
                   </h3>
                   <p className="text-xs text-slate-600 font-medium">
                     {docConfig.firstPartyRole}
@@ -2652,6 +3140,77 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onChange={setVideoAudioDetails}
                 />
               </div>
+            ) : isProprietorshipForm ? (
+              <div className="space-y-6">
+                <ProprietorshipDeedPage4
+                  value={proprietorshipDetails}
+                  onChange={setProprietorshipDetails}
+                />
+                <div className={TOPIC_DIVIDER_CLASS}>
+                  <SignatoryAuthoritySection
+                    topicNumber={9}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                  />
+                </div>
+                <ProprietorshipSoleOwnershipSection
+                  topicNumber={10}
+                  checked={proprietorshipDetails.soleOwnershipDeclared}
+                  onChange={(checked) => {
+                    setProprietorshipDetails((prev) => ({
+                      ...prev,
+                      soleOwnershipDeclared: checked
+                    }));
+                    if (checked) setShowSoleOwnershipError(false);
+                  }}
+                  showError={showSoleOwnershipError}
+                />
+              </div>
+            ) : isFounderForm ? (
+              <div className="space-y-6">
+                <FounderAgreementPage4
+                  value={founderDetails}
+                  onChange={setFounderDetails}
+                />
+                <div className={TOPIC_DIVIDER_CLASS}>
+                  <SignatoryAuthoritySection
+                    topicNumber={13}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                  />
+                </div>
+              </div>
+            ) : isEquipmentLeaseForm ? (
+              <div className="space-y-6">
+                <EquipmentLeasePage4
+                  value={equipmentLeaseDetails}
+                  onChange={setEquipmentLeaseDetails}
+                />
+                <div className={TOPIC_DIVIDER_CLASS}>
+                  <SignatoryAuthoritySection
+                    topicNumber={14}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                  />
+                </div>
+                <EquipmentLeaseOwnRulesSection
+                  topicNumber={15}
+                  value={equipmentLeaseDetails}
+                  onChange={setEquipmentLeaseDetails}
+                />
+              </div>
             ) : (
               <div className="space-y-6">
                 {/* 1. Deliverables & Scope of Work */}
@@ -2662,12 +3221,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     question="What are the exact commitments, deliverables, or declaration facts?"
                     required
                   />
-                  <textarea
-                    rows={2}
+                  <AutoExpandTextarea
+                    minRows={2}
                     value={scopeOfWork}
                     onChange={(e) => setScopeOfWork(e.target.value)}
                     placeholder={getPlaceholder('Detail the exact commitments, deliverables, or declaration facts...')}
-                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
 
@@ -2794,8 +3353,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             )}
 
-            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, and Video/Audio Release where Your Own Rules sits at bottom) */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && (
+            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, and Equipment Lease) */}
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -2858,12 +3417,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                         Description (Paragraph)
                       </label>
-                      <textarea
-                        rows={2}
+                      <AutoExpandTextarea
+                        minRows={2}
                         value={term.description}
                         onChange={(e) => updateCustomTerm(term.id, 'description', e.target.value)}
                         placeholder={getPlaceholder('Describe the exact legal condition, liability limit, or rule...')}
-                        className="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-600 resize-none"
+                        className="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-600"
                       />
                     </div>
                   </div>

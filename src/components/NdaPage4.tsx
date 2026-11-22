@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, X, Check } from 'lucide-react';
 import { WhiteSelect } from './WhiteSelect';
 import { TopicHeader } from './TopicHeader';
+import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -382,12 +383,12 @@ export const NdaPage4: React.FC<NdaPage4Props> = ({ value, onChange }) => {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Project Description <span className="text-red-500">*</span>
             </label>
-            <textarea
-              rows={2}
+            <AutoExpandTextarea
+              minRows={2}
               value={value.secretProjectDescription}
               onChange={(e) => update('secretProjectDescription', e.target.value)}
               placeholder="Describe the confidential project, files, ideas, or details..."
-              className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+              className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
         </div>
@@ -435,12 +436,12 @@ export const NdaPage4: React.FC<NdaPage4Props> = ({ value, onChange }) => {
           <label className="block text-xs sm:text-sm font-bold text-slate-900 mb-1.5">
             Write the purpose clearly in simple words <span className="text-red-500">*</span>
           </label>
-          <textarea
-            rows={2}
+          <AutoExpandTextarea
+            minRows={2}
             value={value.sharePurposeDetails}
             onChange={(e) => update('sharePurposeDetails', e.target.value)}
             placeholder="Write why this confidential information is being shared..."
-            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
       </div>
@@ -482,12 +483,12 @@ export const NdaPage4: React.FC<NdaPage4Props> = ({ value, onChange }) => {
             Any extra care rules if needed{' '}
             <span className="text-slate-400 font-normal">(Optional)</span>
           </label>
-          <textarea
-            rows={2}
+          <AutoExpandTextarea
+            minRows={2}
             value={value.handlingExtraRules}
             onChange={(e) => update('handlingExtraRules', e.target.value)}
             placeholder="Add any extra care, password, or storage rules if needed..."
-            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+            className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
       </div>
