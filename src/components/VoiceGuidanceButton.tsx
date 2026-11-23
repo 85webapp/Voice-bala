@@ -58,7 +58,7 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
     if (isPlaying) {
       stopServiceVoice();
     } else {
-      playServiceVoice(serviceTitle);
+      playServiceVoice(serviceTitle, true);
     }
   };
 

@@ -71,20 +71,18 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const updatedProfile: UserProfile = {
       ...formData,
       phone: cleanPhone,
-      gender: formData.gender || 'female'
+      gender: formData.gender || 'male'
     };
     try {
       const savedUsers = localStorage.getItem('ctc_registered_users');
-      if (savedUsers) {
-        const users = JSON.parse(savedUsers);
-        if (users[cleanPhone]) {
-          users[cleanPhone] = {
-            ...users[cleanPhone],
-            name: updatedProfile.name,
-            gender: updatedProfile.gender
-          };
-          localStorage.setItem('ctc_registered_users', JSON.stringify(users));
-        }
+      const users = savedUsers ? JSON.parse(savedUsers) : {};
+      if (users[cleanPhone]) {
+        users[cleanPhone] = {
+          ...users[cleanPhone],
+          name: updatedProfile.name,
+          gender: updatedProfile.gender
+        };
+        localStorage.setItem('ctc_registered_users', JSON.stringify(users));
       }
     } catch {}
     onSaveProfile(updatedProfile);
@@ -171,10 +169,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             />
           </div>
 
-          {/* Gender (Voice Companion: Male = Lio, Female/Other = Lumi) */}
+          {/* Gender (Voice Companion: Male/Other = Leo, Female = Lumi) */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Gender <span className="text-slate-400 font-normal">(Voice Assistant: Leo / Lumi)</span>
+              Gender <span className="text-slate-400 font-normal">(Voice Assistant: Male / Other = Leo, Female = Lumi)</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               {([
@@ -182,7 +180,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 { value: 'female', label: 'Female' },
                 { value: 'other', label: 'Other' }
               ] as const).map((g) => {
-                const selected = (formData.gender || 'female') === g.value;
+                const selected = (formData.gender || 'male') === g.value;
                 return (
                   <button
                     key={g.value}

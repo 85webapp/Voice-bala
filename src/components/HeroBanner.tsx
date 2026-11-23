@@ -27,8 +27,11 @@ export const HeroBanner: React.FC = () => {
       <div className="relative w-full overflow-hidden rounded-2xl border border-slate-200/90 shadow-sm bg-white">
         {/* Full Banner Photo spanning entire container */}
         <img
-          src="/assets/aistudio/1793430026987_162e6cfc.png"
+          src="/assets/aistudio/cotrik_hd_banner.webp"
           alt="Cotrik Tax & Compliance Group - Made for India's Businessmen & Professionals"
+          width={1600}
+          height={674}
+          referrerPolicy="no-referrer"
           className="w-full h-auto block select-none"
           loading="eager"
           decoding="async"
@@ -36,7 +39,7 @@ export const HeroBanner: React.FC = () => {
         />
 
         {/* Text & Logos overlaid directly ON the banner photo at the bottom */}
-        <div className="absolute bottom-0 inset-x-0 w-full px-3 sm:px-6 md:px-8 pb-2 sm:pb-3.5 md:pb-4 pt-4 sm:pt-6 bg-gradient-to-t from-white/95 via-white/85 to-transparent">
+        <div className="absolute bottom-0 inset-x-0 w-full px-3 sm:px-6 md:px-8 pb-2 sm:pb-3 pt-3 sm:pt-4 bg-gradient-to-t from-white/95 via-white/80 to-transparent">
           <div
             className={`flex items-center justify-between gap-2 sm:gap-6 transition-all duration-400 ease-in-out ${
               isFading ? 'opacity-0 translate-y-1 scale-98' : 'opacity-100 translate-y-0 scale-100'

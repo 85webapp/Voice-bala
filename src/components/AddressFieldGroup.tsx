@@ -65,6 +65,7 @@ interface AddressFieldGroupProps {
   variant?: 'standard' | 'property';
   defaultState?: string;
   value?: string;
+  externalDetails?: AddressData | null;
   onChangeAddress: (fullAddress: string, details?: AddressData) => void;
   required?: boolean;
   className?: string;
@@ -75,6 +76,7 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
   variant = 'standard',
   defaultState = 'Uttar Pradesh',
   value = '',
+  externalDetails = null,
   onChangeAddress,
   required = true,
   className = ''
@@ -93,6 +95,18 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
   onChangeRef.current = onChangeAddress;
   const latestPinRef = useRef<string>('');
   const initializedFromValueRef = useRef<boolean>(false);
+
+  // Sync all 7 fields when externalDetails is provided (e.g. "Same residential address of use")
+  useEffect(() => {
+    if (!externalDetails) return;
+    setState(externalDetails.state || defaultState || 'Uttar Pradesh');
+    setPincode(externalDetails.pincode || '');
+    setCity(externalDetails.city || '');
+    setAreaOrSociety(externalDetails.areaOrSociety || '');
+    setLandmark(externalDetails.landmark || '');
+    setFlatBuilding(externalDetails.flatBuilding || '');
+    setStreetRoad(externalDetails.areaStreet || '');
+  }, [externalDetails, defaultState]);
 
   // Hydrate initial composite value only once if non-empty
   useEffect(() => {

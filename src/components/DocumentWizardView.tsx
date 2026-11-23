@@ -23,9 +23,9 @@ import { STATE_CATEGORIES, getSafeStampDuty, isUnilateralDocument } from '../dat
 import { getDocumentConfig, CustomKeyValueTerm } from '../data/documentFormConfigs';
 import { INITIAL_FRONT_DOCUMENTS } from '../data/documentsData';
 import { getDocumentIdRule } from '../data/documentIdRequirements';
-import { DateOfBirthPicker, calculateAgeInYears } from './DateOfBirthPicker';
+import { DateOfBirthPicker, parseDobOrAgeYears } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { WitnessDetailsCard } from './WitnessDetailsCard';
 import { CircleIndicator, optionCardClass, TOPIC_DIVIDER_CLASS } from './OptionControl';
 import {
@@ -227,6 +227,101 @@ import {
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { SignatoryAuthoritySection } from './SignatoryAuthoritySection';
 import { TopicHeader } from './TopicHeader';
+import {
+  NameChangeAffidavitPage4,
+  NameChangeDetails,
+  DEFAULT_NAME_CHANGE_DETAILS,
+  validateNameChangePage4,
+  formatAdoptedFullName,
+  NAME_CHANGE_REASON_OPTIONS,
+  NAME_CHANGE_PURPOSE_OPTIONS,
+  NAME_CHANGE_NEWSPAPER_OPTIONS,
+  NAME_CHANGE_DECLARATION_POINTS
+} from './NameChangeAffidavitPage4';
+import {
+  NameChangeMinorGuardianPage,
+  MinorGuardianDetails,
+  DEFAULT_MINOR_GUARDIAN_DETAILS,
+  validateMinorGuardianPage,
+  MINOR_GUARDIAN_DECLARE_TEXT
+} from './NameChangeMinorGuardianPage';
+import {
+  AddressProofAffidavitPage4,
+  AddressProofDetails,
+  DEFAULT_ADDRESS_PROOF_DETAILS,
+  validateAddressProofPage4,
+  getEffectiveWrongAddress,
+  getEffectiveCorrectAddress,
+  ADDRESS_PROOF_REASON_OPTIONS,
+  ADDRESS_PROOF_DECLARATION_POINTS
+} from './AddressProofAffidavitPage4';
+import {
+  DobCorrectionAffidavitPage4,
+  DobCorrectionDetails,
+  DEFAULT_DOB_CORRECTION_DETAILS,
+  validateDobCorrectionPage4,
+  DOB_CORRECTION_REASON_OPTIONS,
+  DOB_CORRECTION_PURPOSE_OPTIONS,
+  DOB_CORRECTION_DECLARATION_POINTS
+} from './DobCorrectionAffidavitPage4';
+import {
+  LossOfDocumentAffidavitPage4,
+  LossOfDocumentDetails,
+  DEFAULT_LOSS_OF_DOCUMENT_DETAILS,
+  validateLossOfDocumentPage4,
+  LOSS_POLICE_REPORT_OPTIONS,
+  LOSS_PURPOSE_OPTIONS,
+  LOSS_DECLARATION_POINTS
+} from './LossOfDocumentAffidavitPage4';
+import {
+  AntiRaggingRolePage,
+  AntiRaggingRoleDetails,
+  DEFAULT_ANTI_RAGGING_ROLE_DETAILS,
+  validateAntiRaggingRolePage,
+  ANTI_RAGGING_MINOR_DECLARE_TEXT
+} from './AntiRaggingRolePage';
+import {
+  AntiRaggingAffidavitPage4,
+  AntiRaggingAffidavitDetails,
+  DEFAULT_ANTI_RAGGING_DETAILS,
+  validateAntiRaggingPage4,
+  ANTI_RAGGING_STAY_OPTIONS,
+  ANTI_RAGGING_PAST_CONDUCT_OPTIONS,
+  ANTI_RAGGING_DECLARATION_POINTS
+} from './AntiRaggingAffidavitPage4';
+import {
+  GapYearAffidavitPage4,
+  GapYearAffidavitDetails,
+  DEFAULT_GAP_YEAR_DETAILS,
+  validateGapYearPage4,
+  GAP_YEAR_REASON_OPTIONS,
+  GAP_YEAR_PAST_CASE_OPTIONS,
+  GAP_YEAR_DECLARATION_POINTS
+} from './GapYearAffidavitPage4';
+import {
+  IncomeAffidavitPage4,
+  IncomeAffidavitDetails,
+  DEFAULT_INCOME_AFFIDAVIT_DETAILS,
+  validateIncomeAffidavitPage4,
+  formatIncomePeriodSummary,
+  formatIncomeBasisSummary,
+  INCOME_BASIS_OPTIONS,
+  INCOME_TAX_STATUS_OPTIONS,
+  INCOME_FAMILY_MODE_OPTIONS,
+  INCOME_DISPUTE_OPTIONS,
+  INCOME_DECLARATION_POINTS
+} from './IncomeAffidavitPage4';
+import {
+  UnemploymentAffidavitPage4,
+  UnemploymentAffidavitDetails,
+  DEFAULT_UNEMPLOYMENT_DETAILS,
+  validateUnemploymentPage4,
+  UNEMPLOYMENT_WORK_STATUS_OPTIONS,
+  UNEMPLOYMENT_REASON_OPTIONS,
+  UNEMPLOYMENT_SIDE_INCOME_OPTIONS,
+  UNEMPLOYMENT_BOND_DISPUTE_OPTIONS,
+  UNEMPLOYMENT_DECLARATION_POINTS
+} from './UnemploymentAffidavitPage4';
 
 interface DocumentWizardViewProps {
   document: LegalDocument;
@@ -294,6 +389,38 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return selectedDocTitle === 'Equipment & Machinery Lease Agreement';
   }, [selectedDocTitle]);
 
+  const isNameChangeForm = useMemo(() => {
+    return selectedDocTitle === 'Name Change Affidavit';
+  }, [selectedDocTitle]);
+
+  const isAddressProofForm = useMemo(() => {
+    return selectedDocTitle === 'Address Proof Correction Affidavit';
+  }, [selectedDocTitle]);
+
+  const isDobCorrectionForm = useMemo(() => {
+    return selectedDocTitle === 'Date of Birth Correction Affidavit';
+  }, [selectedDocTitle]);
+
+  const isLossOfDocumentForm = useMemo(() => {
+    return selectedDocTitle === 'Loss of Document Affidavit';
+  }, [selectedDocTitle]);
+
+  const isAntiRaggingForm = useMemo(() => {
+    return selectedDocTitle === 'Anti-Ragging Affidavit';
+  }, [selectedDocTitle]);
+
+  const isGapYearForm = useMemo(() => {
+    return selectedDocTitle === 'Gap Year Affidavit';
+  }, [selectedDocTitle]);
+
+  const isIncomeForm = useMemo(() => {
+    return selectedDocTitle === 'Income Affidavit';
+  }, [selectedDocTitle]);
+
+  const isUnemploymentForm = useMemo(() => {
+    return selectedDocTitle === 'Unemployment Affidavit';
+  }, [selectedDocTitle]);
+
   const isRentOrLeaseDoc = useMemo(() => {
     if (isEquipmentLeaseForm) return false;
     const t = selectedDocTitle.toLowerCase();
@@ -308,9 +435,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return selectedDocTitle.toLowerCase().includes('affidavit');
   }, [selectedDocTitle]);
 
-  // Page index (1 to 5). If isUnilateral, step 3 is skipped
+  // Page index (1 to 5). If isUnilateral (and not under-18 Name Change minor), step 3 is skipped
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const totalPages = isUnilateral ? 4 : 5; // User UI shows Page X of 5, or adjusts cleanly
 
   // --- PAGE 1: Document & State Selection ---
   const [selectedState, setSelectedState] = useState<string>('Uttar Pradesh');
@@ -354,6 +480,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [firstPartyFatherName, setFirstPartyFatherName] = useState('');
   const [firstPartyAgeOrIncDate, setFirstPartyAgeOrIncDate] = useState('');
   const [firstPartyAddress, setFirstPartyAddress] = useState('');
+  const [firstPartyAddressDetails, setFirstPartyAddressDetails] = useState<AddressData | null>(null);
   const [firstPartyEmail, setFirstPartyEmail] = useState('');
   const [firstPartyMobile, setFirstPartyMobile] = useState('');
   const [firstPartyPan, setFirstPartyPan] = useState('');
@@ -378,23 +505,43 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [secondPartyEntityAuthConfirmed, setSecondPartyEntityAuthConfirmed] = useState(false);
   const [showSecondPartyEntityAuthError, setShowSecondPartyEntityAuthError] = useState(false);
 
-  // Conditional Age Check (e.g., Name Change Affidavit: Age >= 18 makes PAN Mandatory)
+  // Conditional Age Check (supports both DD/MM/YYYY and "<N> Years" age format)
   const firstPartyAge = useMemo(() => {
-    const parsedFromDob = calculateAgeInYears(firstPartyAgeOrIncDate);
-    if (parsedFromDob !== null) return parsedFromDob;
-    const numeric = Number((firstPartyAgeOrIncDate || '').trim());
-    if (/^\d{1,3}$/.test((firstPartyAgeOrIncDate || '').trim()) && numeric >= 0 && numeric < 130) {
-      return numeric;
-    }
-    return null;
+    return parseDobOrAgeYears(firstPartyAgeOrIncDate);
   }, [firstPartyAgeOrIncDate]);
 
+  // Force Individual entity type whenever Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, or Unemployment Affidavit is selected
+  useEffect(() => {
+    if (
+      (isNameChangeForm || isAddressProofForm || isDobCorrectionForm || isLossOfDocumentForm || isAntiRaggingForm || isGapYearForm || isIncomeForm || isUnemploymentForm) &&
+      firstPartyEntityType !== 'Individual'
+    ) {
+      setFirstPartyEntityType('Individual');
+    }
+  }, [isNameChangeForm, isAddressProofForm, isDobCorrectionForm, isLossOfDocumentForm, isAntiRaggingForm, isGapYearForm, isIncomeForm, isUnemploymentForm, firstPartyEntityType]);
+
+  const isMinorGuardianFlow = useMemo(() => {
+    return (
+      (isNameChangeForm || isAddressProofForm || isDobCorrectionForm) &&
+      firstPartyEntityType === 'Individual' &&
+      firstPartyAge !== null &&
+      firstPartyAge < 18
+    );
+  }, [isNameChangeForm, isAddressProofForm, isDobCorrectionForm, firstPartyEntityType, firstPartyAge]);
+
+  const isAntiRaggingMinorStudent = useMemo(() => {
+    return isAntiRaggingForm && firstPartyAge !== null && firstPartyAge < 18;
+  }, [isAntiRaggingForm, firstPartyAge]);
+
   const effectiveFirstPartyPan = useMemo(() => {
+    if (isMinorGuardianFlow) {
+      return 'not_applicable';
+    }
     if (docIdRule.panMandatoryMinAge !== undefined && firstPartyAge !== null) {
       return firstPartyAge >= docIdRule.panMandatoryMinAge ? 'mandatory' : 'optional';
     }
     return docIdRule.pan;
-  }, [docIdRule, firstPartyAge]);
+  }, [docIdRule, firstPartyAge, isMinorGuardianFlow]);
 
   const effectiveSecondPartyPan = docIdRule.secondPartyPan ?? docIdRule.pan;
   const requireWitnesses = docIdRule.requireWitnesses;
@@ -438,6 +585,147 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [equipmentLeaseDetails, setEquipmentLeaseDetails] = useState<EquipmentLeaseDetails>(
     DEFAULT_EQUIPMENT_LEASE_DETAILS
   );
+  const [nameChangeDetails, setNameChangeDetails] = useState<NameChangeDetails>(
+    DEFAULT_NAME_CHANGE_DETAILS
+  );
+  const [addressProofDetails, setAddressProofDetails] = useState<AddressProofDetails>(
+    DEFAULT_ADDRESS_PROOF_DETAILS
+  );
+  const [dobCorrectionDetails, setDobCorrectionDetails] = useState<DobCorrectionDetails>(
+    DEFAULT_DOB_CORRECTION_DETAILS
+  );
+  const [lossOfDocumentDetails, setLossOfDocumentDetails] = useState<LossOfDocumentDetails>(
+    DEFAULT_LOSS_OF_DOCUMENT_DETAILS
+  );
+  const [antiRaggingRoleDetails, setAntiRaggingRoleDetails] = useState<AntiRaggingRoleDetails>(
+    DEFAULT_ANTI_RAGGING_ROLE_DETAILS
+  );
+  const [antiRaggingDetails, setAntiRaggingDetails] = useState<AntiRaggingAffidavitDetails>(
+    DEFAULT_ANTI_RAGGING_DETAILS
+  );
+  const [gapYearDetails, setGapYearDetails] = useState<GapYearAffidavitDetails>(
+    DEFAULT_GAP_YEAR_DETAILS
+  );
+  const [incomeDetails, setIncomeDetails] = useState<IncomeAffidavitDetails>(
+    DEFAULT_INCOME_AFFIDAVIT_DETAILS
+  );
+  const [unemploymentDetails, setUnemploymentDetails] = useState<UnemploymentAffidavitDetails>(
+    DEFAULT_UNEMPLOYMENT_DETAILS
+  );
+  const [minorGuardianDetails, setMinorGuardianDetails] = useState<MinorGuardianDetails>(
+    DEFAULT_MINOR_GUARDIAN_DETAILS
+  );
+  const [verificationStateTouched, setVerificationStateTouched] = useState(false);
+  const [verificationCityTouched, setVerificationCityTouched] = useState(false);
+
+  // Reset manual Verification Place touched flags when switching document type
+  useEffect(() => {
+    setVerificationStateTouched(false);
+    setVerificationCityTouched(false);
+  }, [selectedDocTitle]);
+
+  // Auto-sync Verification Place State & City from Permanent Registered Address until manually edited
+  useEffect(() => {
+    const defaultState = firstPartyAddressDetails?.state || selectedState || 'Uttar Pradesh';
+    const defaultCity = firstPartyAddressDetails?.city || '';
+    setNameChangeDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setAddressProofDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setDobCorrectionDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setLossOfDocumentDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setAntiRaggingDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setGapYearDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setIncomeDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setUnemploymentDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+  }, [firstPartyAddressDetails, selectedState, verificationStateTouched, verificationCityTouched]);
+
   const [agreementValidity, setAgreementValidity] = useState<AgreementValidityValue>(
     DEFAULT_AGREEMENT_VALIDITY
   );
@@ -607,8 +895,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         showToast('Please enter Full Legal Name for First Party.', 'warning');
         return false;
       }
-      if (docIdRule.panMandatoryMinAge !== undefined && firstPartyAge === null) {
-        showToast('Please enter a valid Date of Birth (DD/MM/YYYY) to verify age eligibility.', 'warning');
+      if ((docIdRule.panMandatoryMinAge !== undefined || isAntiRaggingForm) && firstPartyAge === null) {
+        showToast(
+          isAntiRaggingForm
+            ? 'Please enter a valid Date of Birth (DD/MM/YYYY) or Age in Years for the student.'
+            : 'Please enter a valid Date of Birth (DD/MM/YYYY) to verify age eligibility.',
+          'warning'
+        );
         return false;
       }
       if (!firstPartyAddress.trim()) {
@@ -632,7 +925,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(`${reasonMsg} Please enter a valid 10-character PAN.`, 'warning');
           return false;
         }
-      } else if (firstPartyPan.trim().length > 0 && firstPartyPan.trim().length !== 10) {
+      } else if (
+        effectiveFirstPartyPan !== 'not_applicable' &&
+        firstPartyPan.trim().length > 0 &&
+        firstPartyPan.trim().length !== 10
+      ) {
         showToast('If entering First Party PAN Number, please enter a valid 10-character PAN.', 'warning');
         return false;
       }
@@ -640,6 +937,22 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     }
 
     if (pageNumber === 3) {
+      if (isAntiRaggingForm) {
+        const roleErr = validateAntiRaggingRolePage(antiRaggingRoleDetails, isAntiRaggingMinorStudent);
+        if (roleErr) {
+          showToast(roleErr, 'warning');
+          return false;
+        }
+        return true;
+      }
+      if (isMinorGuardianFlow) {
+        const guardianErr = validateMinorGuardianPage(minorGuardianDetails);
+        if (guardianErr) {
+          showToast(guardianErr, 'warning');
+          return false;
+        }
+        return true;
+      }
       if (!isUnilateral) {
         if (secondPartyEntityType === 'Company') {
           const companyErr = validateCompanyEntityFields({
@@ -754,6 +1067,54 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
+      } else if (isNameChangeForm) {
+        const err = validateNameChangePage4(nameChangeDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isAddressProofForm) {
+        const err = validateAddressProofPage4(addressProofDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isDobCorrectionForm) {
+        const err = validateDobCorrectionPage4(dobCorrectionDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isLossOfDocumentForm) {
+        const err = validateLossOfDocumentPage4(lossOfDocumentDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isAntiRaggingForm) {
+        const err = validateAntiRaggingPage4(antiRaggingDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isGapYearForm) {
+        const err = validateGapYearPage4(gapYearDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isIncomeForm) {
+        const err = validateIncomeAffidavitPage4(incomeDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isUnemploymentForm) {
+        const err = validateUnemploymentPage4(unemploymentDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
       } else {
         if (!scopeOfWork.trim()) {
           showToast('Please fill in Deliverables & Scope of Work.', 'warning');
@@ -785,7 +1146,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         }
       }
 
-      if (!signatoryAuthorized) {
+      if (!isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !signatoryAuthorized) {
         setShowSignatoryError(true);
         showToast(
           'Please tick "Yes, I am authorized to enter this agreement." under Signatory Authority Confirmation.',
@@ -812,8 +1173,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const handleNext = () => {
     if (!validatePage(currentPage)) return;
 
-    if (currentPage === 2 && isUnilateral) {
-      // Skip Page 3 completely for unilateral declarations!
+    if (currentPage === 2 && isUnilateral && !isMinorGuardianFlow && !isAntiRaggingForm) {
+      // Skip Page 3 completely for unilateral declarations (unless minor applicant requires Guardian Page or Anti-Ragging Role Page)!
       setCurrentPage(4);
     } else {
       setCurrentPage((prev) => Math.min(5, prev + 1));
@@ -822,7 +1183,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   };
 
   const handlePrev = () => {
-    if (currentPage === 4 && isUnilateral) {
+    if (currentPage === 4 && isUnilateral && !isMinorGuardianFlow && !isAntiRaggingForm) {
       // Skip backwards over Page 3
       setCurrentPage(2);
     } else {
@@ -970,21 +1331,91 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ]
               : [
                   fieldEntry('First Party Entity Type', firstPartyEntityType, false, ['Individual', 'Company']),
-                  fieldEntry('Full Legal Name', firstPartyName, false),
+                  fieldEntry(isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name', firstPartyName, false),
                   fieldEntry("Father's / Husband's Name", firstPartyFatherName, true),
                   fieldEntry('Age / Date of Birth', firstPartyAgeOrIncDate, true),
                   fieldEntry('Email Address', firstPartyEmail, false),
                   fieldEntry('Complete Address', firstPartyAddress, false),
                   fieldEntry('Mobile Number', firstPartyMobile, false),
-                  fieldEntry('PAN Card Number', firstPartyPan, effectiveFirstPartyPan !== 'mandatory')
+                  ...(isMinorGuardianFlow
+                    ? []
+                    : [fieldEntry('PAN Card Number', firstPartyPan, effectiveFirstPartyPan !== 'mandatory')])
                 ]
         },
         {
           pageNumber: 3,
-          sectionTitle: isUnilateral
+          sectionTitle: isAntiRaggingForm
+            ? 'Page 3: Affidavit Role & Parent / Guardian Details'
+            : isMinorGuardianFlow
+            ? 'Page 3: Parent / Lawful Guardian Details (Minor Applicant)'
+            : isUnilateral
             ? 'Page 3: 2nd Party Details (Skipped — Unilateral Document)'
             : `Page 3: 2nd Party Details (${docConfig.secondPartyRole})`,
-          fields: isUnilateral
+          fields: isAntiRaggingForm
+            ? (() => {
+                const roleFields = [
+                  fieldEntry(
+                    'Who is making this affidavit?',
+                    antiRaggingRoleDetails.makerRole,
+                    false,
+                    ['As a student', 'As a parent or guardian']
+                  )
+                ];
+                if (antiRaggingRoleDetails.makerRole === 'As a parent or guardian') {
+                  const pg = antiRaggingRoleDetails.parentGuardian;
+                  const prefix =
+                    pg.relation === 'Fathers'
+                      ? "Father's"
+                      : pg.relation === 'Mothers'
+                      ? "Mother's"
+                      : "Guardian's";
+                  roleFields.push(
+                    fieldEntry('Select Parents / Relationship', pg.relation, false, [
+                      'Fathers',
+                      'Mothers',
+                      'Guardian'
+                    ]),
+                    ...(pg.relation === 'Guardian'
+                      ? [fieldEntry('Relationship with Student', pg.customRelation, false)]
+                      : []),
+                    fieldEntry(`${prefix} Name`, pg.name, false),
+                    fieldEntry(`${prefix} Date of Birth / Age`, pg.dobOrAge, false),
+                    fieldEntry(`${prefix} Phone Number`, pg.phone, false),
+                    fieldEntry(`${prefix} Email Address`, pg.email, false),
+                    checkboxEntry('Same residential address of use', pg.sameAddressAsStudent, true),
+                    fieldEntry(`${prefix} Residential Address`, pg.address, false),
+                    ...(isAntiRaggingMinorStudent
+                      ? [
+                          checkboxEntry(
+                            ANTI_RAGGING_MINOR_DECLARE_TEXT,
+                            antiRaggingRoleDetails.minorGuardianDeclared,
+                            false
+                          )
+                        ]
+                      : [])
+                  );
+                }
+                return roleFields;
+              })()
+            : isMinorGuardianFlow
+            ? (() => {
+                const parentRole = minorGuardianDetails.selectedParent;
+                const activeParent =
+                  parentRole === 'Mothers' ? minorGuardianDetails.mother : minorGuardianDetails.father;
+                const prefix = parentRole === 'Mothers' ? "Mother's" : "Father's";
+                return [
+                  fieldEntry('Select Parents', parentRole, false, ['Fathers', 'Mothers']),
+                  fieldEntry(`${prefix} Name`, activeParent.name, false),
+                  fieldEntry(`${prefix} Date of Birth`, activeParent.dob, false),
+                  fieldEntry(`${prefix} Phone Number`, activeParent.phone, false),
+                  fieldEntry(`${prefix} Email Address`, activeParent.email, false),
+                  checkboxEntry('Same residential address of use', activeParent.sameAddressAsMinor, true),
+                  fieldEntry(`${prefix} Residential Address`, activeParent.address, false),
+                  fieldEntry(`${prefix} PAN Card Number`, activeParent.pan, false),
+                  checkboxEntry(MINOR_GUARDIAN_DECLARE_TEXT, minorGuardianDetails.guardianDeclared, false)
+                ];
+              })()
+            : isUnilateral
             ? [fieldEntry('Second Party Applicable', 'No — Unilateral Affidavit / Declaration', true)]
             : secondPartyEntityType === 'Company'
             ? [
@@ -1937,6 +2368,472 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   equipmentLeaseDetails.hasOwnRules !== 'Yes'
                 )
               ]
+            : isNameChangeForm
+            ? [
+                fieldEntry('New First Name', nameChangeDetails.newFirstName, false),
+                fieldEntry('New Middle Name', nameChangeDetails.newMiddleName, true),
+                fieldEntry('New Surname / Last Name', nameChangeDetails.newLastName, true),
+                fieldEntry('Adopted Full Name', formatAdoptedFullName(nameChangeDetails), false),
+                fieldEntry(
+                  'Reason for Name Change',
+                  nameChangeDetails.reasonForChange === 'Other Reason' &&
+                    nameChangeDetails.reasonOtherDetail.trim()
+                    ? `Other Reason: ${nameChangeDetails.reasonOtherDetail.trim()}`
+                    : nameChangeDetails.reasonForChange,
+                  false,
+                  [...NAME_CHANGE_REASON_OPTIONS]
+                ),
+                fieldEntry('ID / Document Type and Number', nameChangeDetails.existingIdTypeAndNumber, false),
+                fieldEntry('Where Name Will Be Updated', nameChangeDetails.whereNameWillBeUpdated, true),
+                fieldEntry(
+                  'Purpose of Affidavit',
+                  nameChangeDetails.purposeOfAffidavit ===
+                    'Specific Purpose / Gazette / Publication / Other' &&
+                    nameChangeDetails.purposeSpecificDetail.trim()
+                    ? `${nameChangeDetails.purposeOfAffidavit}: ${nameChangeDetails.purposeSpecificDetail.trim()}`
+                    : nameChangeDetails.purposeOfAffidavit,
+                  false,
+                  [...NAME_CHANGE_PURPOSE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Newspaper or Official Notice',
+                  nameChangeDetails.newspaperNoticeChoice,
+                  false,
+                  [...NAME_CHANGE_NEWSPAPER_OPTIONS]
+                ),
+                fieldEntry(
+                  'Newspaper / Notice Detail',
+                  nameChangeDetails.newspaperNoticeChoice ===
+                    'Yes, I will publish it in a newspaper or official notice if required.'
+                    ? nameChangeDetails.newspaperNoticeDetail
+                    : '',
+                  true
+                ),
+                checkboxEntry(
+                  NAME_CHANGE_DECLARATION_POINTS.goodFaith,
+                  nameChangeDetails.confirmGoodFaithNoFraud,
+                  false
+                ),
+                checkboxEntry(
+                  NAME_CHANGE_DECLARATION_POINTS.samePerson,
+                  nameChangeDetails.confirmSamePerson,
+                  false
+                ),
+                checkboxEntry(
+                  NAME_CHANGE_DECLARATION_POINTS.renounceFormer,
+                  nameChangeDetails.confirmRenounceFormerName,
+                  false
+                ),
+                checkboxEntry(
+                  NAME_CHANGE_DECLARATION_POINTS.trueAndAgree,
+                  nameChangeDetails.confirmTrueAndAgreeTerms,
+                  false
+                ),
+                fieldEntry('Verification Place (State / UT)', nameChangeDetails.verificationState, false),
+                fieldEntry('Verification Place (City / Place)', nameChangeDetails.verificationCity, false)
+              ]
+            : isAddressProofForm
+            ? [
+                fieldEntry('ID or Document Name (Wrong Address)', addressProofDetails.wrongDocName, false),
+                fieldEntry('ID or Document Number (Wrong Address)', addressProofDetails.wrongDocNumber, false),
+                fieldEntry('Where Will You Submit This? (Office / Bank / Dept)', addressProofDetails.submitOfficeBankName, true),
+                fieldEntry(
+                  'Wrong or Old Address Input Mode',
+                  addressProofDetails.wrongAddressMode === 'direct_type' ? 'Direct Type Address' : 'Step by Step Address',
+                  false,
+                  ['Step by Step Address', 'Direct Type Address']
+                ),
+                fieldEntry('Wrong or Old Address', getEffectiveWrongAddress(addressProofDetails), false),
+                fieldEntry(
+                  'Correct Address Input Mode',
+                  addressProofDetails.correctAddressMode === 'direct_type' ? 'Direct Type Address' : 'Step by Step Address',
+                  false,
+                  ['Step by Step Address', 'Direct Type Address']
+                ),
+                fieldEntry('Correct Full Address', getEffectiveCorrectAddress(addressProofDetails), false),
+                checkboxEntry(
+                  'Proof: ID Card (Aadhaar / Voter ID / Passport / Driving Licence)',
+                  addressProofDetails.hasIdCardProof,
+                  true
+                ),
+                ...(addressProofDetails.hasIdCardProof
+                  ? [
+                      fieldEntry('ID Card Document Name / Details', addressProofDetails.idCardProofDetails, false),
+                      fieldEntry('ID Card Document / Identification Number', addressProofDetails.idCardProofNumber, false)
+                    ]
+                  : []),
+                checkboxEntry(
+                  'Proof: Bills or Agreements (Electricity / Water / Gas / Rent Agreement / Property Paper)',
+                  addressProofDetails.hasBillOrAgreementProof,
+                  true
+                ),
+                ...(addressProofDetails.hasBillOrAgreementProof
+                  ? [
+                      fieldEntry('Bills or Agreements Proof Details', addressProofDetails.billOrAgreementDetails, true),
+                      fieldEntry('Bills or Agreements Document / Account / Consumer Number', addressProofDetails.billOrAgreementNumber, false)
+                    ]
+                  : []),
+                checkboxEntry('Proof: Other Address Proof', addressProofDetails.hasOtherAddressProof, true),
+                ...(addressProofDetails.hasOtherAddressProof
+                  ? [
+                      fieldEntry('Other Proof Name & Details', addressProofDetails.otherAddressProofDetails, false),
+                      fieldEntry('Other Proof Document / Identification Number', addressProofDetails.otherAddressProofNumber, false)
+                    ]
+                  : []),
+                fieldEntry(
+                  'Reason for Address Change',
+                  addressProofDetails.reasonForChange === 'Other Reason' &&
+                    addressProofDetails.reasonOtherDetail.trim()
+                    ? `Other Reason: ${addressProofDetails.reasonOtherDetail.trim()}`
+                    : addressProofDetails.reasonForChange,
+                  false,
+                  [...ADDRESS_PROOF_REASON_OPTIONS]
+                ),
+                checkboxEntry(
+                  ADDRESS_PROOF_DECLARATION_POINTS.honestUse,
+                  addressProofDetails.confirmHonestUse,
+                  false
+                ),
+                checkboxEntry(
+                  ADDRESS_PROOF_DECLARATION_POINTS.samePerson,
+                  addressProofDetails.confirmSamePerson,
+                  false
+                ),
+                checkboxEntry(
+                  ADDRESS_PROOF_DECLARATION_POINTS.trueAndAgree,
+                  addressProofDetails.confirmTrueAndAgree,
+                  false
+                ),
+                fieldEntry('Verification Place (State / UT)', addressProofDetails.verificationState, false),
+                fieldEntry('Verification Place (City / Place)', addressProofDetails.verificationCity, false)
+              ]
+            : isDobCorrectionForm
+            ? [
+                fieldEntry('ID or Document Name (Wrong DOB)', dobCorrectionDetails.wrongDocName, false),
+                fieldEntry('ID or Document Number (Wrong DOB)', dobCorrectionDetails.wrongDocNumber, false),
+                fieldEntry('Where Will You Submit This? (Office / School / Sport / Bank / Dept)', dobCorrectionDetails.submitOfficeOrDeptName, true),
+                fieldEntry('Wrong Date of Birth', dobCorrectionDetails.wrongDob, false),
+                fieldEntry('Correct Date of Birth', dobCorrectionDetails.correctDob, false),
+                checkboxEntry(
+                  'Proof: Birth certificate or municipal record',
+                  dobCorrectionDetails.hasBirthCertificateProof,
+                  true
+                ),
+                ...(dobCorrectionDetails.hasBirthCertificateProof
+                  ? [
+                      fieldEntry('Birth certificate / registration details', dobCorrectionDetails.birthCertificateDetails, false),
+                      fieldEntry('Birth certificate specific number', dobCorrectionDetails.birthCertificateNumber, true)
+                    ]
+                  : []),
+                checkboxEntry(
+                  'Proof: School certificate / marksheet / passport / or government ID',
+                  dobCorrectionDetails.hasSchoolOrGovtIdProof,
+                  true
+                ),
+                ...(dobCorrectionDetails.hasSchoolOrGovtIdProof
+                  ? [
+                      fieldEntry('School / Govt ID document name', dobCorrectionDetails.schoolOrGovtDocName, false),
+                      fieldEntry('School / Govt ID document number', dobCorrectionDetails.schoolOrGovtDocNumber, false)
+                    ]
+                  : []),
+                checkboxEntry('Proof: Other proof', dobCorrectionDetails.hasOtherProof, true),
+                ...(dobCorrectionDetails.hasOtherProof
+                  ? [
+                      fieldEntry('Other proof name', dobCorrectionDetails.otherProofName, false),
+                      fieldEntry('Other proof detail', dobCorrectionDetails.otherProofDetail, false)
+                    ]
+                  : []),
+                fieldEntry(
+                  'Reason for wrong Date of Birth',
+                  dobCorrectionDetails.reasonForWrongDob === 'Other reason' &&
+                    dobCorrectionDetails.reasonOtherDetail.trim()
+                    ? `Other reason: ${dobCorrectionDetails.reasonOtherDetail.trim()}`
+                    : dobCorrectionDetails.reasonForWrongDob,
+                  false,
+                  [...DOB_CORRECTION_REASON_OPTIONS]
+                ),
+                fieldEntry(
+                  'Purpose of Date of Birth change',
+                  dobCorrectionDetails.purposes
+                    .map((p) =>
+                      p === 'Other reason' && dobCorrectionDetails.purposeOtherDetail.trim()
+                        ? `Other reason: ${dobCorrectionDetails.purposeOtherDetail.trim()}`
+                        : p
+                    )
+                    .join(' | '),
+                  false,
+                  [...DOB_CORRECTION_PURPOSE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Important Note / Details (Authority Request)',
+                  dobCorrectionDetails.importantAuthorityNote,
+                  true
+                ),
+                checkboxEntry(
+                  DOB_CORRECTION_DECLARATION_POINTS.samePersonAndNoCheat,
+                  dobCorrectionDetails.confirmSamePersonAndNoCheat,
+                  false
+                ),
+                checkboxEntry(
+                  DOB_CORRECTION_DECLARATION_POINTS.noHiddenDispute,
+                  dobCorrectionDetails.confirmNoHiddenDispute,
+                  false
+                ),
+                checkboxEntry(
+                  DOB_CORRECTION_DECLARATION_POINTS.giveUpWrongDob,
+                  dobCorrectionDetails.confirmGiveUpWrongDob,
+                  false
+                ),
+                checkboxEntry(
+                  DOB_CORRECTION_DECLARATION_POINTS.trueAndAgree,
+                  dobCorrectionDetails.confirmTrueAndAgree,
+                  false
+                ),
+                fieldEntry('Verification City (State / UT)', dobCorrectionDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', dobCorrectionDetails.verificationCity, false)
+              ]
+            : isLossOfDocumentForm
+            ? [
+                fieldEntry('Lost Document Name', lossOfDocumentDetails.lostDocumentName, false),
+                fieldEntry('Lost Document Number', lossOfDocumentDetails.lostDocumentNumber, false),
+                fieldEntry('Lost Document Details', lossOfDocumentDetails.lostDocumentDetails, false),
+                fieldEntry('Date of Loss', lossOfDocumentDetails.dateOfLoss, false),
+                fieldEntry('Lost Document Place', lossOfDocumentDetails.lostPlace, false),
+                fieldEntry('How the Document Was Lost', lossOfDocumentDetails.howLostDescription, false),
+                fieldEntry(
+                  'Search and Police Report Status',
+                  lossOfDocumentDetails.searchAndPoliceStatus,
+                  false,
+                  [...LOSS_POLICE_REPORT_OPTIONS]
+                ),
+                fieldEntry(
+                  'Police Station / NCR / Lost Report Reference',
+                  lossOfDocumentDetails.policeReportReference,
+                  true
+                ),
+                fieldEntry('Search Reason or Note', lossOfDocumentDetails.searchReasonOrNote, true),
+                fieldEntry(
+                  'Purpose of Affidavit',
+                  lossOfDocumentDetails.purposes.join(' | '),
+                  false,
+                  [...LOSS_PURPOSE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Office, Bank, School, or Department Name',
+                  lossOfDocumentDetails.officeBankSchoolDeptName,
+                  false
+                ),
+                fieldEntry('Exact Purpose', lossOfDocumentDetails.exactPurposeText, false),
+                fieldEntry('Verification City (State / UT)', lossOfDocumentDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', lossOfDocumentDetails.verificationCity, false),
+                checkboxEntry(
+                  LOSS_DECLARATION_POINTS.notSecurityOrHeld,
+                  lossOfDocumentDetails.confirmNotSecurityOrHeld,
+                  false
+                ),
+                checkboxEntry(
+                  LOSS_DECLARATION_POINTS.ifFoundLater,
+                  lossOfDocumentDetails.confirmIfFoundLater,
+                  false
+                ),
+                checkboxEntry(
+                  LOSS_DECLARATION_POINTS.honestIntent,
+                  lossOfDocumentDetails.confirmHonestIntent,
+                  false
+                ),
+                checkboxEntry(
+                  LOSS_DECLARATION_POINTS.trueAndAgree,
+                  lossOfDocumentDetails.confirmTrueAndAgree,
+                  false
+                )
+              ]
+            : isAntiRaggingForm
+            ? [
+                fieldEntry('College / University / Institute Name', antiRaggingDetails.collegeUniversityName, false),
+                fieldEntry('Course Name', antiRaggingDetails.courseName, false),
+                fieldEntry('Class / Year', antiRaggingDetails.classOrYear, false),
+                fieldEntry('Session', antiRaggingDetails.session, false),
+                fieldEntry('Roll Number', antiRaggingDetails.rollNumber, true),
+                fieldEntry('Admission / Application No.', antiRaggingDetails.admissionOrApplicationNumber, true),
+                fieldEntry('Admission Date', antiRaggingDetails.admissionDate, true),
+                fieldEntry(
+                  'Hostel and Stay Details',
+                  antiRaggingDetails.stayType,
+                  false,
+                  [...ANTI_RAGGING_STAY_OPTIONS]
+                ),
+                ...(antiRaggingDetails.stayType === ANTI_RAGGING_STAY_OPTIONS[1]
+                  ? [
+                      fieldEntry('Hostel Name', antiRaggingDetails.hostelName, true),
+                      fieldEntry('Room Details / Room No.', antiRaggingDetails.hostelRoomDetails, true)
+                    ]
+                  : antiRaggingDetails.stayType === ANTI_RAGGING_STAY_OPTIONS[2]
+                  ? [
+                      fieldEntry('Stay Address', antiRaggingDetails.pgStayAddress, true),
+                      fieldEntry('Area / Locality', antiRaggingDetails.pgStayArea, true)
+                    ]
+                  : []),
+                fieldEntry(
+                  'Past Conduct and Case Check',
+                  antiRaggingDetails.pastConductStatus,
+                  false,
+                  [...ANTI_RAGGING_PAST_CONDUCT_OPTIONS]
+                ),
+                fieldEntry(
+                  'Past Conduct / Case Full Details',
+                  antiRaggingDetails.pastConductStatus === ANTI_RAGGING_PAST_CONDUCT_OPTIONS[1]
+                    ? antiRaggingDetails.pastConductDetails
+                    : '',
+                  antiRaggingDetails.pastConductStatus !== ANTI_RAGGING_PAST_CONDUCT_OPTIONS[1]
+                ),
+                fieldEntry('Verification City (State / UT)', antiRaggingDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', antiRaggingDetails.verificationCity, false),
+                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.noRaggingPromise, antiRaggingDetails.confirmNoRaggingPromise, false),
+                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.knowRulesAndPunishment, antiRaggingDetails.confirmKnowRulesAndPunishment, false),
+                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.agreeStrictAction, antiRaggingDetails.confirmAgreeStrictAction, false),
+                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.followAndReport, antiRaggingDetails.confirmFollowAndReport, false),
+                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.trueAndAgree, antiRaggingDetails.confirmTrueAndAgree, false)
+              ]
+            : isGapYearForm
+            ? [
+                fieldEntry('Gap Start Date / Period', gapYearDetails.gapStartDate, false),
+                fieldEntry('Gap End Date / Period', gapYearDetails.gapEndDate, false),
+                fieldEntry('Last Course / Class / Job & School / College / Company / End Year', gapYearDetails.lastEducationOrWork, false),
+                fieldEntry('Last Education / Work Place', gapYearDetails.lastEducationOrWorkPlace, false),
+                fieldEntry(
+                  'Reason for Gap',
+                  gapYearDetails.reasonForGap === GAP_YEAR_REASON_OPTIONS[3]
+                    ? `${gapYearDetails.reasonForGap}: ${gapYearDetails.reasonClearDetail}`
+                    : gapYearDetails.reasonForGap,
+                  false,
+                  [...GAP_YEAR_REASON_OPTIONS]
+                ),
+                fieldEntry('What You Did During Gap', gapYearDetails.activitiesDuringGap, false),
+                checkboxEntry('Any Proof or Document Available', gapYearDetails.hasProofAvailable, true),
+                ...(gapYearDetails.hasProofAvailable
+                  ? [
+                      fieldEntry('Document / Proof Name', gapYearDetails.proofDocumentName, false),
+                      fieldEntry('Proof Full Explanation', gapYearDetails.proofFullExplanation, false)
+                    ]
+                  : []),
+                fieldEntry('College, Company, and Purpose', gapYearDetails.collegeJobAndPurpose, false),
+                fieldEntry(
+                  'Any Ban or Past Case Check',
+                  gapYearDetails.pastCaseOrBanStatus,
+                  false,
+                  [...GAP_YEAR_PAST_CASE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Past Case / Ban Full Details',
+                  gapYearDetails.pastCaseOrBanStatus === GAP_YEAR_PAST_CASE_OPTIONS[1]
+                    ? gapYearDetails.pastCaseOrBanDetails
+                    : '',
+                  gapYearDetails.pastCaseOrBanStatus !== GAP_YEAR_PAST_CASE_OPTIONS[1]
+                ),
+                fieldEntry('Verification City (State / UT)', gapYearDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', gapYearDetails.verificationCity, false),
+                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.noConflictingCourse, gapYearDetails.confirmNoConflictingCourse, false),
+                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.genuineGapNoCheat, gapYearDetails.confirmGenuineGapNoCheat, false),
+                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.noHiddenFactConsequences, gapYearDetails.confirmNoHiddenFactConsequences, false),
+                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.trueAndAgree, gapYearDetails.confirmTrueAndAgree, false)
+              ]
+            : isIncomeForm
+            ? [
+                fieldEntry('Income Year / Period Mode', incomeDetails.periodMode, false),
+                fieldEntry('Income Year / Time Period', formatIncomePeriodSummary(incomeDetails), false),
+                checkboxEntry('Source: Job or Salary', incomeDetails.hasJobSalary, true),
+                ...(incomeDetails.hasJobSalary
+                  ? [fieldEntry('Employer / Company Name or Details', incomeDetails.jobSalaryDetails, false)]
+                  : []),
+                checkboxEntry('Source: Business / Shop / Firm / Work or Freelance', incomeDetails.hasBusinessWork, true),
+                ...(incomeDetails.hasBusinessWork
+                  ? [fieldEntry('Business / Firm / Work Name or Details', incomeDetails.businessWorkDetails, false)]
+                  : []),
+                checkboxEntry('Source: Rent / Property / Bank Interest or Investments', incomeDetails.hasRentInvestments, true),
+                ...(incomeDetails.hasRentInvestments
+                  ? [fieldEntry('Rent / Property / Investment Source Details', incomeDetails.rentInvestmentsDetails, false)]
+                  : []),
+                checkboxEntry('Source: Other Incomes / No Regular Income', incomeDetails.hasOtherIncome, true),
+                ...(incomeDetails.hasOtherIncome
+                  ? [fieldEntry('Other Incomes Full Details', incomeDetails.otherIncomeDetails, false)]
+                  : []),
+                fieldEntry('Total Income (₹)', `₹${incomeDetails.totalIncomeRupees}`, false),
+                fieldEntry('Income Basis', formatIncomeBasisSummary(incomeDetails), false, [...INCOME_BASIS_OPTIONS]),
+                fieldEntry('Income Proof Details', incomeDetails.incomeProofDetails, false),
+                fieldEntry('Tax Return / ITR Status', incomeDetails.taxReturnStatus, false, [...INCOME_TAX_STATUS_OPTIONS]),
+                ...(incomeDetails.taxReturnStatus === INCOME_TAX_STATUS_OPTIONS[0]
+                  ? [fieldEntry('ITR / Acknowledgment / Tax Details', incomeDetails.itrOrTaxDetails, false)]
+                  : incomeDetails.taxReturnStatus === INCOME_TAX_STATUS_OPTIONS[1]
+                  ? [fieldEntry('Reason for No Tax Return Filed', incomeDetails.noTaxReturnReason, false)]
+                  : []),
+                fieldEntry('Purpose and Department (Office / Court / Bank)', incomeDetails.purposeAndDepartment, false),
+                fieldEntry('Family or Household Income Scope', incomeDetails.familyIncomeMode, false, [...INCOME_FAMILY_MODE_OPTIONS]),
+                ...(incomeDetails.familyIncomeMode === INCOME_FAMILY_MODE_OPTIONS[1]
+                  ? [fieldEntry('Family Member Details and Income', incomeDetails.familyIncomeDetails, false)]
+                  : []),
+                fieldEntry('Dependents / Family Note', incomeDetails.dependentsFamilyNote, true),
+                fieldEntry('Tax Notice / Dispute Status', incomeDetails.taxNoticeDisputeStatus, false, [...INCOME_DISPUTE_OPTIONS]),
+                ...(incomeDetails.taxNoticeDisputeStatus === INCOME_DISPUTE_OPTIONS[1]
+                  ? [fieldEntry('Tax Notice / Dispute Full Details', incomeDetails.taxNoticeDisputeDetails, false)]
+                  : []),
+                fieldEntry('Verification City (State / UT)', incomeDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', incomeDetails.verificationCity, false),
+                checkboxEntry(INCOME_DECLARATION_POINTS.trueAndAllSources, incomeDetails.confirmTrueAndAllSources, false),
+                checkboxEntry(INCOME_DECLARATION_POINTS.noFraudPurpose, incomeDetails.confirmNoFraudPurpose, false),
+                checkboxEntry(INCOME_DECLARATION_POINTS.acceptLegalActionIfFalse, incomeDetails.confirmAcceptLegalActionIfFalse, false),
+                checkboxEntry(INCOME_DECLARATION_POINTS.trueAndAgree, incomeDetails.confirmTrueAndAgree, false)
+              ]
+            : isUnemploymentForm
+            ? [
+                fieldEntry(
+                  'Current Work Status',
+                  unemploymentDetails.currentWorkStatus,
+                  false,
+                  [...UNEMPLOYMENT_WORK_STATUS_OPTIONS]
+                ),
+                ...(unemploymentDetails.currentWorkStatus === UNEMPLOYMENT_WORK_STATUS_OPTIONS[1]
+                  ? [fieldEntry('Current Situation Details', unemploymentDetails.currentSituationDetail, false)]
+                  : []),
+                fieldEntry('Unemployed Since', unemploymentDetails.unemployedSinceDate, false),
+                fieldEntry('Last Company / Office Name', unemploymentDetails.lastCompanyName, true),
+                fieldEntry('Last Role / Designation', unemploymentDetails.lastRoleDesignation, true),
+                fieldEntry('Last Working Date', unemploymentDetails.lastWorkingDate, true),
+                fieldEntry(
+                  'Reason for Unemployment',
+                  unemploymentDetails.reasonForUnemployment,
+                  false,
+                  [...UNEMPLOYMENT_REASON_OPTIONS]
+                ),
+                ...(unemploymentDetails.reasonForUnemployment === UNEMPLOYMENT_REASON_OPTIONS[3]
+                  ? [fieldEntry('Other Reason Details', unemploymentDetails.otherReasonDetail, false)]
+                  : []),
+                fieldEntry('Company, Department, Bank, Court, or Scheme Name', unemploymentDetails.recipientEntityName, false),
+                fieldEntry('Exact Reason / Purpose', unemploymentDetails.exactPurposeReason, false),
+                fieldEntry(
+                  'Side Income or Business Check',
+                  unemploymentDetails.sideIncomeStatus,
+                  false,
+                  [...UNEMPLOYMENT_SIDE_INCOME_OPTIONS]
+                ),
+                ...(unemploymentDetails.sideIncomeStatus === UNEMPLOYMENT_SIDE_INCOME_OPTIONS[1]
+                  ? [fieldEntry('Side Income / Business Full Details', unemploymentDetails.sideIncomeDetails, false)]
+                  : []),
+                fieldEntry(
+                  'Job Bond, Notice & Exit Check',
+                  unemploymentDetails.bondOrDisputeStatus,
+                  false,
+                  [...UNEMPLOYMENT_BOND_DISPUTE_OPTIONS]
+                ),
+                ...(unemploymentDetails.bondOrDisputeStatus === UNEMPLOYMENT_BOND_DISPUTE_OPTIONS[1]
+                  ? [fieldEntry('Job Bond / Notice / Dispute Details', unemploymentDetails.bondOrDisputeDetails, false)]
+                  : []),
+                fieldEntry('Verification City (State / UT)', unemploymentDetails.verificationState, false),
+                fieldEntry('Verification City (City / Place)', unemploymentDetails.verificationCity, false),
+                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.noActivePayrollOrRestriction, unemploymentDetails.confirmNoActivePayrollOrRestriction, false),
+                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.trueWorkStatusShared, unemploymentDetails.confirmTrueWorkStatusShared, false),
+                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.honestStatementConsequences, unemploymentDetails.confirmHonestStatementConsequences, false),
+                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.trueAndAgree, unemploymentDetails.confirmTrueAndAgree, false)
+              ]
             : [
                 fieldEntry(docConfig.coreSectionTitle || 'Scope / Statement / Core Clauses', scopeOfWork, true),
                 fieldEntry('Consideration / Financial Terms', considerationAmount, true),
@@ -2031,9 +2928,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           address: firstPartyAddress,
           email: firstPartyEmail,
           mobile: firstPartyMobile,
-          pan: firstPartyPan,
+          pan: isMinorGuardianFlow ? '' : firstPartyPan,
           entityAuthConfirmed: firstPartyEntityType === 'Company' ? firstPartyEntityAuthConfirmed : undefined
         },
+        minorGuardian: isMinorGuardianFlow ? minorGuardianDetails : null,
+        antiRaggingRole: isAntiRaggingForm ? antiRaggingRoleDetails : null,
         secondParty: isUnilateral ? null : {
           entityType: secondPartyEntityType,
           companyDetails: secondPartyEntityType === 'Company' ? secondPartyCompanyDetails : null,
@@ -2208,6 +3107,82 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               founderDetails,
               signatoryAuthorized
             }
+          : isNameChangeForm
+          ? {
+              scopeOfWork: `Present Name: ${firstPartyName} -> Adopted New Name: ${formatAdoptedFullName(nameChangeDetails)} (${nameChangeDetails.reasonForChange})`,
+              considerationAmount: 'Not Applicable (Name Change Affidavit)',
+              durationMonths: 'Permanent / Lifetime',
+              exclusivityTerritory: `${nameChangeDetails.verificationCity}, ${nameChangeDetails.verificationState}`,
+              noticePeriod: nameChangeDetails.newspaperNoticeChoice,
+              nameChangeDetails,
+              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
+            }
+          : isAddressProofForm
+          ? {
+              scopeOfWork: `${addressProofDetails.wrongDocName} (${addressProofDetails.wrongDocNumber}): Correct Address "${getEffectiveCorrectAddress(addressProofDetails)}"`,
+              considerationAmount: 'Not Applicable (Address Proof Correction Affidavit)',
+              durationMonths: 'Permanent Record Correction',
+              exclusivityTerritory: `${addressProofDetails.verificationCity}, ${addressProofDetails.verificationState}`,
+              noticePeriod: addressProofDetails.reasonForChange,
+              addressProofDetails,
+              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
+            }
+          : isDobCorrectionForm
+          ? {
+              scopeOfWork: `${dobCorrectionDetails.wrongDocName} (${dobCorrectionDetails.wrongDocNumber}): Wrong DOB ${dobCorrectionDetails.wrongDob} -> Correct DOB ${dobCorrectionDetails.correctDob}`,
+              considerationAmount: 'Not Applicable (Date of Birth Correction Affidavit)',
+              durationMonths: 'Permanent Record Correction',
+              exclusivityTerritory: `${dobCorrectionDetails.verificationCity}, ${dobCorrectionDetails.verificationState}`,
+              noticePeriod: dobCorrectionDetails.reasonForWrongDob,
+              dobCorrectionDetails,
+              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
+            }
+          : isLossOfDocumentForm
+          ? {
+              scopeOfWork: `Lost ${lossOfDocumentDetails.lostDocumentName} (${lossOfDocumentDetails.lostDocumentNumber}) on ${lossOfDocumentDetails.dateOfLoss} at ${lossOfDocumentDetails.lostPlace}`,
+              considerationAmount: 'Not Applicable (Loss of Document Affidavit)',
+              durationMonths: 'Permanent Sworn Declaration',
+              exclusivityTerritory: `${lossOfDocumentDetails.verificationCity}, ${lossOfDocumentDetails.verificationState}`,
+              noticePeriod: lossOfDocumentDetails.searchAndPoliceStatus,
+              lossOfDocumentDetails
+            }
+          : isAntiRaggingForm
+          ? {
+              scopeOfWork: `${antiRaggingDetails.collegeUniversityName} — ${antiRaggingDetails.courseName} (${antiRaggingDetails.classOrYear}, Session ${antiRaggingDetails.session})`,
+              considerationAmount: 'Not Applicable (Anti-Ragging Affidavit)',
+              durationMonths: `Academic Session ${antiRaggingDetails.session}`,
+              exclusivityTerritory: `${antiRaggingDetails.verificationCity}, ${antiRaggingDetails.verificationState}`,
+              noticePeriod: antiRaggingDetails.stayType,
+              antiRaggingDetails,
+              antiRaggingRoleDetails
+            }
+          : isGapYearForm
+          ? {
+              scopeOfWork: `Gap from ${gapYearDetails.gapStartDate} to ${gapYearDetails.gapEndDate} (${gapYearDetails.reasonForGap}) — For ${gapYearDetails.collegeJobAndPurpose}`,
+              considerationAmount: 'Not Applicable (Gap Year Affidavit)',
+              durationMonths: `${gapYearDetails.gapStartDate} to ${gapYearDetails.gapEndDate}`,
+              exclusivityTerritory: `${gapYearDetails.verificationCity}, ${gapYearDetails.verificationState}`,
+              noticePeriod: gapYearDetails.pastCaseOrBanStatus,
+              gapYearDetails
+            }
+          : isIncomeForm
+          ? {
+              scopeOfWork: `Income ₹${incomeDetails.totalIncomeRupees} (${formatIncomeBasisSummary(incomeDetails)}) for ${formatIncomePeriodSummary(incomeDetails)} — Purpose: ${incomeDetails.purposeAndDepartment}`,
+              considerationAmount: `₹${incomeDetails.totalIncomeRupees} (${formatIncomeBasisSummary(incomeDetails)})`,
+              durationMonths: formatIncomePeriodSummary(incomeDetails),
+              exclusivityTerritory: `${incomeDetails.verificationCity}, ${incomeDetails.verificationState}`,
+              noticePeriod: incomeDetails.taxNoticeDisputeStatus,
+              incomeDetails
+            }
+          : isUnemploymentForm
+          ? {
+              scopeOfWork: `Unemployed since ${unemploymentDetails.unemployedSinceDate} (${unemploymentDetails.reasonForUnemployment}) — For ${unemploymentDetails.recipientEntityName}: ${unemploymentDetails.exactPurposeReason}`,
+              considerationAmount: 'Not Applicable (Unemployment Affidavit)',
+              durationMonths: `Since ${unemploymentDetails.unemployedSinceDate}`,
+              exclusivityTerritory: `${unemploymentDetails.verificationCity}, ${unemploymentDetails.verificationState}`,
+              noticePeriod: unemploymentDetails.bondOrDisputeStatus,
+              unemploymentDetails
+            }
           : {
               scopeOfWork,
               considerationAmount,
@@ -2304,7 +3279,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   // Human-readable step display
   const getStepNumberDisplay = () => {
-    if (isUnilateral) {
+    if (isUnilateral && !isMinorGuardianFlow && !isAntiRaggingForm) {
       if (currentPage === 1) return 'Page 1 of 4';
       if (currentPage === 2) return 'Page 2 of 4';
       if (currentPage === 4) return 'Page 3 of 4';
@@ -2320,7 +3295,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       case 2:
         return `First Party Details (${docConfig.firstPartyRole})`;
       case 3:
-        return `Second Party Details (${docConfig.secondPartyRole})`;
+        return isAntiRaggingForm
+          ? 'Affidavit Role & Parent / Guardian Details'
+          : isMinorGuardianFlow
+          ? 'Parent / Lawful Guardian Details'
+          : `Second Party Details (${docConfig.secondPartyRole})`;
       case 4:
         return docConfig.coreSectionTitle;
       case 5:
@@ -2615,7 +3594,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             </div>
 
-            {/* Entity Type: Label on Top, options wide & spacious below */}
+            {/* Entity Type: Label on Top, options wide & spacious below (Hidden for Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, and Unemployment Affidavits) */}
+            {!isAddressProofForm && !isNameChangeForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && (
             <div className="pb-3 border-b border-slate-200">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-700">
@@ -2652,6 +3632,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 </button>
               </div>
             </div>
+            )}
 
             {firstPartyEntityType === 'Company' ? (
               <CompanyEntityFields
@@ -2688,7 +3669,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 {/* Full Legal Name */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Full Legal Name <span className="text-red-500 font-bold">*</span>
+                    {isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name'}{' '}
+                    <span className="text-red-500 font-bold">*</span>
                   </label>
                   <input
                     type="text"
@@ -2721,6 +3703,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       value={firstPartyAgeOrIncDate}
                       onChange={setFirstPartyAgeOrIncDate}
                       required={true}
+                      allowAgeMode={isAntiRaggingForm}
                       placeholder="DD/MM/YYYY"
                       helperText={showExampleDetails ? 'Format: DD/MM/YYYY' : undefined}
                     />
@@ -2731,12 +3714,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 <AddressFieldGroup
                   label="Permanent Registered Address"
                   value={firstPartyAddress}
-                  onChangeAddress={setFirstPartyAddress}
+                  onChangeAddress={(fullAddr, details) => {
+                    setFirstPartyAddress(fullAddr);
+                    if (details) setFirstPartyAddressDetails(details);
+                  }}
                   required
                 />
 
-                {/* Email, Mobile, PAN (No Aadhaar) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Email, Mobile, PAN (No Aadhaar; PAN hidden when minor applicant < 18 opens Guardian Page) */}
+                <div className={`grid grid-cols-1 ${isMinorGuardianFlow ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Email Address <span className="text-red-500 font-bold">*</span>
@@ -2767,13 +3753,19 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     />
                   </div>
 
+                  {!isMinorGuardianFlow && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       PAN Number{' '}
                       {effectiveFirstPartyPan === 'mandatory' ? (
-                        <span className="text-red-500 font-bold">
-                          *{docIdRule.panMandatoryMinAge !== undefined ? ` (Age ${docIdRule.panMandatoryMinAge}+)` : ''}
-                        </span>
+                        <>
+                          <span className="text-red-500 font-bold">*</span>
+                          {docIdRule.panMandatoryMinAge !== undefined && (
+                            <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#FFF8E7] text-amber-800 border border-amber-200/80 text-[10px] font-semibold">
+                              (Age {docIdRule.panMandatoryMinAge}+)
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="text-slate-400 font-normal">
                           {docIdRule.panMandatoryMinAge !== undefined ? `(Optional if Age < ${docIdRule.panMandatoryMinAge})` : '(Optional)'}
@@ -2795,10 +3787,32 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
+                  )}
                 </div>
               </>
             )}
           </div>
+        )}
+
+        {/* ================= PAGE 3A: MINOR GUARDIAN / PARENT DETAILS (Under 18 Applicant) ================= */}
+        {currentPage === 3 && isMinorGuardianFlow && (
+          <NameChangeMinorGuardianPage
+            value={minorGuardianDetails}
+            onChange={setMinorGuardianDetails}
+            minorAddressDetails={firstPartyAddressDetails}
+            minorFullAddress={firstPartyAddress}
+          />
+        )}
+
+        {/* ================= PAGE 3B: ANTI-RAGGING AFFIDAVIT ROLE & PARENT/GUARDIAN DETAILS ================= */}
+        {currentPage === 3 && isAntiRaggingForm && (
+          <AntiRaggingRolePage
+            value={antiRaggingRoleDetails}
+            onChange={setAntiRaggingRoleDetails}
+            studentAddressDetails={firstPartyAddressDetails}
+            studentFullAddress={firstPartyAddress}
+            isMinorStudent={isAntiRaggingMinorStudent}
+          />
         )}
 
         {/* ================= PAGE 3: SECOND PARTY (Only for Bilateral) ================= */}
@@ -3211,6 +4225,63 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onChange={setEquipmentLeaseDetails}
                 />
               </div>
+            ) : isNameChangeForm ? (
+              <NameChangeAffidavitPage4
+                value={nameChangeDetails}
+                onChange={setNameChangeDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isAddressProofForm ? (
+              <AddressProofAffidavitPage4
+                value={addressProofDetails}
+                onChange={setAddressProofDetails}
+                firstPartyAddressDetails={firstPartyAddressDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isDobCorrectionForm ? (
+              <DobCorrectionAffidavitPage4
+                value={dobCorrectionDetails}
+                onChange={setDobCorrectionDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isLossOfDocumentForm ? (
+              <LossOfDocumentAffidavitPage4
+                value={lossOfDocumentDetails}
+                onChange={setLossOfDocumentDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isAntiRaggingForm ? (
+              <AntiRaggingAffidavitPage4
+                value={antiRaggingDetails}
+                onChange={setAntiRaggingDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isGapYearForm ? (
+              <GapYearAffidavitPage4
+                value={gapYearDetails}
+                onChange={setGapYearDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isIncomeForm ? (
+              <IncomeAffidavitPage4
+                value={incomeDetails}
+                onChange={setIncomeDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isUnemploymentForm ? (
+              <UnemploymentAffidavitPage4
+                value={unemploymentDetails}
+                onChange={setUnemploymentDetails}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
             ) : (
               <div className="space-y-6">
                 {/* 1. Deliverables & Scope of Work */}
@@ -3353,8 +4424,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             )}
 
-            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, and Equipment Lease) */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && (
+            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, Equipment Lease, Name Change Affidavit, Address Proof Correction Affidavit, Date of Birth Correction Affidavit, Loss of Document Affidavit, Anti-Ragging Affidavit, Gap Year Affidavit, Income Affidavit, and Unemployment Affidavit) */}
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>

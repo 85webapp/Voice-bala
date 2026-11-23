@@ -55,7 +55,7 @@ export const STATE_CATEGORIES: StateCategoryItem[] = [
 export const UNILATERAL_DOCUMENTS: string[] = [
   'Name Change Affidavit',
   'Address Proof Correction Affidavit',
-  'Date of Birth & Age Correction Affidavit',
+  'Date of Birth Correction Affidavit',
   'Loss of Document Affidavit',
   'Anti-Ragging Affidavit',
   'Gap Year Affidavit',

@@ -25,7 +25,7 @@ import { SERVICE_CATEGORIES, ServiceCategory } from './data/servicesData';
 import { POLICIES_DATA } from './data/policiesData';
 import { LegalDocument, OrderItem, PolicySection, UserProfile } from './types';
 import { useDisplayLanguage } from './hooks/useDisplayLanguage';
-import { playServiceVoice, initVoiceAndMicPermissions, prefetchServiceVoice, prefetchBatchVoices } from './services/googleVoiceGuidance';
+import { playServiceVoice, stopServiceVoice, initVoiceAndMicPermissions, prefetchServiceVoice, prefetchBatchVoices } from './services/googleVoiceGuidance';
 import { CategoryBanner } from './components/CategoryBanner';
 import { ToastContainer } from './components/ToastContainer';
 
@@ -646,7 +646,15 @@ export default function App() {
       {isProfileOpen && (
         <ProfileModal
           profile={profile}
-          onSaveProfile={(updated) => setProfile(updated)}
+          onSaveProfile={(updated) => {
+            setProfile(updated);
+            try {
+              localStorage.setItem('ctc_user_profile_v2', JSON.stringify(updated));
+            } catch {}
+            if (updated.gender !== profile.gender) {
+              stopServiceVoice();
+            }
+          }}
           onClose={() => setIsProfileOpen(false)}
         />
       )}
@@ -687,11 +695,19 @@ export default function App() {
           userName={profile.name}
           gender={profile.gender}
           onContinueSelf={() => {
-            setProfile((prev) => ({ ...prev, assistantMode: 'self' }));
+            const nextProfile: UserProfile = { ...profile, assistantMode: 'self' };
+            setProfile(nextProfile);
+            try {
+              localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
+            } catch {}
             setIsAgentWelcomeOpen(false);
           }}
           onContinueWithAgent={() => {
-            setProfile((prev) => ({ ...prev, assistantMode: 'assistant' }));
+            const nextProfile: UserProfile = { ...profile, assistantMode: 'assistant' };
+            setProfile(nextProfile);
+            try {
+              localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
+            } catch {}
             setIsAgentWelcomeOpen(false);
           }}
         />

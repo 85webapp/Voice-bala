@@ -156,7 +156,7 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
   },
   'dob-correction-affidavit': {
     id: 'dob-correction-affidavit',
-    title: 'Date of Birth & Age Correction Affidavit',
+    title: 'Date of Birth Correction Affidavit',
     isUnilateral: true,
     firstPartyRole: 'The Deponent / Applicant',
     secondPartyRole: 'Not Applicable',

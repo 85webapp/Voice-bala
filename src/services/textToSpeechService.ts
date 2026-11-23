@@ -73,27 +73,27 @@ class TextToSpeechService {
   }
 
   private getUserContext(): { name: string; gender: 'male' | 'female' | 'other'; isLoggedIn: boolean } {
-    if (typeof window === 'undefined') return { name: '', gender: 'female', isLoggedIn: false };
+    if (typeof window === 'undefined') return { name: '', gender: 'male', isLoggedIn: false };
     try {
       const raw = localStorage.getItem('ctc_user_profile_v2');
-      if (!raw) return { name: '', gender: 'female', isLoggedIn: false };
+      if (!raw) return { name: '', gender: 'male', isLoggedIn: false };
       const parsed = JSON.parse(raw);
       const isLoggedIn = Boolean(parsed?.isLoggedIn);
       const rawName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
       const name = rawName && rawName !== 'Verified Member' ? rawName : '';
       const gender = parsed?.gender === 'male' || parsed?.gender === 'female' || parsed?.gender === 'other'
         ? parsed.gender
-        : 'female';
+        : 'male';
       return { name, gender, isLoggedIn };
     } catch {
-      return { name: '', gender: 'female', isLoggedIn: false };
+      return { name: '', gender: 'male', isLoggedIn: false };
     }
   }
 
   /**
    * Selects the highest quality natural/neural voice available for the language and gender.
    */
-  private findBestVoice(langCode: string, gender: 'male' | 'female' | 'other' = 'female'): SpeechSynthesisVoice | null {
+  private findBestVoice(langCode: string, gender: 'male' | 'female' | 'other' = 'male'): SpeechSynthesisVoice | null {
     if (this.voices.length === 0 && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       this.voices = window.speechSynthesis.getVoices();
     }
@@ -104,7 +104,7 @@ class TextToSpeechService {
 
     const matchesGender = (v: SpeechSynthesisVoice) => {
       const n = v.name.toLowerCase();
-      if (gender === 'male') {
+      if (gender !== 'female') {
         return (
           n.includes('male') ||
           n.includes('madhur') ||
@@ -205,10 +205,11 @@ class TextToSpeechService {
         synthesis.resume();
       }
 
+      const isMaleVoice = userCtx.gender !== 'female';
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = langConfig.speechCode;
-      utterance.rate = userCtx.gender === 'male' ? 0.90 : 0.96;
-      utterance.pitch = userCtx.gender === 'male' ? 0.80 : 1.08;
+      utterance.rate = isMaleVoice ? 0.90 : 0.96;
+      utterance.pitch = isMaleVoice ? 0.80 : 1.08;
       utterance.volume = 1.0;
 
       const chosenVoice = this.findBestVoice(langConfig.speechCode, userCtx.gender);

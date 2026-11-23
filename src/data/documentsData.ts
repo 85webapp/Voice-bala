@@ -172,7 +172,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
   },
   {
     id: 'dob-correction-affidavit',
-    title: 'Date of Birth & Age Correction Affidavit',
+    title: 'Date of Birth Correction Affidavit',
     category: 'Personal Affidavits',
     description: 'Affidavit for resolving birth date discrepancies across educational marksheet, Aadhaar, and PAN.',
     standardHours: 24,
@@ -304,7 +304,7 @@ export const FEATURED_11_AGREEMENTS_ORDER = [
   'Founder and Co-Founder Agreement',
   'Name Change Affidavit',
   'Address Proof Correction Affidavit',
-  'Date of Birth & Age Correction Affidavit',
+  'Date of Birth Correction Affidavit',
   'Loss of Document Affidavit',
   'Old Vehicle Sales and Purchase Declaration',
   'Income Affidavit',
@@ -368,7 +368,7 @@ export const MASTER_CATEGORIES: DocumentCategory[] = [
     items: [
       'Name Change Affidavit',
       'Address Proof Correction Affidavit',
-      'Date of Birth & Age Correction Affidavit',
+      'Date of Birth Correction Affidavit',
       'Loss of Document Affidavit'
     ]
   },

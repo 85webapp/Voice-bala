@@ -125,24 +125,26 @@ export const DOCUMENT_ID_RULES: Record<string, DocumentIdRule> = {
     rationale: 'नाम परिवर्तन शपथ पत्र में 18 वर्ष या उससे अधिक आयु होने पर पैन कार्ड अनिवार्य है।'
   },
 
-  // 13. Address Proof Correction Affidavit (PAN Optional, No 2nd Party, No Witnesses)
+  // 13. Address Proof Correction Affidavit (PAN Mandatory if Age >= 18, No 2nd Party, No Witnesses)
   'address-proof-affidavit': {
     id: 'address-proof-affidavit',
     title: 'Address Proof Correction Affidavit',
     pan: 'optional',
     secondPartyPan: 'not_applicable',
     requireWitnesses: false,
-    rationale: 'पते के सत्यापन के लिए पैन कार्ड वैकल्पिक है और ईमेल/मोबाइल सत्यापन अनिवार्य है।'
+    panMandatoryMinAge: 18,
+    rationale: 'पता सुधार शपथ पत्र में 18 वर्ष या उससे अधिक आयु होने पर पैन कार्ड अनिवार्य है।'
   },
 
-  // 14. Date of Birth & Age Correction Affidavit (PAN Mandatory, No 2nd Party, No Witnesses)
+  // 14. Date of Birth Correction Affidavit (PAN Mandatory if Age >= 18, No 2nd Party, No Witnesses)
   'dob-correction-affidavit': {
     id: 'dob-correction-affidavit',
-    title: 'Date of Birth & Age Correction Affidavit',
-    pan: 'mandatory',
+    title: 'Date of Birth Correction Affidavit',
+    pan: 'optional',
     secondPartyPan: 'not_applicable',
     requireWitnesses: false,
-    rationale: 'जन्म तिथि और आयु सुधार शपथ पत्र के लिए पैन कार्ड अनिवार्य है।'
+    panMandatoryMinAge: 18,
+    rationale: 'जन्म तिथि सुधार शपथ पत्र में 18 वर्ष या उससे अधिक आयु होने पर पैन कार्ड अनिवार्य है।'
   },
 
   // 15. Loss of Document Affidavit (PAN Optional, No 2nd Party, No Witnesses)
