@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import {
   playServiceVoice,
   stopServiceVoice,
-  toggleServiceVoice,
   subscribeVoiceState,
   isServiceVoicePlaying
 } from '../services/googleVoiceGuidance';
@@ -15,6 +14,7 @@ interface VoiceGuidanceButtonProps {
   autoPlayDelayMs?: number;
   className?: string;
   variant?: 'compact' | 'full';
+  activeColor?: 'green' | 'blue';
 }
 
 export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
@@ -22,7 +22,8 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
   autoPlay = false,
   autoPlayDelayMs = 500,
   className = '',
-  variant = 'full'
+  variant = 'full',
+  activeColor = 'green'
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(() => isServiceVoicePlaying(serviceTitle));
   const [currentLang, setCurrentLang] = useState(getStoredAudioLanguage);
@@ -38,9 +39,9 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
     });
 
     let autoTimer: any = null;
-    if (autoPlay) {
+    if (autoPlay && !isServiceVoicePlaying(serviceTitle)) {
       autoTimer = setTimeout(() => {
-        playServiceVoice(serviceTitle);
+        playServiceVoice(serviceTitle, true);
       }, autoPlayDelayMs);
     }
 
@@ -71,18 +72,22 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
         onClick={handleToggle}
         aria-label={
           isPlaying
-            ? 'Stop voice guidance (Tap to stop)'
+            ? 'Voice Guidance active (Click to turn off)'
             : `Listen to voice guidance in ${langConfig.name}`
         }
         aria-pressed={isPlaying}
         title={
           isPlaying
-            ? 'Tap to stop voice guidance'
+            ? 'Voice Guidance is playing'
             : `Listen to voice guidance in ${langConfig.nativeName} (${langConfig.name})`
         }
-        className={`group relative inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 shadow-xs ${
+        className={`group relative inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer select-none focus:outline-none focus-visible:ring-2 ${
+          activeColor === 'blue' ? 'focus-visible:ring-blue-600' : 'focus-visible:ring-emerald-600'
+        } shadow-xs ${
           isPlaying
-            ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 ring-2 ring-amber-300/80 shadow-md animate-pulse'
+            ? activeColor === 'blue'
+              ? 'bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-400 ring-2 ring-blue-200 shadow-sm'
+              : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-400 ring-2 ring-emerald-200 shadow-sm'
             : 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-blue-700 border border-slate-300 hover:border-blue-400'
         }`}
       >
@@ -90,12 +95,22 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
           <>
             {/* Animated Equalizer soundwave bars */}
             <span className="flex items-end gap-0.5 h-3.5 mr-0.5" aria-hidden="true">
-              <span className="w-1 bg-white rounded-full animate-[bounce_0.8s_infinite] h-2" />
-              <span className="w-1 bg-white rounded-full animate-[bounce_0.6s_infinite_0.2s] h-3.5" />
-              <span className="w-1 bg-white rounded-full animate-[bounce_0.7s_infinite_0.1s] h-2.5" />
+              <span className={`w-1 rounded-full animate-[bounce_0.8s_infinite] h-2 ${activeColor === 'blue' ? 'bg-blue-700' : 'bg-emerald-700'}`} />
+              <span className={`w-1 rounded-full animate-[bounce_0.6s_infinite_0.2s] h-3.5 ${activeColor === 'blue' ? 'bg-blue-700' : 'bg-emerald-700'}`} />
+              <span className={`w-1 rounded-full animate-[bounce_0.7s_infinite_0.1s] h-2.5 ${activeColor === 'blue' ? 'bg-blue-700' : 'bg-emerald-700'}`} />
             </span>
-            <VolumeX className="w-4 h-4 shrink-0 text-white" />
-            <span className="font-extrabold tracking-tight">Tap to Stop</span>
+            <span className={`font-extrabold tracking-tight ${activeColor === 'blue' ? 'text-blue-950' : 'text-emerald-950'}`}>
+              {variant === 'full' ? 'Voice Guidance' : 'Guide'}
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                activeColor === 'blue'
+                  ? 'bg-blue-200/90 text-blue-900'
+                  : 'bg-emerald-200/90 text-emerald-900'
+              }`}
+            >
+              {langConfig.code}
+            </span>
           </>
         ) : (
           <>
@@ -118,11 +133,19 @@ export const VoiceGuidanceButton: React.FC<VoiceGuidanceButtonProps> = ({
         )}
       </button>
 
-      {/* Helper floating hint pill when speaking */}
+      {/* Simple slate-500 helper text below active Voice Guidance button */}
       {isPlaying && (
-        <span className="absolute -bottom-6 right-0 text-[10px] text-amber-700 font-medium whitespace-nowrap bg-amber-50 px-2 py-0.5 rounded border border-amber-200 pointer-events-none animate-fadeIn hidden sm:inline-block">
-          Playing voice guide · Tap to stop
-        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            stopServiceVoice();
+          }}
+          className="absolute top-full right-0 mt-1 z-40 bg-transparent border-0 p-0 text-[10px] font-bold text-slate-500 hover:text-slate-600 whitespace-nowrap cursor-pointer focus:outline-none"
+        >
+          Tap the turn off for voice guidance
+        </button>
       )}
     </div>
   );

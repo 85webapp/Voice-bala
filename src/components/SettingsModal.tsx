@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { X, LogOut, LogIn, ChevronRight, ShieldCheck, Volume2, Globe, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, LogOut, LogIn, ChevronRight, ShieldCheck, Volume2, Globe, CheckCircle2, AudioLines } from 'lucide-react';
 import { UserProfile } from '../types';
 import { SUPPORTED_LANGUAGES, SupportedLanguage, getStoredAudioLanguage, setStoredAudioLanguage } from '../data/voiceNarrationData';
 import { useDisplayLanguage } from '../hooks/useDisplayLanguage';
 import { WhiteSelect } from './WhiteSelect';
 import { CircleIndicator } from './OptionControl';
+import { getActiveVoiceAiPersona, setStoredVoiceAiPersona, VoiceAiPersona } from '../services/googleVoiceGuidance';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -25,6 +26,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const { language: displayLanguage, setLanguage: setDisplayLanguage, t } = useDisplayLanguage();
   const [audioLang, setAudioLang] = useState<SupportedLanguage>(getStoredAudioLanguage);
+  const [voiceAi, setVoiceAi] = useState<VoiceAiPersona>(getActiveVoiceAiPersona);
   const [showExampleDetails, setShowExampleDetails] = useState<boolean>(() => {
     try {
       return localStorage.getItem('ctc_show_example_details') === 'true';
@@ -32,6 +34,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       return false;
     }
   });
+
+  useEffect(() => {
+    const syncVoiceAi = () => {
+      setVoiceAi(getActiveVoiceAiPersona());
+    };
+    window.addEventListener('ctc_voice_ai_changed', syncVoiceAi);
+    return () => window.removeEventListener('ctc_voice_ai_changed', syncVoiceAi);
+  }, []);
+
+  const handleSelectVoiceAi = (nextPersona: VoiceAiPersona) => {
+    setVoiceAi(nextPersona);
+    setStoredVoiceAiPersona(nextPersona);
+  };
 
   const handleToggleExampleDetails = (checked: boolean) => {
     setShowExampleDetails(checked);
@@ -173,6 +188,59 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }))}
                   aria-label={t('Display Language')}
                 />
+              </div>
+            </div>
+
+            {/* Standalone Box: Voice AI Switcher (Leo / Lumi) */}
+            <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <AudioLines className="w-4 h-4 text-blue-600" />
+                <div className="font-bold text-slate-900 text-xs">Voice AI Switcher</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Voice AI Switcher">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={voiceAi === 'leo'}
+                  onClick={() => handleSelectVoiceAi('leo')}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    voiceAi === 'leo'
+                      ? 'border-blue-600 bg-blue-50/70 text-blue-950 shadow-2xs'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <div className="flex flex-col">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider leading-none ${voiceAi === 'leo' ? 'text-blue-600' : 'text-slate-400'}`}>
+                      Male
+                    </span>
+                    <span data-display-language-ignore className="text-sm font-black tracking-tight mt-1 leading-none">
+                      LEO
+                    </span>
+                  </div>
+                  <CircleIndicator checked={voiceAi === 'leo'} />
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={voiceAi === 'lumi'}
+                  onClick={() => handleSelectVoiceAi('lumi')}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    voiceAi === 'lumi'
+                      ? 'border-[#15803d] bg-emerald-50/70 text-emerald-950 shadow-2xs'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <div className="flex flex-col">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider leading-none ${voiceAi === 'lumi' ? 'text-[#15803d]' : 'text-slate-400'}`}>
+                      Female
+                    </span>
+                    <span data-display-language-ignore className="text-sm font-black tracking-tight mt-1 leading-none">
+                      LUMI
+                    </span>
+                  </div>
+                  <CircleIndicator checked={voiceAi === 'lumi'} />
+                </button>
               </div>
             </div>
 

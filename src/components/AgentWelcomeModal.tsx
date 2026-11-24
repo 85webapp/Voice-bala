@@ -7,8 +7,8 @@ import {
   stopServiceVoice,
   subscribeVoiceState
 } from '../services/googleVoiceGuidance';
-import leoAvatar from '../assets/images/leo_cartoon_agent_1795269406209.jpg';
-import lumiAvatar from '../assets/images/lumi_cartoon_agent_1795269405663.jpg';
+const LEO_AVATAR_SRC = '/assets/aistudio/1795442631701_fbedbf59.png';
+const LUMI_AVATAR_SRC = '/assets/aistudio/1795442672751_ff465ce1.png';
 
 interface AgentWelcomeModalProps {
   userName: string;
@@ -30,8 +30,9 @@ export const AgentWelcomeModal: React.FC<AgentWelcomeModalProps> = ({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
+  const agentLabel = persona.isMale ? 'LEO' : 'LUMI';
   const welcomeKey = `agent_welcome_${persona.isMale ? 'leo' : 'lumi'}`;
-  const avatarSrc = persona.isMale ? leoAvatar : lumiAvatar;
+  const avatarSrc = persona.isMale ? LEO_AVATAR_SRC : LUMI_AVATAR_SRC;
 
   useEffect(() => {
     const unsub = subscribeVoiceState((speaking, serviceKey) => {
@@ -116,36 +117,28 @@ export const AgentWelcomeModal: React.FC<AgentWelcomeModalProps> = ({
                 {!imgFailed ? (
                   <img
                     src={avatarSrc}
-                    alt={`${persona.agentName} AI Assistant`}
+                    alt={`${agentLabel} Voice Agent`}
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed(true)}
-                    className="w-full h-full object-cover object-top select-none"
+                    className="w-full h-full object-contain bg-[#e2e2e2] select-none"
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-2 text-slate-600">
                     <Bot className="w-14 h-14" />
-                    <span className="text-sm font-bold">{persona.agentName}</span>
+                    <span className="text-sm font-bold">{agentLabel}</span>
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Large Agent Name Below Cartoon Frame */}
-          <h2
-            data-display-language-ignore
-            className="mt-5 text-3xl sm:text-4xl font-black tracking-tight text-slate-900 leading-none"
-          >
-            {persona.agentName}
-          </h2>
-
           {/* Clean Welcome Line Only */}
-          <p className="mt-2.5 text-sm sm:text-base font-bold text-slate-700 leading-snug">
-            {displayName ? `Welcome to CTC Legal App, ${displayName}` : 'Welcome to CTC Legal App'}
+          <p className="mt-5 text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+            Welcome to CTC Legal App.
           </p>
         </div>
 
-        {/* Side-by-Side Action Buttons: Left = Continue with Myself | Right = Continue with Leo / Lumi */}
+        {/* Side-by-Side Action Buttons: Left = Continue with Myself | Right = Continue with LEO / LUMI */}
         <div className="px-5 pb-6 pt-2">
           <div className="grid grid-cols-2 gap-2.5">
             <button
@@ -166,7 +159,7 @@ export const AgentWelcomeModal: React.FC<AgentWelcomeModalProps> = ({
                   : 'bg-[#15803d] hover:bg-[#166534] shadow-emerald-700/20'
               }`}
             >
-              <span>Continue with {persona.agentName}</span>
+              <span>Continue with {agentLabel}</span>
             </button>
           </div>
         </div>

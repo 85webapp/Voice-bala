@@ -11,15 +11,15 @@ export const AnimatedSupportConnect: React.FC<AnimatedSupportConnectProps> = ({
   const cleanPhone = phoneNumber.replace(/\s+/g, '');
   const waNumber = cleanPhone.replace('+', '');
   const waMessage = encodeURIComponent(
-    'Hello Harshit, I need assistance regarding Contracts, Tax & Compliance Group Legal Services.'
+    'Hello CTC Legal, I need assistance regarding Contracts, Tax & Compliance Group Legal Services.'
   );
 
   return (
     <section
       aria-label="Instant Support Connect"
-      className="w-full rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-slate-50/70 to-emerald-50/40 p-5 sm:p-6 shadow-xs"
+      className="w-full rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/75 via-white to-emerald-50/55 p-5 sm:p-6 shadow-xs"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-200/80">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-sky-200/70">
         <div>
           <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
             Instant Support Connect

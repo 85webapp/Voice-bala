@@ -25,7 +25,7 @@ import { SERVICE_CATEGORIES, ServiceCategory } from './data/servicesData';
 import { POLICIES_DATA } from './data/policiesData';
 import { LegalDocument, OrderItem, PolicySection, UserProfile } from './types';
 import { useDisplayLanguage } from './hooks/useDisplayLanguage';
-import { playServiceVoice, stopServiceVoice, initVoiceAndMicPermissions, prefetchServiceVoice, prefetchBatchVoices } from './services/googleVoiceGuidance';
+import { playServiceVoice, stopServiceVoice, initVoiceAndMicPermissions, prefetchServiceVoice, prefetchBatchVoices, setStoredVoiceAiPersona, isServiceVoicePlaying } from './services/googleVoiceGuidance';
 import { CategoryBanner } from './components/CategoryBanner';
 import { ToastContainer } from './components/ToastContainer';
 
@@ -161,11 +161,12 @@ export default function App() {
     try {
       localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
     } catch {}
+    setStoredVoiceAiPersona(nextProfile.gender === 'female' ? 'lumi' : 'leo');
     setIsAgentWelcomeOpen(true);
   };
 
   const openDocumentWizard = (doc: LegalDocument) => {
-    playServiceVoice(doc.title);
+    playServiceVoice(doc.title, true);
     setActiveWizardDoc(doc);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -215,6 +216,7 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         orderCount={orders.length}
         onNavigateHome={() => {
+          stopServiceVoice();
           setActiveWizardDoc(null);
           setActivePolicyPage(null);
           setActiveService(null);
@@ -234,9 +236,13 @@ export default function App() {
             const lowerTitle = activeWizardDoc.title.toLowerCase();
             const commonProps = {
               document: activeWizardDoc,
-              onBack: () => setActiveWizardDoc(null),
+              onBack: () => {
+                stopServiceVoice();
+                setActiveWizardDoc(null);
+              },
               onOrderCreated: handleOrderCreated,
               onNavigateToDashboard: () => {
+                stopServiceVoice();
                 setActiveWizardDoc(null);
                 setActiveTab('dashboard');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -318,14 +324,14 @@ export default function App() {
           /* TAB 1: Home */
           activeService ? (
             activeService.title === 'GST Registration' ? (
-              <GstRegistrationWizard onBack={() => setActiveService(null)} />
+              <GstRegistrationWizard onBack={() => { stopServiceVoice(); setActiveService(null); }} />
             ) : activeService.title === 'MSME Udyam Registration' ? (
-              <UdyamRegistrationWizard onBack={() => setActiveService(null)} />
+              <UdyamRegistrationWizard onBack={() => { stopServiceVoice(); setActiveService(null); }} />
             ) : (
               <ServiceFormView
                 category={activeService.category}
                 title={activeService.title}
-                onBack={() => setActiveService(null)}
+                onBack={() => { stopServiceVoice(); setActiveService(null); }}
               />
             )
           ) : (
@@ -351,6 +357,7 @@ export default function App() {
                       type="button"
                       onClick={(e) => {
                         e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                        stopServiceVoice();
                         setHomeCategory(tab.id);
                         setActiveService(null);
                       }}
@@ -413,7 +420,9 @@ export default function App() {
                     onMouseEnter={() => prefetchServiceVoice('Call Support')}
                     onPointerDown={() => prefetchServiceVoice('Call Support', true)}
                     onClick={() => {
-                      playServiceVoice('Call Support');
+                      if (!isServiceVoicePlaying('Call Support')) {
+                        playServiceVoice('Call Support', true);
+                      }
                       setIsSupportPageOpen(true);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
@@ -422,7 +431,9 @@ export default function App() {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        playServiceVoice('Call Support');
+                        if (!isServiceVoicePlaying('Call Support')) {
+                          playServiceVoice('Call Support', true);
+                        }
                         setIsSupportPageOpen(true);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }
@@ -446,7 +457,9 @@ export default function App() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          playServiceVoice('Call Support');
+                          if (!isServiceVoicePlaying('Call Support')) {
+                            playServiceVoice('Call Support', true);
+                          }
                           setIsSupportPageOpen(true);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
@@ -508,7 +521,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        playServiceVoice('Call Support');
+                        if (!isServiceVoicePlaying('Call Support')) {
+                          playServiceVoice('Call Support', true);
+                        }
                         setIsSupportPageOpen(true);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
@@ -543,7 +558,7 @@ export default function App() {
                               onMouseEnter={() => prefetchServiceVoice(serviceName)}
                               onPointerDown={() => prefetchServiceVoice(serviceName, true)}
                               onClick={() => {
-                                playServiceVoice(serviceName);
+                                playServiceVoice(serviceName, true);
                                 setActiveService({ category: currentCat, title: serviceName });
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
@@ -552,7 +567,7 @@ export default function App() {
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
-                                  playServiceVoice(serviceName);
+                                  playServiceVoice(serviceName, true);
                                   setActiveService({ category: currentCat, title: serviceName });
                                 }
                               }}
@@ -578,7 +593,7 @@ export default function App() {
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    playServiceVoice(serviceName);
+                                    playServiceVoice(serviceName, true);
                                     setActiveService({ category: currentCat, title: serviceName });
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                   }}
@@ -632,6 +647,7 @@ export default function App() {
       <BottomNav
         activeTab={activeTab}
         onChangeTab={(tab) => {
+          stopServiceVoice();
           setActiveWizardDoc(null);
           setActivePolicyPage(null);
           setActiveService(null);
@@ -652,7 +668,7 @@ export default function App() {
               localStorage.setItem('ctc_user_profile_v2', JSON.stringify(updated));
             } catch {}
             if (updated.gender !== profile.gender) {
-              stopServiceVoice();
+              setStoredVoiceAiPersona(updated.gender === 'female' ? 'lumi' : 'leo');
             }
           }}
           onClose={() => setIsProfileOpen(false)}

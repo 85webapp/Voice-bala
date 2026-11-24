@@ -243,6 +243,42 @@ export const allServiceVoiceTexts: Record<string, ServiceVoiceTexts> = {
     bn: "নোটিশ হ্যান্ডলিংয়ের জন্য আপনার বিবরণ দিয়ে ফর্ম জমা দিন। এক ঘণ্টার মধ্যে আমাদের ট্যাক্স কনসালটেন্ট ও বিশেষজ্ঞরা আপনার সাথে যোগাযোগ করবেন। দ্রুত সহায়তার জন্য কল বা হোয়াটসঅ্যাপ ব্যবহার করুন।",
     kn: "ನೋಟಿಸ್ ನಿರ್ವಹಣೆಗಾಗಿ ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ ಫಾರ್ಮ್ ಸಲ್ಲಿಸಿ. ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಮ್ಮ ಟ್ಯಾಕ್ಸ್ ಕನ್ಸಲ್ಟೆಂಟ್ ಮತ್ತು ತಜ್ಞರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ತಕ್ಷಣದ ಸಹಾಯಕ್ಕಾಗಿ ಕಾಲ್ ಅಥವಾ ವಾಟ್ಸಾಪ್ ಬಳಸಿ."
   },
+  notice_itr: {
+    hi: "आपने इनकम टैक्स नोटिस हैंडलिंग सेलेक्ट किया है। इसके लिए आप अपनी बेसिक जानकारी भरकर यह फॉर्म सब्मिट कर सकते हैं, और एक घंटे के भीतर हमारे टैक्स कंसल्टेंट आपसे संपर्क करेंगे।",
+    en: "You have selected Income Tax Notice Handling. Please submit this form with your notice details, and our Tax Consultant will contact you within one hour.",
+    mr: "तुम्ही इन्कम टॅक्स नोटीस हँडलिंग निवडले आहे. कृपया माहिती भरून फॉर्म सबमिट करा, एका तासाच्या आत आमचे तज्ज्ञ तुमच्याशी संपर्क साधतील.",
+    gu: "તમે ઇન્કમ ટૅક્સ નોટિસ હેન્ડલિંગ પસંદ કર્યું છે. કૃપા કરીને વિગતો ભરીને ફોર્મ સબમિટ કરો, એક કલાકમાં અમારી ટીમ તમારો સંપર્ક કરશે.",
+    pa: "ਤੁਸੀਂ ਇਨਕਮ ਟੈਕਸ ਨੋਟਿਸ ਹੈਂਡਲਿੰਗ ਚੁਣਿਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਜਾਣਕਾਰੀ ਭਰ ਕੇ ਫਾਰਮ ਸਬਮਿਟ ਕਰੋ, ਇੱਕ ਘੰਟੇ ਵਿੱਚ ਸਾਡੀ ਟੀਮ ਤੁਹਾਡੇ ਨਾਲ ਸੰਪਰਕ ਕਰੇਗੀ।",
+    ml: "നിങ്ങൾ ഇൻകം ടാക്സ് നോട്ടീസ് ഹാൻഡ്‌ലിംഗ് തിരഞ്ഞെടുത്തു. വിവരങ്ങൾ നൽകി ഫോം സമർപ്പിക്കുക, ഒരു മണിക്കൂറിനുള്ളിൽ ഞങ്ങളുടെ ടീം ബന്ധപ്പെടും.",
+    ta: "நீங்கள் வருமான வரி நோட்டீஸ் கையாளுதலைத் தேர்ந்தெடுத்துள்ளீர்கள். உங்கள் விவரங்களைச் சமர்ப்பிக்கவும், ஒரு மணி நேரத்திற்குள் எங்கள் குழு தொடர்புகொள்ளும்.",
+    te: "మీరు ఇన్‌కమ్ ట్యాక్స్ నోటీస్ హ్యాండ్లింగ్ ఎంచుకున్నారు. మీ వివరాలతో ఫారమ్ సబ్మిట్ చేయండి, ఒక గంటలో మా బృందం సంప్రదిస్తుంది.",
+    bn: "আপনি ইনকাম ট্যাক্স নোটিশ হ্যান্ডলিং বেছে নিয়েছেন। আপনার বিবরণ দিয়ে ফর্ম জমা দিন, এক ঘণ্টার মধ্যে আমাদের টিম যোগাযোগ করবে।",
+    kn: "ನೀವು ಆದಾಯ ತೆರಿಗೆ ನೋಟಿಸ್ ನಿರ್ವಹಣೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸಲ್ಲಿಸಿ, ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಮ್ಮ ತಂಡ ಸಂಪರ್ಕಿಸುತ್ತದೆ."
+  },
+  notice_gst: {
+    hi: "आपने जीएसटी नोटिस हैंडलिंग सेलेक्ट किया है। इसके लिए आप अपनी बेसिक जानकारी भरकर यह फॉर्म सब्मिट कर सकते हैं, और एक घंटे के भीतर हमारे टैक्स कंसल्टेंट आपसे संपर्क करेंगे।",
+    en: "You have selected GST Notice Handling. Please submit this form with your notice details, and our Tax Consultant will contact you within one hour.",
+    mr: "तुम्ही जीएसटी नोटीस हँडलिंग निवडले आहे. कृपया माहिती भरून फॉर्म सबमिट करा, एका तासाच्या आत आमचे तज्ज्ञ तुमच्याशी संपर्क साधतील.",
+    gu: "તમે જીએસટી નોટિસ હેન્ડલિંગ પસંદ કર્યું છે. કૃપા કરીને વિગતો ભરીને ફોર્મ સબમિટ કરો, એક કલાકમાં અમારી ટીમ તમારો સંપર્ક કરશે.",
+    pa: "ਤੁਸੀਂ ਜੀ.ਐੱਸ.ਟੀ. ਨੋਟਿਸ ਹੈਂਡਲਿੰਗ ਚੁਣਿਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਜਾਣਕਾਰੀ ਭਰ ਕੇ ਫਾਰਮ ਸਬਮਿਟ ਕਰੋ, ਇੱਕ ਘੰਟੇ ਵਿੱਚ ਸਾਡੀ ਟੀਮ ਤੁਹਾਡੇ ਨਾਲ ਸੰਪਰਕ ਕਰੇਗੀ।",
+    ml: "നിങ്ങൾ ജി.എസ്.ടി നോട്ടീസ് ഹാൻഡ്‌ലിംഗ് തിരഞ്ഞെടുത്തു. വിവരങ്ങൾ നൽകി ഫോം സമർപ്പിക്കുക, ഒരു മണിക്കൂറിനുള്ളിൽ ഞങ്ങളുടെ ടീം ബന്ധപ്പെടും.",
+    ta: "நீங்கள் ஜிஎஸ்டி நோட்டீஸ் கையாளுதலைத் தேர்ந்தெடுத்துள்ளீர்கள். உங்கள் விவரங்களைச் சமர்ப்பிக்கவும், ஒரு மணி நேரத்திற்குள் எங்கள் குழு தொடர்புகொள்ளும்.",
+    te: "మీరు జిఎస్‌టి నోటీస్ హ్యాండ్లింగ్ ఎంచుకున్నారు. మీ వివరాలతో ఫారమ్ సబ్మిట్ చేయండి, ఒక గంటలో మా బృందం సంప్రదిస్తుంది.",
+    bn: "আপনি জিএসটি নোটিশ হ্যান্ডলিং বেছে নিয়েছেন। আপনার বিবরণ দিয়ে ফর্ম জমা দিন, এক ঘণ্টার মধ্যে আমাদের টিম যোগাযোগ করবে।",
+    kn: "ನೀವು ಜಿಎಸ್‌ಟಿ ನೋಟಿಸ್ ನಿರ್ವಹಣೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸಲ್ಲಿಸಿ, ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಮ್ಮ ತಂಡ ಸಂಪರ್ಕಿಸುತ್ತದೆ."
+  },
+  notice_other: {
+    hi: "आपने अन्य नोटिस हैंडलिंग सेलेक्ट किया है। इसके लिए आप अपनी बेसिक जानकारी भरकर यह फॉर्म सब्मिट कर सकते हैं, और एक घंटे के भीतर हमारे टैक्स कंसल्टेंट आपसे संपर्क करेंगे।",
+    en: "You have selected Any Other Notice Handling. Please submit this form with your notice details, and our Tax Consultant will contact you within one hour.",
+    mr: "तुम्ही इतर नोटीस हँडलिंग निवडले आहे. कृपया माहिती भरून फॉर्म सबमिट करा, एका तासाच्या आत आमचे तज्ज्ञ तुमच्याशी संपर्क साधतील.",
+    gu: "તમે અન્ય નોટિસ હેન્ડલિંગ પસંદ કર્યું છે. કૃપા કરીને વિગતો ભરીને ફોર્મ સબમિટ કરો, એક કલાકમાં અમારી ટીમ તમારો સંપર્ક કરશે.",
+    pa: "ਤੁਸੀਂ ਹੋਰ ਨੋਟਿਸ ਹੈਂਡਲਿੰਗ ਚੁਣਿਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਜਾਣਕਾਰੀ ਭਰ ਕੇ ਫਾਰਮ ਸਬਮਿਟ ਕਰੋ, ਇੱਕ ਘੰਟੇ ਵਿੱਚ ਸਾਡੀ ਟੀਮ ਤੁਹਾਡੇ ਨਾਲ ਸੰਪਰਕ ਕਰੇਗੀ।",
+    ml: "നിങ്ങൾ മറ്റ് നോട്ടീസ് ഹാൻഡ്‌ലിംഗ് തിരഞ്ഞെടുത്തു. വിവരങ്ങൾ നൽകി ഫോം സമർപ്പിക്കുക, ഒരു മണിക്കൂറിനുള്ളിൽ ഞങ്ങളുടെ ടീം ബന്ധപ്പെടും.",
+    ta: "நீங்கள் பிற நோட்டீஸ் கையாளுதலைத் தேர்ந்தெடுத்துள்ளீர்கள். உங்கள் விவரங்களைச் சமர்ப்பிக்கவும், ஒரு மணி நேரத்திற்குள் எங்கள் குழு தொடர்புகொள்ளும்.",
+    te: "మీరు ఇతర నోటీస్ హ్యాండ్లింగ్ ఎంచుకున్నారు. మీ వివరాలతో ఫారమ్ సబ్మిట్ చేయండి, ఒక గంటలో మా బృందం సంప్రదిస్తుంది.",
+    bn: "আপনি অন্যান্য নোটিশ হ্যান্ডলিং বেছে নিয়েছেন। আপনার বিবরণ দিয়ে ফর্ম জমা দিন, এক ঘণ্টার মধ্যে আমাদের টিম যোগাযোগ করবে।",
+    kn: "ನೀವು ಇತರ ನೋಟಿಸ್ ನಿರ್ವಹಣೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿದ್ದೀರಿ. ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸಲ್ಲಿಸಿ, ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಮ್ಮ ತಂಡ ಸಂಪರ್ಕಿಸುತ್ತದೆ."
+  },
 
   // 17A. Website Development
   website_development: {
@@ -373,8 +409,10 @@ export const allServiceVoiceTexts: Record<string, ServiceVoiceTexts> = {
 
 function buildAgreementVoiceTexts(docTitle: string): Record<VoiceLanguageCode, string> {
   const safeTitle = (docTitle || 'Legal Document').trim();
+  const isAgreement = /\b(agreement|nda)\b/i.test(safeTitle);
+  const hindiItemType = isAgreement ? 'अग्रीमेंट' : 'डॉक्यूमेंट';
   return {
-    hi: `आपने ${safeTitle} सेलेक्ट किया है। आप यह फॉर्म भरकर डायरेक्ट फॉर्म दे सकते हैं और आपसे कोऑर्डिनेशन करके आपका ${safeTitle} बनवा दिया जाएगा। या फिर अगर आपको फॉर्म समझ में नहीं आ रहा है, तो आप रिक्वेस्ट स्टेप पर स्वाइप करके रिक्वेस्ट सेंड कर सकते हैं और हमारे एग्जीक्यूटिव आपसे कॉल करके, कॉल पर सारी डिटेल्स लेकर खुद फॉर्म फिल करके आपका ${safeTitle} बनाकर आपको देंगे।`,
+    hi: `मैं लुमी। आपने जो ${safeTitle} सेलेक्ट किया है, वहाँ आपको दो ऑप्शंस दिखेंगे: फॉर्म, और रिक्वेस्ट टैब। अगर आप चाहें, तो डायरेक्ट फॉर्म सबमिट कर सकते हैं, जिससे सीटीसी की टीम आपसे कोऑर्डिनेट करके, आपका ${hindiItemType} रेडी करके आपको भेज देगी। और अगर फॉर्म समझ न आए, या जल्दी मदद चाहिए, तो रिक्वेस्ट टैब पर अपना नाम और फोन नंबर सबमिट कर दें, जिससे एक घंटे के अंदर आपसे संपर्क करके ${hindiItemType} बना दिया जाएगा। इसके अलावा, इंस्टेंट रिस्पॉन्स के लिए आप सीटीसी एग्जीक्यूटिव को डायरेक्ट कॉल या व्हाट्सएप मैसेज भी कर सकते हैं।`,
     en: `You have selected ${safeTitle}. You can fill out this form and submit it directly so our team can coordinate with you and prepare your ${safeTitle}. Or, if you find the form difficult to understand, simply swipe to the Request step and send a callback request — our executive will call you, collect all details over the call, fill the form for you, and get your ${safeTitle} prepared and delivered.`,
     mr: `तुम्ही ${safeTitle} निवडले आहे. तुम्ही हा फॉर्म भरून थेट सब्मिट करू शकता आणि तुमच्याशी समन्वय साधून तुमचा ${safeTitle} तयार करून दिला जाईल. किंवा जर तुम्हाला फॉर्म समजत नसेल, तर रिक्वेस्ट स्टेपवर स्वाइप करून रिक्वेस्ट पाठवा; आमचे एक्झिक्युटिव्ह तुम्हाला कॉल करतील, कॉलवर सर्व माहिती घेऊन स्वतः फॉर्म भरतील आणि तुमचा ${safeTitle} तयार करून देतील.`,
     gu: `તમે ${safeTitle} પસંદ કર્યું છે. તમે આ ફોર્મ ભરીને સીધું સબમિટ કરી શકો છો અને તમારી સાથે સંકલન કરીને તમારું ${safeTitle} તૈયાર કરી આપવામાં આવશે. અથવા જો તમને ફોર્મ સમજવામાં મુશ્કેલી પડે, તો રિક્વેસ્ટ સ્ટેપ પર સ્વાઇપ કરીને રિક્વેસ્ટ મોકલી શકો છો; અમારા એક્ઝિક્યુટિવ તમને કૉલ કરીને કૉલ પર બધી વિગતો લઈને જાતે ફોર્મ ભરીને તમારું ${safeTitle} તૈયાર કરી આપશે.`,
@@ -387,11 +425,207 @@ function buildAgreementVoiceTexts(docTitle: string): Record<VoiceLanguageCode, s
   };
 }
 
+const LUMI_DOC_INTRO_URL = '/assets/aistudio/lumi_docs/intro.mp3';
+const LUMI_DOC_BODY_AGREEMENT_URL = '/assets/aistudio/lumi_docs/body_agreement.mp3';
+const LUMI_DOC_BODY_DOCUMENT_URL = '/assets/aistudio/lumi_docs/body_document.mp3';
+const LUMI_OLD_VEHICLE_DECL_FULL_URL =
+  '/assets/aistudio/ElevenLabs_2026-11-23T12_31_43_Monika_Sogam_-_Calm_and_Natural_pvc_s50_sim75_v4_aff93e56.mp3';
+
+const LEO_DOC_INTRO_URL = '/assets/aistudio/leo_docs/intro.mp3';
+const LEO_DOC_BODY_AGREEMENT_URL = '/assets/aistudio/leo_docs/body_agreement.mp3';
+const LEO_DOC_BODY_DOCUMENT_URL = '/assets/aistudio/leo_docs/body_document.mp3';
+const LEO_OLD_VEHICLE_DECL_FULL_URL =
+  '/assets/aistudio/ElevenLabs_2026-11-23T12_53_19_Prashant_-_Warm__Clear_Hindi_Explainer_pvc_s50_sim75_v4_a55a67a1.mp3';
+
+const LUMI_SRV_INTRO_URL = '/assets/aistudio/lumi_services/srv_intro.mp3';
+const LUMI_SRV_BODY_URL = '/assets/aistudio/lumi_services/srv_body.mp3';
+const LUMI_THANKS_URL = '/assets/aistudio/lumi_services/thanks.mp3';
+const LUMI_CALL_SUPPORT_URL = '/assets/aistudio/lumi_services/call_support.mp3';
+
+const LEO_SRV_INTRO_URL = '/assets/aistudio/leo_services/srv_intro.mp3';
+const LEO_SRV_BODY_URL = '/assets/aistudio/leo_services/srv_body.mp3';
+const LEO_THANKS_URL = '/assets/aistudio/leo_services/thanks.mp3';
+const LEO_CALL_SUPPORT_URL = '/assets/aistudio/leo_services/call_support.mp3';
+
+export type VoiceAiPersona = 'leo' | 'lumi';
+const VOICE_AI_STORAGE_KEY = 'ctc_voice_ai_persona';
+
+interface StudioDocumentConfig {
+  title: string;
+  aliases?: string[];
+  slug: string;
+  bodyType: 'agreement' | 'document' | 'special_full';
+}
+
+interface LumiDocumentAudioPlan {
+  canonicalKey: string;
+  urls: string[];
+  gapsSec?: number[];
+  isSingleFull?: boolean;
+}
+
+const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
+  { title: '11th Month Rent Agreement', aliases: ['11 Month Rent Agreement'], slug: 'rent-11-month', bodyType: 'agreement' },
+  { title: 'Landlord NOC for Business', slug: 'landlord-noc-business', bodyType: 'document' },
+  { title: 'Landlord NOC for GST', slug: 'landlord-noc-gst', bodyType: 'document' },
+  { title: 'Brand Sponsorship & Promotion Agreement', slug: 'brand-sponsorship-promo', bodyType: 'agreement' },
+  { title: 'Influencer Collaboration Agreement', slug: 'influencer-collab-agreement', bodyType: 'agreement' },
+  { title: 'Content Rights Agreement', slug: 'content-rights-agreement', bodyType: 'agreement' },
+  { title: 'Copyright Transfer Agreement', slug: 'copyright-transfer-agreement', bodyType: 'agreement' },
+  { title: 'Freelancer & Client Service Contract', slug: 'freelancer-client-contract', bodyType: 'document' },
+  { title: 'Non-Disclosure Agreement (NDA)', slug: 'nda-agreement', bodyType: 'agreement' },
+  { title: 'Video/Audio Release Form', slug: 'video-audio-release-form', bodyType: 'document' },
+  { title: 'Proprietorship Declaration Deed', slug: 'proprietorship-declaration-deed', bodyType: 'document' },
+  { title: 'Founder and Co-Founder Agreement', slug: 'founder-co-founder-agreement', bodyType: 'agreement' },
+  { title: 'Equipment & Machinery Lease Agreement', slug: 'equipments-machinery-lease', bodyType: 'agreement' },
+  { title: 'Vendor & Supplier Agreement', slug: 'vendor-supplier-agreement', bodyType: 'agreement' },
+  { title: 'Name Change Affidavit', slug: 'name-change-affidavit', bodyType: 'document' },
+  { title: 'Address Proof Correction Affidavit', slug: 'address-proof-affidavit', bodyType: 'document' },
+  {
+    title: 'Date of Birth Correction Affidavit',
+    aliases: ['Date of Birth & Age Correction Affidavit'],
+    slug: 'dob-correction-affidavit',
+    bodyType: 'document'
+  },
+  { title: 'Loss of Document Affidavit', slug: 'loss-of-document-affidavit', bodyType: 'document' },
+  { title: 'Anti-Ragging Affidavit', slug: 'anti-ragging-affidavit', bodyType: 'document' },
+  { title: 'Gap Year Affidavit', slug: 'gap-year-affidavit', bodyType: 'document' },
+  { title: 'Income Affidavit', slug: 'income-affidavit', bodyType: 'document' },
+  { title: 'Unemployment Affidavit', slug: 'unemployment-affidavit', bodyType: 'document' },
+  { title: 'First Child Affidavit', slug: 'first-child-affidavit', bodyType: 'document' },
+  { title: 'Single Girl Child Affidavit', slug: 'single-girl-child-affidavit', bodyType: 'document' },
+  { title: 'General Consent Agreement', slug: 'general-consent-agreement', bodyType: 'agreement' },
+  { title: 'Declaration Letter', slug: 'declaration-letter', bodyType: 'document' },
+  {
+    title: 'Old Vehicle Sales and Purchase Declaration',
+    slug: 'old-vehicle-sales-declaration',
+    bodyType: 'special_full'
+  },
+  {
+    title: 'Old Vehicle Sales and Purchase Agreement',
+    slug: 'old-vehicle-sales-agreement',
+    bodyType: 'agreement'
+  }
+];
+
+const DOCUMENT_STUDIO_CONFIG_BY_KEY = new Map<string, StudioDocumentConfig>();
+const DOCUMENT_KEY_BY_NORMALIZED_TITLE = new Map<string, string>();
+
+for (const cfg of DOCUMENT_LUMI_CONFIGS) {
+  const docSlug = cfg.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const canonicalKey = `doc_${docSlug}`;
+
+  DOCUMENT_STUDIO_CONFIG_BY_KEY.set(canonicalKey, cfg);
+  DOCUMENT_KEY_BY_NORMALIZED_TITLE.set(cfg.title.toLowerCase(), canonicalKey);
+  DOCUMENT_KEY_BY_NORMALIZED_TITLE.set(canonicalKey, canonicalKey);
+  for (const alias of cfg.aliases || []) {
+    const aliasSlug = alias.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    DOCUMENT_KEY_BY_NORMALIZED_TITLE.set(alias.toLowerCase(), canonicalKey);
+    DOCUMENT_KEY_BY_NORMALIZED_TITLE.set(`doc_${aliasSlug}`, canonicalKey);
+  }
+}
+
+const SERVICE_STUDIO_SLUG_BY_KEY: Record<string, string> = {
+  gst_registration: 'gst_registration',
+  udyam_registration: 'udyam_registration',
+  pvt_ltd: 'pvt_ltd',
+  llp: 'llp',
+  trademark: 'trademark',
+  fssai: 'fssai',
+  car_insurance: 'car_insurance',
+  bike_insurance: 'bike_insurance',
+  truck_insurance: 'truck_insurance',
+  misc_insurance: 'misc_insurance',
+  other_insurance: 'other_insurance',
+  gst_filing: 'gst_filing',
+  income_tax_filing: 'income_tax_filing',
+  other_filing: 'other_filing',
+  notice_itr: 'notice_itr',
+  notice_gst: 'notice_gst',
+  notice_other: 'notice_other',
+  notice: 'notice_other',
+  website_development: 'website_development',
+  logo_making: 'logo_making',
+  purchase_domain: 'purchase_domain',
+  hosting: 'hosting',
+  banner_making: 'banner_making',
+  current_account_file: 'current_account_file',
+  mudra_loan_file: 'mudra_loan_file',
+  mudra_loan_online: 'mudra_loan_online'
+};
+
+function getStudioDocumentPlan(canonicalKey: string, persona: VoiceAiPersona): LumiDocumentAudioPlan | undefined {
+  const thanksUrl = persona === 'leo' ? LEO_THANKS_URL : LUMI_THANKS_URL;
+
+  // 1. 24/7 Dedicated Call & Support (full track already includes "Thanks for the visit. CoTricks Tax and Compliance Group.")
+  if (canonicalKey === 'call_support') {
+    return {
+      canonicalKey,
+      urls: [persona === 'leo' ? LEO_CALL_SUPPORT_URL : LUMI_CALL_SUPPORT_URL],
+      isSingleFull: true
+    };
+  }
+
+  // 2. All 25 Services (Registrations, Insurance, Filings, Notices, Websites, Bank Loans)
+  const serviceSlug = SERVICE_STUDIO_SLUG_BY_KEY[canonicalKey];
+  if (serviceSlug) {
+    const srvDir = persona === 'leo' ? 'leo_services' : 'lumi_services';
+    const srvIntroUrl = persona === 'leo' ? LEO_SRV_INTRO_URL : LUMI_SRV_INTRO_URL;
+    const srvBodyUrl = persona === 'leo' ? LEO_SRV_BODY_URL : LUMI_SRV_BODY_URL;
+    return {
+      canonicalKey,
+      urls: [srvIntroUrl, `/assets/aistudio/${srvDir}/${serviceSlug}.mp3`, srvBodyUrl, thanksUrl],
+      gapsSec: [0.035, 0.055, 0.14]
+    };
+  }
+
+  // 3. All 28 Legal Documents & Affidavits
+  const cfg = DOCUMENT_STUDIO_CONFIG_BY_KEY.get(canonicalKey);
+  if (!cfg) return undefined;
+
+  if (cfg.bodyType === 'special_full') {
+    return {
+      canonicalKey,
+      urls: [
+        persona === 'leo' ? LEO_OLD_VEHICLE_DECL_FULL_URL : LUMI_OLD_VEHICLE_DECL_FULL_URL,
+        thanksUrl
+      ],
+      gapsSec: [0.16]
+    };
+  }
+
+  const baseDir = persona === 'leo' ? 'leo_docs' : 'lumi_docs';
+  const introUrl = persona === 'leo' ? LEO_DOC_INTRO_URL : LUMI_DOC_INTRO_URL;
+  const bodyUrl =
+    cfg.bodyType === 'agreement'
+      ? persona === 'leo'
+        ? LEO_DOC_BODY_AGREEMENT_URL
+        : LUMI_DOC_BODY_AGREEMENT_URL
+      : persona === 'leo'
+        ? LEO_DOC_BODY_DOCUMENT_URL
+        : LUMI_DOC_BODY_DOCUMENT_URL;
+
+  return {
+    canonicalKey,
+    urls: [introUrl, `/assets/aistudio/${baseDir}/${cfg.slug}.mp3`, bodyUrl, thanksUrl],
+    gapsSec: [0.035, 0.055, 0.14]
+  };
+}
+
 // Map service titles, registrations, AND all Agreements/Affidavits/NOCs dynamically:
 export function resolveServiceKey(keyOrTitle: string): string | null {
   const trimmed = (keyOrTitle || '').trim();
   const lower = trimmed.toLowerCase();
   if (!lower) return null;
+
+  // Resolve exact 28 legal documents first so titles like "Landlord NOC for GST" or "Video/Audio Release Form" never collide
+  const matchedDocKey = DOCUMENT_KEY_BY_NORMALIZED_TITLE.get(lower);
+  if (matchedDocKey) {
+    if (!allServiceVoiceTexts[matchedDocKey]) {
+      allServiceVoiceTexts[matchedDocKey] = buildAgreementVoiceTexts(trimmed);
+    }
+    return matchedDocKey;
+  }
 
   if (allServiceVoiceTexts[trimmed]) return trimmed;
   if (allServiceVoiceTexts[lower]) return lower;
@@ -401,9 +635,15 @@ export function resolveServiceKey(keyOrTitle: string): string | null {
     return 'call_support';
   }
 
-  // 4. Notice
+  // 4. Notice (Individual notice routing)
+  if (lower.includes('income tax notice') || (lower.includes('notice') && (lower.includes('income tax') || lower.includes('itr')))) {
+    return 'notice_itr';
+  }
+  if (lower.includes('gst notice') || (lower.includes('notice') && lower.includes('gst'))) {
+    return 'notice_gst';
+  }
   if (lower.includes('notice') || lower.includes('नोटिस')) {
-    return 'notice';
+    return 'notice_other';
   }
 
   // 5. Website (Individual service routing)
@@ -531,6 +771,8 @@ const ELEVENLABS_LEO_MP3 =
 const ELEVENLABS_LUMI_MP3 =
   '/assets/aistudio/ElevenLabs_2026-11-22T12_10_15_Monika_Sogam_-_Calm_and_Natural_pvc_s50_sim75_v4_bb0e0357.mp3';
 const mp3AudioBufferCache = new Map<string, ArrayBuffer>();
+const decodedAudioBufferCache = new Map<string, AudioBuffer>();
+const activeAudioBufferSources: AudioBufferSourceNode[] = [];
 const inFlightMp3Fetches = new Map<string, Promise<ArrayBuffer | null>>();
 
 // In-memory client audio cache + in-flight dedup map so prefetched / hovered items speak instantaneously (< 5ms)
@@ -599,33 +841,58 @@ export function getAgentPersona(gender?: VoiceGender): {
   };
 }
 
+export function getActiveVoiceAiPersona(): VoiceAiPersona {
+  if (typeof window === 'undefined') return 'leo';
+  try {
+    const stored = localStorage.getItem(VOICE_AI_STORAGE_KEY);
+    if (stored === 'leo' || stored === 'lumi') {
+      return stored;
+    }
+    const raw = localStorage.getItem('ctc_user_profile_v2');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.gender === 'female') return 'lumi';
+    }
+  } catch {}
+  return 'leo';
+}
+
+export function setStoredVoiceAiPersona(persona: VoiceAiPersona): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(VOICE_AI_STORAGE_KEY, persona);
+    stopServiceVoice();
+    void fetchNaturalMp3Buffer(persona === 'leo' ? LEO_DOC_INTRO_URL : LUMI_DOC_INTRO_URL);
+    window.dispatchEvent(new CustomEvent('ctc_voice_ai_changed', { detail: persona }));
+    window.dispatchEvent(new Event('ctc_settings_changed'));
+  } catch {}
+}
+
 function getActiveUserVoiceContext(): {
   name: string;
   gender: VoiceGender;
   isLoggedIn: boolean;
   assistantMode?: 'assistant' | 'self';
 } {
+  const persona = getActiveVoiceAiPersona();
+  const effectiveGender: VoiceGender = persona === 'lumi' ? 'female' : 'male';
   if (typeof window === 'undefined') {
-    return { name: '', gender: 'male', isLoggedIn: false };
+    return { name: '', gender: effectiveGender, isLoggedIn: false };
   }
   try {
     const raw = localStorage.getItem('ctc_user_profile_v2');
-    if (!raw) return { name: '', gender: 'male', isLoggedIn: false };
+    if (!raw) return { name: '', gender: effectiveGender, isLoggedIn: false };
     const parsed = JSON.parse(raw);
     const isLoggedIn = Boolean(parsed?.isLoggedIn);
     const rawName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
     const name = rawName && rawName !== 'Verified Member' ? rawName : '';
-    const gender: VoiceGender =
-      parsed?.gender === 'male' || parsed?.gender === 'female' || parsed?.gender === 'other'
-        ? parsed.gender
-        : 'male';
     const assistantMode =
       parsed?.assistantMode === 'assistant' || parsed?.assistantMode === 'self'
         ? parsed.assistantMode
         : undefined;
-    return { name, gender, isLoggedIn, assistantMode };
+    return { name, gender: effectiveGender, isLoggedIn, assistantMode };
   } catch {
-    return { name: '', gender: 'male', isLoggedIn: false };
+    return { name: '', gender: effectiveGender, isLoggedIn: false };
   }
 }
 
@@ -671,8 +938,14 @@ function getResolvedVoicePayload(serviceKey: string): {
   const serviceData = allServiceVoiceTexts[canonicalKey];
   if (!serviceData) return null;
 
-  const rawText = serviceData[userLang] || serviceData['hi'] || '';
-  if (!rawText) return null;
+  const baseRawText = serviceData[userLang] || serviceData['hi'] || '';
+  if (!baseRawText) return null;
+
+  const persona = getActiveVoiceAiPersona();
+  const rawText =
+    canonicalKey.startsWith('doc_') && userLang === 'hi' && persona === 'leo'
+      ? baseRawText.replace(/^मैं लुमी।/, 'मैं लियो।')
+      : baseRawText;
 
   const userCtx = getActiveUserVoiceContext();
   const maybePersonalized = userCtx.isLoggedIn && userCtx.name
@@ -742,7 +1015,29 @@ function fetchSingleTtsChunk(chunkText: string, userLang: VoiceLanguageCode): Pr
  * so clicking starts speaking instantaneously.
  */
 export function prefetchServiceVoice(serviceKey: string, includeAllChunks = false): void {
-  if (typeof window === 'undefined' || ttsBackendStatus === 'unavailable') return;
+  if (typeof window === 'undefined') return;
+  const canonicalKey = resolveServiceKey(serviceKey);
+  if (!canonicalKey) return;
+
+  const userLang = (localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2') || 'hi') as VoiceLanguageCode;
+  const studioPlan = userLang === 'hi' ? getStudioDocumentPlan(canonicalKey, getActiveVoiceAiPersona()) : undefined;
+  if (studioPlan) {
+    if (studioPlan.urls.length <= 2) {
+      if (includeAllChunks) {
+        studioPlan.urls.forEach((u) => void fetchNaturalMp3Buffer(u));
+      }
+      return;
+    }
+    // Always prefetch lightweight shared intro + tiny item name clip; prefetch body & thanks on active hover/press
+    void fetchNaturalMp3Buffer(studioPlan.urls[0]);
+    void fetchNaturalMp3Buffer(studioPlan.urls[1]);
+    if (includeAllChunks) {
+      studioPlan.urls.slice(2).forEach((u) => void fetchNaturalMp3Buffer(u));
+    }
+    return;
+  }
+
+  if (ttsBackendStatus === 'unavailable') return;
   const resolved = getResolvedVoicePayload(serviceKey);
   if (!resolved) return;
 
@@ -783,9 +1078,25 @@ function runPrefetchQueue() {
 }
 
 export function prefetchBatchVoices(serviceKeys: string[]): void {
-  if (typeof window === 'undefined' || ttsBackendStatus === 'unavailable') return;
+  if (typeof window === 'undefined') return;
+  const userLang = (localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2') || 'hi') as VoiceLanguageCode;
+  const activePersona = getActiveVoiceAiPersona();
   for (const key of serviceKeys) {
-    if (!key || queuedPrefetchSet.has(key)) continue;
+    if (!key) continue;
+    const canonicalKey = resolveServiceKey(key);
+    if (!canonicalKey) continue;
+
+    // For studio Leo/Lumi items in Hindi, quietly warm ONLY the lightweight intro + name clip (keeps page ultra-light)
+    const studioPlan = userLang === 'hi' ? getStudioDocumentPlan(canonicalKey, activePersona) : undefined;
+    if (studioPlan) {
+      if (studioPlan.urls.length >= 3) {
+        void fetchNaturalMp3Buffer(studioPlan.urls[0]);
+        void fetchNaturalMp3Buffer(studioPlan.urls[1]);
+      }
+      continue;
+    }
+
+    if (ttsBackendStatus === 'unavailable' || queuedPrefetchSet.has(key)) continue;
     const resolved = getResolvedVoicePayload(key);
     if (!resolved) continue;
     const cacheKey = getChunkCacheKey(resolved.userLang, resolved.chunks[0]);
@@ -978,6 +1289,7 @@ function notifyListeners() {
   const isSpeaking = Boolean(
     currentPlayingServiceKey !== null ||
     currentAudioBufferSource !== null ||
+    activeAudioBufferSources.length > 0 ||
     (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) ||
     (currentAudioPlayer && !currentAudioPlayer.paused && Boolean(currentAudioPlayer.src) && currentAudioPlayer.src !== SILENT_WAV_DATA_URI)
   );
@@ -995,6 +1307,7 @@ export function subscribeVoiceState(listener: VoiceListener): () => void {
   const isSpeaking = Boolean(
     currentPlayingServiceKey !== null ||
     currentAudioBufferSource !== null ||
+    activeAudioBufferSources.length > 0 ||
     (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) ||
     (currentAudioPlayer && !currentAudioPlayer.paused && Boolean(currentAudioPlayer.src) && currentAudioPlayer.src !== SILENT_WAV_DATA_URI)
   );
@@ -1008,6 +1321,7 @@ export function isServiceVoicePlaying(serviceKey?: string): boolean {
   const isSpeaking = Boolean(
     currentPlayingServiceKey !== null ||
     currentAudioBufferSource !== null ||
+    activeAudioBufferSources.length > 0 ||
     (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) ||
     (currentAudioPlayer && !currentAudioPlayer.paused && Boolean(currentAudioPlayer.src) && currentAudioPlayer.src !== SILENT_WAV_DATA_URI)
   );
@@ -1149,6 +1463,17 @@ export function stopServiceVoice() {
       currentAudioBufferSource.disconnect();
     } catch {}
     currentAudioBufferSource = null;
+  }
+
+  while (activeAudioBufferSources.length > 0) {
+    const node = activeAudioBufferSources.pop();
+    if (node) {
+      try {
+        node.onended = null;
+        node.stop();
+        node.disconnect();
+      } catch {}
+    }
   }
 
   if (currentAudioPlayer) {
@@ -1394,12 +1719,222 @@ function playChunkSequence(
   });
 }
 
+async function decodeStudioAudioBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+  const cachedDecoded = decodedAudioBufferCache.get(url);
+  if (cachedDecoded) {
+    return cachedDecoded;
+  }
+  const ab = await fetchNaturalMp3Buffer(url);
+  if (!ab) return null;
+  try {
+    const decoded = await ctx.decodeAudioData(ab.slice(0));
+    decodedAudioBufferCache.set(url, decoded);
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function playStudioMp3ChainElement(
+  urls: string[],
+  index: number,
+  canonicalKey: string,
+  thisSession: number,
+  onFallback: () => void
+) {
+  if (thisSession !== currentPlaySessionId) return;
+  if (index >= urls.length) {
+    stopServiceVoice();
+    return;
+  }
+
+  const url = urls[index];
+  const cachedBuf = mp3AudioBufferCache.get(url);
+  let srcToPlay = url;
+  if (cachedBuf) {
+    const blobUrl = URL.createObjectURL(new Blob([cachedBuf], { type: 'audio/mpeg' }));
+    if (currentBlobUrl) {
+      try { URL.revokeObjectURL(currentBlobUrl); } catch {}
+    }
+    currentBlobUrl = blobUrl;
+    srcToPlay = blobUrl;
+  } else {
+    void fetchNaturalMp3Buffer(url);
+  }
+
+  const audio = sharedAudioElement || new Audio();
+  sharedAudioElement = audio;
+  currentAudioPlayer = audio;
+  cleanupAudioElementHandlers(audio);
+
+  audio.muted = false;
+  audio.volume = 1.0;
+  audio.defaultPlaybackRate = 1.0;
+  audio.playbackRate = 1.0;
+  const anyAudio = audio as any;
+  anyAudio.preservesPitch = true;
+  anyAudio.mozPreservesPitch = true;
+  anyAudio.webkitPreservesPitch = true;
+  audio.src = srcToPlay;
+
+  audio.onplay = () => {
+    if (thisSession !== currentPlaySessionId) {
+      audio.pause();
+      return;
+    }
+    audio.muted = false;
+    currentPlayingServiceKey = canonicalKey;
+    notifyListeners();
+  };
+
+  audio.onended = () => {
+    if (thisSession !== currentPlaySessionId) return;
+    playStudioMp3ChainElement(urls, index + 1, canonicalKey, thisSession, onFallback);
+  };
+
+  audio.onerror = () => {
+    if (thisSession !== currentPlaySessionId) return;
+    if (index === 0) {
+      onFallback();
+    } else {
+      stopServiceVoice();
+    }
+  };
+
+  const playPromise = audio.play();
+  if (playPromise !== undefined) {
+    playPromise
+      .then(() => {
+        if (thisSession !== currentPlaySessionId) {
+          audio.pause();
+          return;
+        }
+        audio.muted = false;
+        currentPlayingServiceKey = canonicalKey;
+        notifyListeners();
+      })
+      .catch(() => {
+        if (thisSession !== currentPlaySessionId) return;
+        if (index === 0) {
+          onFallback();
+        } else {
+          stopServiceVoice();
+        }
+      });
+  }
+}
+
+async function playLumiDocumentPlan(
+  plan: LumiDocumentAudioPlan,
+  thisSession: number,
+  onFallbackToTts: () => void
+) {
+  if (thisSession !== currentPlaySessionId) return;
+
+  const { urls, gapsSec = [] } = plan;
+
+  // Single full file (Call Support) or 2-clip full-track + thanks when uncached: stream first clip immediately while pre-warming tail
+  if (plan.isSingleFull || urls.length === 1 || (urls.length === 2 && !decodedAudioBufferCache.has(urls[0]))) {
+    urls.forEach((u) => void fetchNaturalMp3Buffer(u));
+    playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+    return;
+  }
+
+  // Prefer sample-accurate Web Audio scheduling so intro + name + body + thanks join with zero gap/stutter
+  if (!sharedAudioContext) {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (AudioCtx) {
+      sharedAudioContext = new AudioCtx();
+    }
+  }
+
+  if (!sharedAudioContext) {
+    playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+    return;
+  }
+
+  try {
+    if (sharedAudioContext.state === 'suspended') {
+      await sharedAudioContext.resume();
+    }
+    if (thisSession !== currentPlaySessionId) return;
+
+    if (sharedAudioContext.state !== 'running') {
+      playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+      return;
+    }
+
+    // Start decoding remaining clips (body, thanks) immediately in parallel while awaiting tiny opening clips
+    const tailDecodePromises = urls.slice(2).map((u) => decodeStudioAudioBuffer(sharedAudioContext!, u));
+    const [buf0, buf1] = await Promise.all([
+      decodeStudioAudioBuffer(sharedAudioContext, urls[0]),
+      decodeStudioAudioBuffer(sharedAudioContext, urls[1])
+    ]);
+
+    if (thisSession !== currentPlaySessionId) return;
+    if (!buf0 || !buf1) {
+      playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+      return;
+    }
+
+    const gap0 = gapsSec[0] ?? 0.035;
+    const t0 = sharedAudioContext.currentTime + 0.015;
+    const t1 = t0 + buf0.duration + gap0;
+
+    const src0 = sharedAudioContext.createBufferSource();
+    src0.buffer = buf0;
+    src0.connect(sharedAudioContext.destination);
+
+    const src1 = sharedAudioContext.createBufferSource();
+    src1.buffer = buf1;
+    src1.connect(sharedAudioContext.destination);
+
+    activeAudioBufferSources.push(src0, src1);
+    currentAudioBufferSource = src0;
+    currentPlayingServiceKey = plan.canonicalKey;
+    src0.start(t0);
+    src1.start(t1);
+    notifyListeners();
+
+    let lastScheduledSource = src1;
+    let nextStartBase = t1 + buf1.duration;
+
+    for (let i = 0; i < tailDecodePromises.length; i++) {
+      const segBuf = await tailDecodePromises[i];
+      if (thisSession !== currentPlaySessionId) return;
+      if (!segBuf) {
+        break;
+      }
+      const gapBefore = gapsSec[i + 1] ?? 0.055;
+      const startTime = Math.max(nextStartBase + gapBefore, sharedAudioContext.currentTime + 0.01);
+      const segSrc = sharedAudioContext.createBufferSource();
+      segSrc.buffer = segBuf;
+      segSrc.connect(sharedAudioContext.destination);
+      activeAudioBufferSources.push(segSrc);
+      currentAudioBufferSource = segSrc;
+      segSrc.start(startTime);
+
+      lastScheduledSource = segSrc;
+      nextStartBase = startTime + segBuf.duration;
+    }
+
+    lastScheduledSource.onended = () => {
+      if (thisSession === currentPlaySessionId) {
+        stopServiceVoice();
+      }
+    };
+  } catch (err) {
+    if (thisSession !== currentPlaySessionId) return;
+    console.warn('[VoiceGuidance] Web Audio studio playback fallback to HTMLAudio:', err);
+    playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+  }
+}
+
 /**
  * Plays the voice guidance for the requested service immediately:
  * 1. Synchronously unlocks Web Audio API Context + HTMLAudioElement in the click gesture.
- * 2. Fires parallel chunk fetches for all sentence segments, or plays instantaneously (0ms)
- *    from chunkAudioCache if already prefetched / hovered.
- * 3. Plays Sentence 1 the instant it is ready while Sentences 2..N finish downloading in parallel.
+ * 2. For the 28 legal documents (Hindi default), plays Monika Sogam (Lumi) studio MP3 voices.
+ * 3. For other services/languages, fires parallel TTS chunks with browser fallback.
  */
 export function playServiceVoice(serviceKey: string, forcePlay = false) {
   stopServiceVoice();
@@ -1421,6 +1956,24 @@ export function playServiceVoice(serviceKey: string, forcePlay = false) {
   currentPlayingServiceKey = canonicalKey;
   notifyListeners();
   unlockAudioForPlayback();
+
+  const playTtsFallback = () => {
+    if (thisSession !== currentPlaySessionId) return;
+    if (ttsBackendStatus === 'unavailable') {
+      fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
+      return;
+    }
+    const chunkPromises = chunks.map((chunk) => fetchSingleTtsChunk(chunk, userLang));
+    const cachedFirst = chunkAudioCache.get(getChunkCacheKey(userLang, chunks[0]));
+    playChunkSequence(chunks, chunkPromises, 0, userLang, textToSpeak, canonicalKey, thisSession, cachedFirst, gender);
+  };
+
+  // Play Prashant (Leo) or Monika Sogam (Lumi) studio MP3 voices for all 28 documents (Hindi default)
+  const studioPlan = userLang === 'hi' ? getStudioDocumentPlan(canonicalKey, getActiveVoiceAiPersona()) : undefined;
+  if (studioPlan) {
+    void playLumiDocumentPlan(studioPlan, thisSession, playTtsFallback);
+    return;
+  }
 
   // If /api/tts-audio is known unavailable (404/405), run SpeechSynthesis synchronously while user gesture is valid
   if (ttsBackendStatus === 'unavailable') {
@@ -1487,8 +2040,12 @@ function fetchNaturalMp3Buffer(url: string): Promise<ArrayBuffer | null> {
   const promise = fetch(url)
     .then(async (res) => {
       if (!res.ok) return null;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (contentType && !contentType.includes('audio') && !contentType.includes('octet-stream')) {
+        return null;
+      }
       const ab = await res.arrayBuffer();
-      if (!ab || ab.byteLength === 0) return null;
+      if (!ab || ab.byteLength < 256) return null;
       mp3AudioBufferCache.set(url, ab);
       return ab;
     })

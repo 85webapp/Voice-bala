@@ -69,6 +69,7 @@ import {
 import { ExternalLink, Lock } from 'lucide-react';
 import { showToast } from '../services/toastService';
 import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
@@ -123,6 +124,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const { showExampleDetails, getPlaceholder } = useExampleDetails();
   const [activeTab, setActiveTab] = useState<WizardModeTab>('form');
   const [currentPage, setCurrentPage] = useState<number>(1);
+
+  useEffect(() => {
+    return () => {
+      stopServiceVoice();
+    };
+  }, []);
 
   // --- SERVICE & STAMP SELECTION ---
   const [docCategory, setDocCategory] = useState<'residential' | 'commercial'>(() => {

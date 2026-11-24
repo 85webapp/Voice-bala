@@ -42,7 +42,7 @@ import {
 import { ExternalLink, Lock } from 'lucide-react';
 import { showToast } from '../services/toastService';
 import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
-import { playServiceVoice } from '../services/googleVoiceGuidance';
+import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
@@ -322,6 +322,30 @@ import {
   UNEMPLOYMENT_BOND_DISPUTE_OPTIONS,
   UNEMPLOYMENT_DECLARATION_POINTS
 } from './UnemploymentAffidavitPage4';
+import {
+  FirstChildAffidavitPage4,
+  FirstChildAffidavitDetails,
+  DEFAULT_FIRST_CHILD_DETAILS,
+  validateFirstChildPage4,
+  FIRST_CHILD_BABY_BORN_OPTIONS,
+  FIRST_CHILD_EARLIER_CHECK_OPTIONS,
+  FIRST_CHILD_DECLARATION_POINTS
+} from './FirstChildAffidavitPage4';
+import {
+  SingleGirlChildAffidavitPage4,
+  SingleGirlChildAffidavitDetails,
+  DEFAULT_SINGLE_GIRL_CHILD_DETAILS,
+  validateSingleGirlChildPage4,
+  SINGLE_GIRL_CHILD_STATUS_OPTIONS,
+  SINGLE_GIRL_FAMILY_CHECK_OPTIONS,
+  SINGLE_GIRL_CHILD_DECLARATION_POINTS
+} from './SingleGirlChildAffidavitPage4';
+import {
+  ParentDeponentRelation,
+  OtherParentsDetails,
+  syncOtherParentsDefaultsForRelation,
+  getEffectiveSingleParentRelations
+} from './OtherParentsDetailsSection';
 
 interface DocumentWizardViewProps {
   document: LegalDocument;
@@ -340,6 +364,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [activeTab, setActiveTab] = useState<WizardModeTab>('form');
   // Current document selection (can be swapped via Page 1 dropdown)
   const [selectedDocTitle, setSelectedDocTitle] = useState(initialDoc.title);
+
+  useEffect(() => {
+    return () => {
+      stopServiceVoice();
+    };
+  }, []);
 
   // Configuration for currently selected document
   const docConfig = useMemo(() => {
@@ -419,6 +449,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   const isUnemploymentForm = useMemo(() => {
     return selectedDocTitle === 'Unemployment Affidavit';
+  }, [selectedDocTitle]);
+
+  const isFirstChildForm = useMemo(() => {
+    return selectedDocTitle === 'First Child Affidavit';
+  }, [selectedDocTitle]);
+
+  const isSingleGirlChildForm = useMemo(() => {
+    return selectedDocTitle === 'Single Girl Child Affidavit';
   }, [selectedDocTitle]);
 
   const isRentOrLeaseDoc = useMemo(() => {
@@ -510,15 +548,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return parseDobOrAgeYears(firstPartyAgeOrIncDate);
   }, [firstPartyAgeOrIncDate]);
 
-  // Force Individual entity type whenever Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, or Unemployment Affidavit is selected
+  // Force Individual entity type whenever Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, Unemployment, First Child, or Single Girl Child Affidavit is selected
   useEffect(() => {
     if (
-      (isNameChangeForm || isAddressProofForm || isDobCorrectionForm || isLossOfDocumentForm || isAntiRaggingForm || isGapYearForm || isIncomeForm || isUnemploymentForm) &&
+      (isNameChangeForm || isAddressProofForm || isDobCorrectionForm || isLossOfDocumentForm || isAntiRaggingForm || isGapYearForm || isIncomeForm || isUnemploymentForm || isFirstChildForm || isSingleGirlChildForm) &&
       firstPartyEntityType !== 'Individual'
     ) {
       setFirstPartyEntityType('Individual');
     }
-  }, [isNameChangeForm, isAddressProofForm, isDobCorrectionForm, isLossOfDocumentForm, isAntiRaggingForm, isGapYearForm, isIncomeForm, isUnemploymentForm, firstPartyEntityType]);
+  }, [isNameChangeForm, isAddressProofForm, isDobCorrectionForm, isLossOfDocumentForm, isAntiRaggingForm, isGapYearForm, isIncomeForm, isUnemploymentForm, isFirstChildForm, isSingleGirlChildForm, firstPartyEntityType]);
 
   const isMinorGuardianFlow = useMemo(() => {
     return (
@@ -611,6 +649,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   );
   const [unemploymentDetails, setUnemploymentDetails] = useState<UnemploymentAffidavitDetails>(
     DEFAULT_UNEMPLOYMENT_DETAILS
+  );
+  const [firstChildRelation, setFirstChildRelation] = useState<ParentDeponentRelation>('');
+  const [firstChildOtherRelation, setFirstChildOtherRelation] = useState('');
+  const [firstChildDetails, setFirstChildDetails] = useState<FirstChildAffidavitDetails>(
+    DEFAULT_FIRST_CHILD_DETAILS
+  );
+  const [singleGirlChildRelation, setSingleGirlChildRelation] = useState<ParentDeponentRelation>('');
+  const [singleGirlChildOtherRelation, setSingleGirlChildOtherRelation] = useState('');
+  const [singleGirlChildDetails, setSingleGirlChildDetails] = useState<SingleGirlChildAffidavitDetails>(
+    DEFAULT_SINGLE_GIRL_CHILD_DETAILS
   );
   const [minorGuardianDetails, setMinorGuardianDetails] = useState<MinorGuardianDetails>(
     DEFAULT_MINOR_GUARDIAN_DETAILS
@@ -724,7 +772,48 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         verificationCity: nextCity
       };
     });
+    setFirstChildDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
+    setSingleGirlChildDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.verificationState : defaultState;
+      const nextCity = verificationCityTouched ? prev.verificationCity : defaultCity;
+      if (nextState === prev.verificationState && nextCity === prev.verificationCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        verificationState: nextState,
+        verificationCity: nextCity
+      };
+    });
   }, [firstPartyAddressDetails, selectedState, verificationStateTouched, verificationCityTouched]);
+
+  // Auto-sync Other Parents default relations when Page 2 parent relation changes
+  useEffect(() => {
+    if (!firstChildRelation) return;
+    setFirstChildDetails((prev) => ({
+      ...prev,
+      otherParents: syncOtherParentsDefaultsForRelation(prev.otherParents, firstChildRelation)
+    }));
+  }, [firstChildRelation]);
+
+  useEffect(() => {
+    if (!singleGirlChildRelation) return;
+    setSingleGirlChildDetails((prev) => ({
+      ...prev,
+      otherParents: syncOtherParentsDefaultsForRelation(prev.otherParents, singleGirlChildRelation)
+    }));
+  }, [singleGirlChildRelation]);
 
   const [agreementValidity, setAgreementValidity] = useState<AgreementValidityValue>(
     DEFAULT_AGREEMENT_VALIDITY
@@ -889,6 +978,28 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           return false;
         }
         return true;
+      }
+
+      if (isFirstChildForm) {
+        if (!firstChildRelation) {
+          showToast('Please select Relation to First Child (Fathers, Mothers, or Others).', 'warning');
+          return false;
+        }
+        if (firstChildRelation === 'Others' && !firstChildOtherRelation.trim()) {
+          showToast('Please enter your Relation with Child.', 'warning');
+          return false;
+        }
+      }
+
+      if (isSingleGirlChildForm) {
+        if (!singleGirlChildRelation) {
+          showToast('Please select Relation to Girl Child (Fathers, Mothers, or Others).', 'warning');
+          return false;
+        }
+        if (singleGirlChildRelation === 'Others' && !singleGirlChildOtherRelation.trim()) {
+          showToast('Please enter your Relation with Girl Child.', 'warning');
+          return false;
+        }
       }
 
       if (!firstPartyName.trim()) {
@@ -1115,6 +1226,18 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
+      } else if (isFirstChildForm) {
+        const err = validateFirstChildPage4(firstChildDetails, firstChildRelation);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isSingleGirlChildForm) {
+        const err = validateSingleGirlChildPage4(singleGirlChildDetails, singleGirlChildRelation);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
       } else {
         if (!scopeOfWork.trim()) {
           showToast('Please fill in Deliverables & Scope of Work.', 'warning');
@@ -1146,7 +1269,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         }
       }
 
-      if (!isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !signatoryAuthorized) {
+      if (!isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && !signatoryAuthorized) {
         setShowSignatoryError(true);
         showToast(
           'Please tick "Yes, I am authorized to enter this agreement." under Signatory Authority Confirmation.',
@@ -1330,7 +1453,23 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   checkboxEntry('Entity Signing Authorization Confirmed', firstPartyEntityAuthConfirmed, false)
                 ]
               : [
-                  fieldEntry('First Party Entity Type', firstPartyEntityType, false, ['Individual', 'Company']),
+                  ...(isFirstChildForm
+                    ? [
+                        fieldEntry('Relation to First Child', firstChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        ...(firstChildRelation === 'Others'
+                          ? [fieldEntry('Relation with Child', firstChildOtherRelation, false)]
+                          : [])
+                      ]
+                    : isSingleGirlChildForm
+                    ? [
+                        fieldEntry('Relation to Girl Child', singleGirlChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        ...(singleGirlChildRelation === 'Others'
+                          ? [fieldEntry('Relation with Girl Child', singleGirlChildOtherRelation, false)]
+                          : [])
+                      ]
+                    : [
+                        fieldEntry('First Party Entity Type', firstPartyEntityType, false, ['Individual', 'Company'])
+                      ]),
                   fieldEntry(isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name', firstPartyName, false),
                   fieldEntry("Father's / Husband's Name", firstPartyFatherName, true),
                   fieldEntry('Age / Date of Birth', firstPartyAgeOrIncDate, true),
@@ -2834,6 +2973,152 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.honestStatementConsequences, unemploymentDetails.confirmHonestStatementConsequences, false),
                 checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.trueAndAgree, unemploymentDetails.confirmTrueAndAgree, false)
               ]
+            : isFirstChildForm
+            ? (() => {
+                const buildParentSectionFields = (parents: OtherParentsDetails, rel: ParentDeponentRelation) => {
+                  const mRel = getEffectiveSingleParentRelations(parents.mother);
+                  const fRel = getEffectiveSingleParentRelations(parents.father);
+                  if (rel === 'Fathers') {
+                    return [
+                      fieldEntry("Child's Mother's Full Name", parents.mother.fullName, false),
+                      fieldEntry("Child's Mother's Date of Birth", parents.mother.dateOfBirth, false),
+                      fieldEntry("Mother's Relation with Child", mRel.relationWithChild, false),
+                      fieldEntry("Mother's Relation with Deponent", mRel.relationWithDeponent, false)
+                    ];
+                  }
+                  if (rel === 'Mothers') {
+                    return [
+                      fieldEntry("Child's Father's Full Name", parents.father.fullName, false),
+                      fieldEntry("Child's Father's Date of Birth", parents.father.dateOfBirth, false),
+                      fieldEntry("Father's Relation with Child", fRel.relationWithChild, false),
+                      fieldEntry("Father's Relation with Deponent", fRel.relationWithDeponent, false)
+                    ];
+                  }
+                  return [
+                    fieldEntry("Father's Full Name", parents.father.fullName, false),
+                    fieldEntry("Father's Date of Birth", parents.father.dateOfBirth, false),
+                    fieldEntry("Father's Relation with Child", fRel.relationWithChild, false),
+                    fieldEntry("Father's Relation with Deponent", fRel.relationWithDeponent, false),
+                    fieldEntry("Mother's Full Name", parents.mother.fullName, false),
+                    fieldEntry("Mother's Date of Birth", parents.mother.dateOfBirth, false),
+                    fieldEntry("Mother's Relation with Child", mRel.relationWithChild, false),
+                    fieldEntry("Mother's Relation with Deponent", mRel.relationWithDeponent, false)
+                  ];
+                };
+                return [
+                  ...buildParentSectionFields(firstChildDetails.otherParents, firstChildRelation),
+                  fieldEntry('Child Full Name', firstChildDetails.childFullName, true),
+                  fieldEntry('Birth Date or Expected Period', firstChildDetails.birthDateOrExpectedPeriod, false),
+                  fieldEntry(
+                    'Has the baby been born yet?',
+                    firstChildDetails.babyBornStatus,
+                    false,
+                    [...FIRST_CHILD_BABY_BORN_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Gender of Child',
+                    firstChildDetails.babyBornStatus === FIRST_CHILD_BABY_BORN_OPTIONS[0]
+                      ? firstChildDetails.childGender
+                      : 'Not Born Yet',
+                    firstChildDetails.babyBornStatus !== FIRST_CHILD_BABY_BORN_OPTIONS[0]
+                  ),
+                  fieldEntry('Hospital Name', firstChildDetails.hospitalName, false),
+                  fieldEntry('Birth Place / City', firstChildDetails.birthPlace, false),
+                  fieldEntry('Birth Slip Number', firstChildDetails.birthSlipNumber, true),
+                  fieldEntry(
+                    'Earlier Child or Family Check',
+                    firstChildDetails.earlierChildStatus,
+                    false,
+                    [...FIRST_CHILD_EARLIER_CHECK_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Earlier Child / Special Situation Details',
+                    firstChildDetails.earlierChildStatus === FIRST_CHILD_EARLIER_CHECK_OPTIONS[1]
+                      ? firstChildDetails.earlierChildDetails
+                      : '',
+                    firstChildDetails.earlierChildStatus !== FIRST_CHILD_EARLIER_CHECK_OPTIONS[1]
+                  ),
+                  fieldEntry('Purpose (Exact Reason)', firstChildDetails.purposeExactReason, false),
+                  fieldEntry('Scheme or Office Name', firstChildDetails.schemeOrOfficeName, false),
+                  fieldEntry('Verification City', firstChildDetails.verificationCity, false),
+                  fieldEntry('Verification State / UT', firstChildDetails.verificationState, false),
+                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.confirmFirstChild, firstChildDetails.confirmFirstChild, false),
+                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat, firstChildDetails.confirmNoHiddenFactOrCheat, false),
+                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.acceptActionIfFalse, firstChildDetails.confirmAcceptActionIfFalse, false),
+                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.trueAndAgree, firstChildDetails.confirmTrueAndAgree, false)
+                ];
+              })()
+            : isSingleGirlChildForm
+            ? (() => {
+                const parents = singleGirlChildDetails.otherParents;
+                const mRel = getEffectiveSingleParentRelations(parents.mother);
+                const fRel = getEffectiveSingleParentRelations(parents.father);
+                const parentFields =
+                  singleGirlChildRelation === 'Fathers'
+                    ? [
+                        fieldEntry("Girl Child's Mother's Full Name", parents.mother.fullName, false),
+                        fieldEntry("Girl Child's Mother's Date of Birth", parents.mother.dateOfBirth, false),
+                        fieldEntry("Mother's Relation with Girl Child", mRel.relationWithChild, false),
+                        fieldEntry("Mother's Relation with Deponent", mRel.relationWithDeponent, false)
+                      ]
+                    : singleGirlChildRelation === 'Mothers'
+                    ? [
+                        fieldEntry("Girl Child's Father's Full Name", parents.father.fullName, false),
+                        fieldEntry("Girl Child's Father's Date of Birth", parents.father.dateOfBirth, false),
+                        fieldEntry("Father's Relation with Girl Child", fRel.relationWithChild, false),
+                        fieldEntry("Father's Relation with Deponent", fRel.relationWithDeponent, false)
+                      ]
+                    : [
+                        fieldEntry("Father's Full Name", parents.father.fullName, false),
+                        fieldEntry("Father's Date of Birth", parents.father.dateOfBirth, false),
+                        fieldEntry("Father's Relation with Girl Child", fRel.relationWithChild, false),
+                        fieldEntry("Father's Relation with Deponent", fRel.relationWithDeponent, false),
+                        fieldEntry("Mother's Full Name", parents.mother.fullName, false),
+                        fieldEntry("Mother's Date of Birth", parents.mother.dateOfBirth, false),
+                        fieldEntry("Mother's Relation with Girl Child", mRel.relationWithChild, false),
+                        fieldEntry("Mother's Relation with Deponent", mRel.relationWithDeponent, false)
+                      ];
+                return [
+                  ...parentFields,
+                  fieldEntry("Girl Child's Full Name", singleGirlChildDetails.girlChildFullName, false),
+                  fieldEntry('Girl Child Date of Birth', singleGirlChildDetails.girlChildDob, false),
+                  fieldEntry('School / College Name', singleGirlChildDetails.schoolCollegeName, false),
+                  fieldEntry('Class and Roll Number / Admission Number', singleGirlChildDetails.classAndRollOrAdmissionNo, true),
+                  fieldEntry(
+                    'Single Girl Child Status',
+                    singleGirlChildDetails.singleGirlChildStatus,
+                    false,
+                    [...SINGLE_GIRL_CHILD_STATUS_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'How She Qualifies Under the Rules',
+                    singleGirlChildDetails.singleGirlChildStatus === SINGLE_GIRL_CHILD_STATUS_OPTIONS[1]
+                      ? singleGirlChildDetails.singleGirlRuleQualification
+                      : '',
+                    singleGirlChildDetails.singleGirlChildStatus !== SINGLE_GIRL_CHILD_STATUS_OPTIONS[1]
+                  ),
+                  fieldEntry(
+                    'Family and Other Child Check',
+                    singleGirlChildDetails.familyAndOtherChildStatus,
+                    false,
+                    [...SINGLE_GIRL_FAMILY_CHECK_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Family / Past Marriage / Rules Details',
+                    singleGirlChildDetails.familyAndOtherChildStatus === SINGLE_GIRL_FAMILY_CHECK_OPTIONS[1]
+                      ? singleGirlChildDetails.familyAndOtherChildDetails
+                      : '',
+                    singleGirlChildDetails.familyAndOtherChildStatus !== SINGLE_GIRL_FAMILY_CHECK_OPTIONS[1]
+                  ),
+                  fieldEntry('Purpose & Scholarship / Scheme / School / Board / Office', singleGirlChildDetails.purposeAndRecipientDetails, false),
+                  fieldEntry('Verification City', singleGirlChildDetails.verificationCity, false),
+                  fieldEntry('Verification State / UT', singleGirlChildDetails.verificationState, false),
+                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.confirmSingleGirlChild, singleGirlChildDetails.confirmSingleGirlChild, false),
+                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat, singleGirlChildDetails.confirmNoHiddenFactOrCheat, false),
+                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.acceptActionIfFalse, singleGirlChildDetails.confirmAcceptActionIfFalse, false),
+                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.trueAndAgree, singleGirlChildDetails.confirmTrueAndAgree, false)
+                ];
+              })()
             : [
                 fieldEntry(docConfig.coreSectionTitle || 'Scope / Statement / Core Clauses', scopeOfWork, true),
                 fieldEntry('Consideration / Financial Terms', considerationAmount, true),
@@ -2919,6 +3204,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         stampDutyAmount: activeStampValue,
         firstParty: {
           entityType: firstPartyEntityType,
+          ...(isFirstChildForm
+            ? {
+                relationToFirstChild: firstChildRelation,
+                otherRelationWithChild: firstChildRelation === 'Others' ? firstChildOtherRelation : ''
+              }
+            : isSingleGirlChildForm
+            ? {
+                relationToGirlChild: singleGirlChildRelation,
+                otherRelationWithGirlChild: singleGirlChildRelation === 'Others' ? singleGirlChildOtherRelation : ''
+              }
+            : {}),
           companyDetails: firstPartyEntityType === 'Company' ? firstPartyCompanyDetails : null,
           name: firstPartyName,
           signatory: firstPartySignatory,
@@ -3182,6 +3478,24 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               exclusivityTerritory: `${unemploymentDetails.verificationCity}, ${unemploymentDetails.verificationState}`,
               noticePeriod: unemploymentDetails.bondOrDisputeStatus,
               unemploymentDetails
+            }
+          : isFirstChildForm
+          ? {
+              scopeOfWork: `First Child (${firstChildDetails.childFullName || 'Not Named Yet'}, DOB/Expected: ${firstChildDetails.birthDateOrExpectedPeriod}) at ${firstChildDetails.hospitalName}, ${firstChildDetails.birthPlace} — Purpose: ${firstChildDetails.purposeExactReason} (${firstChildDetails.schemeOrOfficeName})`,
+              considerationAmount: 'Not Applicable (First Child Affidavit)',
+              durationMonths: firstChildDetails.birthDateOrExpectedPeriod,
+              exclusivityTerritory: `${firstChildDetails.verificationCity}, ${firstChildDetails.verificationState}`,
+              noticePeriod: firstChildDetails.earlierChildStatus,
+              firstChildDetails
+            }
+          : isSingleGirlChildForm
+          ? {
+              scopeOfWork: `Single Girl Child (${singleGirlChildDetails.girlChildFullName}, DOB: ${singleGirlChildDetails.girlChildDob}, ${singleGirlChildDetails.schoolCollegeName}) — Purpose: ${singleGirlChildDetails.purposeAndRecipientDetails}`,
+              considerationAmount: 'Not Applicable (Single Girl Child Affidavit)',
+              durationMonths: singleGirlChildDetails.girlChildDob,
+              exclusivityTerritory: `${singleGirlChildDetails.verificationCity}, ${singleGirlChildDetails.verificationState}`,
+              noticePeriod: singleGirlChildDetails.singleGirlChildStatus,
+              singleGirlChildDetails
             }
           : {
               scopeOfWork,
@@ -3470,7 +3784,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 value={selectedDocTitle}
                 onChange={(val) => {
                   setSelectedDocTitle(val);
-                  playServiceVoice(val);
+                  playServiceVoice(val, true);
                 }}
                 options={INITIAL_FRONT_DOCUMENTS.map((doc) => doc.title)}
                 aria-label="Type of Document"
@@ -3594,8 +3908,91 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             </div>
 
-            {/* Entity Type: Label on Top, options wide & spacious below (Hidden for Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, and Unemployment Affidavits) */}
-            {!isAddressProofForm && !isNameChangeForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && (
+            {/* Relation to First Child / Girl Child (First Child & Single Girl Child Affidavits ONLY) */}
+            {(isFirstChildForm || isSingleGirlChildForm) && (() => {
+              const activeRel = isFirstChildForm ? firstChildRelation : singleGirlChildRelation;
+              const setActiveRel = isFirstChildForm ? setFirstChildRelation : setSingleGirlChildRelation;
+              const activeOtherRel = isFirstChildForm ? firstChildOtherRelation : singleGirlChildOtherRelation;
+              const setActiveOtherRel = isFirstChildForm ? setFirstChildOtherRelation : setSingleGirlChildOtherRelation;
+              const relationHeading = isFirstChildForm ? 'Relation to First Child' : 'Relation to Girl Child';
+              const customBoxLabel = isFirstChildForm ? 'Relation with Child' : 'Relation with Girl Child';
+
+              return (
+                <div className="pb-3 border-b border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      {relationHeading} <span className="text-red-500">*</span>
+                    </label>
+                    <span className="text-[11px] font-semibold text-slate-500 uppercase">
+                      {docConfig.firstPartyRole}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveRel('Fathers')}
+                      className={`py-2.5 px-4 rounded-xl font-bold transition-all text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 ${
+                        activeRel === 'Fathers'
+                          ? 'bg-[#15803d] text-white shadow-sm ring-2 ring-[#15803d]/30'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
+                      }`}
+                    >
+                      <User className="w-4 h-4" />
+                      <span>Fathers</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveRel('Mothers')}
+                      className={`py-2.5 px-4 rounded-xl font-bold transition-all text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 ${
+                        activeRel === 'Mothers'
+                          ? 'bg-[#15803d] text-white shadow-sm ring-2 ring-[#15803d]/30'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
+                      }`}
+                    >
+                      <User className="w-4 h-4" />
+                      <span>Mothers</span>
+                    </button>
+                  </div>
+
+                  {/* Compact Others option right below Fathers / Mothers */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveRel('Others')}
+                      className={`py-1.5 px-3 rounded-lg font-bold transition-all text-xs cursor-pointer inline-flex items-center gap-1.5 ${
+                        activeRel === 'Others'
+                          ? 'bg-[#15803d] text-white shadow-sm ring-2 ring-[#15803d]/30'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
+                      }`}
+                    >
+                      <span>Others</span>
+                    </button>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      (Select if guardian or another family member)
+                    </span>
+                  </div>
+
+                  {activeRel === 'Others' && (
+                    <div className="pt-1 animate-fadeIn">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {customBoxLabel} <span className="text-red-500 font-bold">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={activeOtherRel}
+                        onChange={(e) => setActiveOtherRel(e.target.value)}
+                        placeholder={getPlaceholder('e.g. Legal Guardian, Grandfather, Grandmother, Uncle, Aunt')}
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Entity Type: Label on Top, options wide & spacious below (Hidden for Name Change, Address Proof, DOB Correction, Loss of Document, Anti-Ragging, Gap Year, Income, Unemployment, First Child, and Single Girl Child Affidavits) */}
+            {!isAddressProofForm && !isNameChangeForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="pb-3 border-b border-slate-200">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-700">
@@ -4282,6 +4679,24 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
                 onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
               />
+            ) : isFirstChildForm ? (
+              <FirstChildAffidavitPage4
+                value={firstChildDetails}
+                onChange={setFirstChildDetails}
+                deponentRelation={firstChildRelation}
+                deponentOtherRelation={firstChildOtherRelation}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isSingleGirlChildForm ? (
+              <SingleGirlChildAffidavitPage4
+                value={singleGirlChildDetails}
+                onChange={setSingleGirlChildDetails}
+                deponentRelation={singleGirlChildRelation}
+                deponentOtherRelation={singleGirlChildOtherRelation}
+                onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
+                onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
+              />
             ) : (
               <div className="space-y-6">
                 {/* 1. Deliverables & Scope of Work */}
@@ -4424,8 +4839,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             )}
 
-            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, Equipment Lease, Name Change Affidavit, Address Proof Correction Affidavit, Date of Birth Correction Affidavit, Loss of Document Affidavit, Anti-Ragging Affidavit, Gap Year Affidavit, Income Affidavit, and Unemployment Affidavit) */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && (
+            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, Equipment Lease, Name Change Affidavit, Address Proof Correction Affidavit, Date of Birth Correction Affidavit, Loss of Document Affidavit, Anti-Ragging Affidavit, Gap Year Affidavit, Income Affidavit, Unemployment Affidavit, First Child Affidavit, and Single Girl Child Affidavit) */}
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>

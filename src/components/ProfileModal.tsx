@@ -172,7 +172,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           {/* Gender (Voice Companion: Male/Other = Leo, Female = Lumi) */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Gender <span className="text-slate-400 font-normal">(Voice Assistant: Male / Other = Leo, Female = Lumi)</span>
+              Gender <span className="text-slate-400 font-normal">(Voice Assistant: Male / Other = LEO, Female = LUMI)</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               {([

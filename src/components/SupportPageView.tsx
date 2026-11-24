@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { ArrowLeft, Headphones, Phone, MessageCircle, Clock, ShieldCheck, CheckCircle2, ListChecks } from 'lucide-react';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
-import { AnimatedSupportConnect } from './AnimatedSupportConnect';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
 
 interface SupportPageViewProps {
@@ -42,24 +41,24 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
             </h1>
           </div>
 
-          <VoiceGuidanceButton serviceTitle="Call Support" />
+          <VoiceGuidanceButton serviceTitle="Call Support" activeColor="blue" />
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
-        {/* Hero Support Card */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        {/* Hero Support Card - Light Blue & Green Balanced Theme */}
+        <section className="bg-gradient-to-br from-sky-50/90 via-white to-emerald-50/50 border border-sky-200 rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-sky-200/70">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#15803d] flex items-center justify-center shrink-0 border border-emerald-200">
+              <div className="w-12 h-12 rounded-2xl bg-sky-100 text-blue-700 flex items-center justify-center shrink-0 border border-sky-200">
                 <Headphones className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 block">
                   Dedicated Legal &amp; Compliance Desk
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-                  Speak Directly with Harshit
+                  Speak directly with CTC executives
                 </h2>
               </div>
             </div>
@@ -70,8 +69,20 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
           </div>
 
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Connect directly with our senior representative for immediate assistance with Agreements, Affidavits, GST &amp; Udyam Registrations, Tax Notices, Insurance, Bank Loan Files, and e-Stamp Paper delivery.
+            Connect directly with our senior executives for immediate assistance with Agreements, Affidavits, GST &amp; Udyam Registrations, Tax Notices, Insurance, Bank Loan Files, and e-Stamp Paper delivery.
           </p>
+
+          {/* Response Rate & Resolution Performance Strip (Light Blue Theme) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-sky-100/75 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-sky-900">Response Rate</span>
+              <span className="text-sm sm:text-base font-black text-blue-700">99.97%</span>
+            </div>
+            <div className="rounded-xl bg-sky-100/75 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] sm:text-xs font-bold text-sky-900">Solve problems</span>
+              <span className="text-sm sm:text-base font-black text-emerald-700">100%</span>
+            </div>
+          </div>
 
           {/* Primary Call & WhatsApp Action Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -84,7 +95,7 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
             </a>
 
             <a
-              href="https://wa.me/919286596391?text=Hello%20Harshit,%20I%20need%20assistance%20regarding%20CTC%20Legal%20Services."
+              href="https://wa.me/919286596391?text=Hello%20CTC%20Legal,%20I%20need%20assistance%20regarding%20CTC%20Legal%20Services."
               target="_blank"
               rel="noopener noreferrer"
               className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-5 bg-[#25D366] hover:bg-[#20bd5a] active:bg-[#1da851] text-white font-bold text-sm sm:text-base rounded-xl shadow-md transition-all cursor-pointer"
@@ -95,20 +106,20 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
           </div>
         </section>
 
-        {/* Guarantees & SLA Cards */}
+        {/* Guarantees & SLA Cards (Light Blue Mix) */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-1.5">
+            <div className="w-9 h-9 rounded-lg bg-sky-100 text-blue-700 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-slate-900">5-Minute Response</h3>
+            <h3 className="text-sm font-bold text-slate-900">5-Minute Response · 99.97%</h3>
             <p className="text-xs text-slate-600">
               Immediate call pickup or callback within 5 minutes during application verification.
             </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-1.5">
+            <div className="w-9 h-9 rounded-lg bg-emerald-100/80 text-emerald-700 flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <h3 className="text-sm font-bold text-slate-900">Zero Upfront Charge</h3>
@@ -117,13 +128,13 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
             </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-1.5">
+            <div className="w-9 h-9 rounded-lg bg-sky-100 text-blue-700 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-slate-900">End-to-End Guidance</h3>
+            <h3 className="text-sm font-bold text-slate-900">Solve problems 100%</h3>
             <p className="text-xs text-slate-600">
-              We guide on State Stamp Duty, Aadhaar e-Sign, GST, Udyam, Notices &amp; Loan files.
+              End-to-end guidance on State Stamp Duty, Aadhaar e-Sign, GST, Udyam, Notices &amp; Loan files.
             </p>
           </div>
         </section>
@@ -154,8 +165,16 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
           </section>
         )}
 
-        {/* Light-mode Animated Direct Call & WhatsApp Hub */}
-        <AnimatedSupportConnect />
+        {/* 24/7 Help Desk Banner Image */}
+        <div className="max-w-sm sm:max-w-md mx-auto overflow-hidden rounded-2xl border border-slate-200/90 shadow-sm bg-[#faf7ec]">
+          <img
+            src="/assets/aistudio/1795504073433_6f88efd7.png"
+            alt="Cotrix TCG Help Desk 24/7 - Helpdesk support, whenever your team needs it"
+            className="w-full h-auto object-cover select-none"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
       </main>
     </div>
   );

@@ -261,6 +261,7 @@ interface QuickCallbackRequestPanelProps {
   categoryLabel?: string;
   onBack?: () => void;
   onSwitchToForm?: () => void;
+  onItemChange?: (item: string) => void;
 }
 
 export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps> = ({
@@ -268,7 +269,8 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
   initialItemTitle,
   categoryLabel,
   onBack,
-  onSwitchToForm
+  onSwitchToForm,
+  onItemChange
 }) => {
   const datalistId = useId();
   const [fullName, setFullName] = useState('');
@@ -390,7 +392,8 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
 
   const handleSelectedItemChange = (newItem: string) => {
     setSelectedItem(newItem);
-    playServiceVoice(newItem);
+    onItemChange?.(newItem);
+    playServiceVoice(newItem, true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -584,24 +587,24 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden animate-fadeIn">
       {/* Banner */}
-      <div className="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 p-5 sm:p-6 text-white">
+      <div className="bg-gradient-to-r from-emerald-100 via-emerald-50 to-teal-100 border-b border-emerald-200 p-5 sm:p-6 text-emerald-950">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider text-emerald-100 mb-2">
-              <Sparkles className="w-3 h-3" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-100 border border-sky-200 text-[11px] font-bold uppercase tracking-wider text-sky-900 mb-2">
+              <Sparkles className="w-3 h-3 text-sky-700" />
               Fast Assisted Desk · 1-Hour Callback
             </div>
-            <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
+            <h3 className="text-lg sm:text-xl font-extrabold tracking-tight text-emerald-950">
               Don&apos;t Want to Fill the Long Form? Request a Callback
             </h3>
-            <p className="mt-1 text-xs sm:text-sm text-emerald-100/90">
+            <p className="mt-1 text-xs sm:text-sm text-emerald-900/85">
               Share basic details &amp; location — our legal/CA team will call you within 1 hour and fill everything on call.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <a
               href="tel:+912109141007"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 border border-emerald-200 text-xs font-bold shadow-xs transition-colors"
             >
               <PhoneCall className="w-3.5 h-3.5 text-emerald-700" />
               Direct Call
@@ -612,7 +615,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 text-xs font-bold shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               WhatsApp
@@ -766,9 +769,9 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
         </div>
 
         {/* Short Contextual Question */}
-        <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80">
-          <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
-            <HelpCircle className="w-4 h-4 text-amber-600 shrink-0" />
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+            <HelpCircle className="w-4 h-4 text-slate-500 shrink-0" />
             <span>{contextualQuestion.question}</span>
             <span className="text-slate-400 font-medium">(Optional)</span>
           </label>
@@ -777,7 +780,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
             value={relatedAnswer}
             onChange={(e) => setRelatedAnswer(e.target.value)}
             placeholder={contextualQuestion.placeholder}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
           />
         </div>
 

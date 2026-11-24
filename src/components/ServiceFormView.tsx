@@ -29,7 +29,6 @@ import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
 import { showToast } from '../services/toastService';
 import { AddressFieldGroup } from './AddressFieldGroup';
 import { CircleIndicator, optionCardClass } from './OptionControl';
-import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { WhiteSelect } from './WhiteSelect';
 
@@ -46,12 +45,18 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
 }) => {
   const { getPlaceholder } = useExampleDetails();
   const [selectedTitle, setSelectedTitle] = useState(initialTitle);
-  const [activeTab, setActiveTab] = useState<WizardModeTab>('form');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState('');
   const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
   const [isRetryingSync, setIsRetryingSync] = useState(false);
   const [cachedEncPayload, setCachedEncPayload] = useState<{ result: any; metadata: any } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      ttsService.stop();
+      stopServiceVoice();
+    };
+  }, []);
 
   const handleRetryServerBSync = async () => {
     if (!cachedEncPayload) return;
@@ -353,11 +358,13 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
     );
   };
 
-  const registrationServices = (SERVICE_CATEGORIES.find((c) => c.id === 'registrations')?.services || []).filter(
-    (s) => s !== 'GST Registration' && s !== 'MSME Udyam Registration'
-  );
-
   const insuranceServices = SERVICE_CATEGORIES.find((c) => c.id === 'insurance')?.services || [];
+
+  const handleBack = () => {
+    ttsService.stop();
+    stopServiceVoice();
+    onBack();
+  };
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-5 animate-fadeIn pb-24 font-['Plus_Jakarta_Sans',sans-serif]">
@@ -365,11 +372,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       <div className="flex items-center justify-between gap-3 mb-4">
         <button
           type="button"
-          onClick={() => {
-            ttsService.stop();
-            stopServiceVoice();
-            onBack();
-          }}
+          onClick={handleBack}
           className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800 py-1.5 px-3 rounded-lg hover:bg-blue-50 cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -390,13 +393,8 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
         </h1>
       </div>
 
-      {/* Mode Tabs for Registrations */}
-      {isRegistrations && !isSubmitted && (
-        <FormRequestTabBar activeTab={activeTab} onChangeTab={setActiveTab} className="mb-6" />
-      )}
-
       {/* 1-Hour Call Back Guarantee & Direct Call/WhatsApp Strip */}
-      {(!isRegistrations || activeTab === 'form') && (
+      {!isRegistrations && (
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/90 rounded-2xl p-4 sm:p-5 mb-6 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -498,26 +496,23 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={onBack}
+              onClick={handleBack}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
             >
               <span>Return to Services</span>
             </button>
           </div>
         </div>
-      ) : isRegistrations && activeTab === 'request' ? (
-        <HorizontalSwipeContainer activeTab={activeTab} onChangeTab={setActiveTab}>
-          <QuickCallbackRequestPanel
-            mode="registration"
-            initialItemTitle={selectedTitle}
-            categoryLabel={category.title}
-            onBack={onBack}
-            onSwitchToForm={() => setActiveTab('form')}
-          />
-        </HorizontalSwipeContainer>
+      ) : isRegistrations ? (
+        <QuickCallbackRequestPanel
+          mode="registration"
+          initialItemTitle={selectedTitle}
+          categoryLabel={category.title}
+          onBack={handleBack}
+          onItemChange={setSelectedTitle}
+        />
       ) : (
-        <HorizontalSwipeContainer activeTab={isRegistrations ? activeTab : 'form'} onChangeTab={(tab) => { if (isRegistrations) setActiveTab(tab); }}>
-        {/* The Tailored Service Application Form */}
+        /* The Tailored Service Application Form */
         <form
           onSubmit={handleSubmit}
           className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-6"
@@ -535,7 +530,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
                     value={selectedTitle}
                     onChange={(nextTitle) => {
                       setSelectedTitle(nextTitle);
-                      playServiceVoice(nextTitle);
+                      playServiceVoice(nextTitle, true);
                     }}
                     options={insuranceServices}
                     aria-label="Which Vehicle Insurance"
@@ -967,120 +962,6 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
             </div>
           )}
 
-          {/* C. REGISTRATIONS SPECIFIC FORM (Pvt Ltd, LLP, Trademark, FSSAI) - NO PAN/GSTIN */}
-          {isRegistrations && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Service Dropdown */}
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Registration Service <span className="text-rose-600">*</span>
-                  </label>
-                  <WhiteSelect
-                    value={selectedTitle}
-                    onChange={(nextTitle) => {
-                      setSelectedTitle(nextTitle);
-                      playServiceVoice(nextTitle);
-                    }}
-                    options={registrationServices}
-                    aria-label="Registration Service"
-                  />
-                </div>
-
-                {/* Name */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Authorized Person / Applicant Full Name <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={getPlaceholder('e.g. Ramesh Kumar Sharma')}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-
-                {/* Mobile */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Mobile Number <span className="text-rose-600">*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2 text-sm font-semibold text-slate-400">+91</span>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      required
-                      maxLength={10}
-                      pattern="[0-9]{10}"
-                      placeholder={getPlaceholder('9876543210')}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      className="w-full bg-white border border-slate-300 rounded-xl pl-12 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
-                </div>
-
-                {/* Business Name (Mandatory) */}
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Proposed Business / Trademark / Applicant Name <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={getPlaceholder('e.g. Apex Global Solutions Private Limited / Brand Name')}
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-
-                {/* Email (Mandatory) */}
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Email Address <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    placeholder={getPlaceholder('e.g. contact@apexsolutions.com')}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-
-                {/* Business Activity */}
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Nature of Business / Proposed Activity
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={getPlaceholder('e.g. Software Development & IT Consulting / Restaurant & Fast Food')}
-                    value={businessActivity}
-                    onChange={(e) => setBusinessActivity(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-
-                {/* Business Address */}
-                <div className="sm:col-span-2">
-                  <AddressFieldGroup
-                    label="Registered Business Address"
-                    variant="standard"
-                    value={businessAddress}
-                    onChangeAddress={(fullAddr) => setBusinessAddress(fullAddr)}
-                    required={false}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* D. FALLBACK FOR OTHER CATEGORIES (Notices, Loans, Website) */}
           {!isInsurance && !isFilings && !isRegistrations && (
             <div className="space-y-4">
@@ -1164,7 +1045,6 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
             </button>
           </div>
         </form>
-        </HorizontalSwipeContainer>
       )}
     </div>
   );

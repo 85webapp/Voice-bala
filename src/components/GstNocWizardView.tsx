@@ -62,6 +62,7 @@ import {
 import { Lock, ExternalLink } from 'lucide-react';
 import { showToast } from '../services/toastService';
 import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
@@ -104,6 +105,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
   const showExample = showExampleDetails;
   const [activeTab, setActiveTab] = useState<WizardModeTab>('form');
   const [currentPage, setCurrentPage] = useState<StepId>('1');
+
+  useEffect(() => {
+    return () => {
+      stopServiceVoice();
+    };
+  }, []);
 
   // --- PAGE 1: PREMISES TYPE & GEOGRAPHIC JURISDICTION ---
   const [premisesType, setPremisesType] = useState<string>('Commercial Building / Shop / Office');
