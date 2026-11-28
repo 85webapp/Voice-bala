@@ -52,6 +52,34 @@ function readFirstEnv(keys: readonly string[]): string {
   return '';
 }
 
+export function toByteStringSafeHeaderValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) {
+      out += value[i];
+    }
+  }
+  return out.trim();
+}
+
+export function buildByteStringSafeHeaders(
+  headers: Record<string, string | undefined | null>
+): Record<string, string> {
+  const safe: Record<string, string> = {};
+  for (const [rawKey, rawVal] of Object.entries(headers)) {
+    if (typeof rawVal !== 'string') continue;
+    const cleanKey = toByteStringSafeHeaderValue(rawKey).replace(/\s+/g, '');
+    if (!cleanKey) continue;
+    const cleanVal = toByteStringSafeHeaderValue(rawVal);
+    if (cleanVal) {
+      safe[cleanKey] = cleanVal;
+    }
+  }
+  return safe;
+}
+
 function withCounterLock<T>(task: () => Promise<T>): Promise<T> {
   const run = counterLock.then(task, task);
   counterLock = run.then(
@@ -178,11 +206,11 @@ async function trySupabaseRestReadCount(): Promise<number | null> {
       `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&select=current_count`,
       {
         method: 'GET',
-        headers: {
+        headers: buildByteStringSafeHeaders({
           apikey: cfg.serviceKey,
           Authorization: `Bearer ${cfg.serviceKey}`,
           Accept: 'application/json'
-        },
+        }),
         signal: AbortSignal.timeout(2500)
       }
     );
@@ -211,12 +239,12 @@ async function trySupabaseRestReserveDocId(): Promise<{
         `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&current_count=eq.${current}`,
         {
           method: 'PATCH',
-          headers: {
+          headers: buildByteStringSafeHeaders({
             'Content-Type': 'application/json',
             apikey: cfg.serviceKey,
             Authorization: `Bearer ${cfg.serviceKey}`,
             Prefer: 'return=representation'
-          },
+          }),
           body: JSON.stringify({
             current_count: next,
             updated_at: new Date().toISOString()
@@ -232,12 +260,12 @@ async function trySupabaseRestReserveDocId(): Promise<{
         const documentId = `cot_har_${floorSeq}`;
         void fetch(`${cfg.url}/rest/v1/document_id_reservations`, {
           method: 'POST',
-          headers: {
+          headers: buildByteStringSafeHeaders({
             'Content-Type': 'application/json',
             apikey: cfg.serviceKey,
             Authorization: `Bearer ${cfg.serviceKey}`,
             Prefer: 'resolution=ignore-duplicates'
-          },
+          }),
           body: JSON.stringify({ seq: floorSeq, document_id: documentId }),
           signal: AbortSignal.timeout(2500)
         }).catch(() => {});
@@ -821,12 +849,12 @@ export async function processWebsiteBRelay(
   try {
     const upstreamRes = await fetch(targetUrl, {
       method: 'POST',
-      headers: {
+      headers: buildByteStringSafeHeaders({
         'Content-Type': 'application/json',
         website_secret_key: secretKey,
         'x-hmac-signature': signature,
         'x-submission-signature': signature
-      },
+      }),
       body: JSON.stringify(finalRelayBody),
       signal: AbortSignal.timeout(12000)
     });
