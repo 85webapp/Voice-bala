@@ -305,16 +305,19 @@ export function isAllowedRemoteEndpoint(rawUrl: string): boolean {
 
 function normalizeWebsiteBTargetUrl(candidate: string): string | null {
   const trimmed = candidate.trim();
-  if (!isAllowedRemoteEndpoint(trimmed)) return null;
+  if (!trimmed) return null;
+  let parsed: URL;
   try {
-    const parsed = new URL(trimmed);
-    if (!parsed.pathname || parsed.pathname === '/') {
-      parsed.pathname = '/api/receive-order';
-    }
-    return parsed.toString();
+    parsed = new URL(trimmed);
   } catch {
     return null;
   }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  if (!isAllowedRemoteEndpoint(parsed.toString())) return null;
+
+  const cleanPath = parsed.pathname.replace(/\/+$/, '');
+  parsed.pathname = cleanPath || '/api/receive-order';
+  return parsed.toString();
 }
 
 export function getWebsiteBUrl(): string {
@@ -328,8 +331,6 @@ export function getWebsiteBUrl(): string {
     'WEBSITE_B_API_URL',
     'VITE_WEBSITE_B_API_URL',
     'WEBSITE_B_WEBHOOK_URL',
-    'WEBSITE_URL',
-    'VITE_WEBSITE_URL',
     'TARGET_WEBSITE_URL'
   ] as const;
 
@@ -846,31 +847,187 @@ export async function processWebsiteBRelay(
     timestamp: incoming.timestamp || new Date().toISOString()
   };
 
-  try {
-    const upstreamRes = await fetch(targetUrl, {
-      method: 'POST',
-      headers: buildByteStringSafeHeaders({
-        'Content-Type': 'application/json',
-        website_secret_key: secretKey,
-        'x-hmac-signature': signature,
-        'x-submission-signature': signature
-      }),
-      body: JSON.stringify(finalRelayBody),
-      signal: AbortSignal.timeout(12000)
-    });
+function unwrapErrorCauseChain(err: any): {
+  name: string;
+  code: string;
+  message: string;
+  causeCode: string;
+  causeMessage: string;
+} {
+  const name = cleanText(err?.name, 80) || 'Error';
+  const code = cleanText(err?.code, 80);
+  const message = cleanText(err?.message, 200);
+  let cur = err?.cause;
+  let depth = 0;
+  let causeCode = '';
+  let causeMessage = '';
+  while (cur && depth < 4) {
+    if (!causeCode && cur?.code) causeCode = cleanText(String(cur.code), 80);
+    if (!causeMessage && cur?.message) causeMessage = cleanText(String(cur.message), 200);
+    cur = cur?.cause;
+    depth++;
+  }
+  return { name, code, message, causeCode, causeMessage };
+}
 
-    const upstreamData = await upstreamRes.json().catch(() => null);
-    const upstreamError = !upstreamRes.ok
-      ? cleanText(upstreamData?.error || upstreamData?.message, 200) ||
-        `Website B returned HTTP ${upstreamRes.status}`
-      : undefined;
+function isTransientRelayFetchError(err: any): boolean {
+  const info = unwrapErrorCauseChain(err);
+  const combined = `${info.code} ${info.causeCode} ${info.message} ${info.causeMessage}`.toUpperCase();
+  return (
+    combined.includes('ECONNRESET') ||
+    combined.includes('EAI_AGAIN') ||
+    combined.includes('ETIMEDOUT') ||
+    combined.includes('UND_ERR_CONNECT_TIMEOUT') ||
+    combined.includes('UND_ERR_SOCKET')
+  );
+}
+
+function describeRelayFetchError(err: any, targetUrl: string): {
+  publicMessage: string;
+  logContext: Record<string, string>;
+} {
+  let targetHost = 'unknown-host';
+  let targetPath = '';
+  try {
+    const parsed = new URL(targetUrl);
+    targetHost = parsed.hostname;
+    targetPath = parsed.pathname;
+  } catch {
+    // ignore
+  }
+  const info = unwrapErrorCauseChain(err);
+  const effectiveCode = info.causeCode || info.code;
+  const effectiveMsg = info.causeMessage || info.message;
+
+  let publicMessage = `Failed to reach Website B (${targetHost})`;
+  if (info.name === 'TimeoutError' || info.name === 'AbortError' || effectiveCode === 'UND_ERR_HEADERS_TIMEOUT' || effectiveCode === 'UND_ERR_CONNECT_TIMEOUT') {
+    publicMessage = `Request to Website B (${targetHost}) timed out after 15s`;
+  } else if (effectiveCode || (effectiveMsg && effectiveMsg.toLowerCase() !== 'fetch failed')) {
+    const parts = [effectiveCode, effectiveMsg].filter(Boolean).join(': ');
+    publicMessage = `Website B connection error on ${targetHost} (${parts})`;
+  } else if (effectiveMsg) {
+    publicMessage = `Website B connection error on ${targetHost} (${effectiveMsg})`;
+  }
+
+  return {
+    publicMessage: cleanText(publicMessage, 240),
+    logContext: {
+      targetHost,
+      targetPath,
+      name: info.name,
+      code: info.code || effectiveCode || 'NONE',
+      message: info.message || 'unknown',
+      causeMessage: info.causeMessage || ''
+    }
+  };
+}
+
+  const outboundHeaders = buildByteStringSafeHeaders({
+    'Content-Type': 'application/json',
+    website_secret_key: secretKey,
+    'x-hmac-signature': signature,
+    'x-submission-signature': signature
+  });
+  const outboundBody = JSON.stringify(finalRelayBody);
+
+  try {
+    let targetParsed: URL;
+    try {
+      targetParsed = new URL(targetUrl);
+    } catch {
+      return {
+        statusCode: 400,
+        payload: {
+          success: false,
+          deliveredToWebsiteB: false,
+          error: 'Configured Website B endpoint URL is invalid.'
+        }
+      };
+    }
+
+    if (targetParsed.protocol !== 'https:' && targetParsed.protocol !== 'http:') {
+      return {
+        statusCode: 400,
+        payload: {
+          success: false,
+          deliveredToWebsiteB: false,
+          error: 'Configured Website B endpoint protocol must be http or https.'
+        }
+      };
+    }
+
+    const rawReqHost = Array.isArray(reqMeta?.headers?.['x-forwarded-host'])
+      ? reqMeta?.headers?.['x-forwarded-host'][0]
+      : reqMeta?.headers?.['x-forwarded-host'] || reqMeta?.headers?.host || '';
+    const cleanReqHost = cleanText(String(rawReqHost).split(':')[0], 150).toLowerCase();
+    if (cleanReqHost && targetParsed.hostname.toLowerCase() === cleanReqHost) {
+      return {
+        statusCode: 500,
+        payload: {
+          success: false,
+          deliveredToWebsiteB: false,
+          error: `Website B URL (${targetParsed.hostname}) points to the current server host; configure WEBSITE_B_URL to the Website B receiver endpoint.`
+        }
+      };
+    }
+
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await fetch(targetParsed.toString(), {
+        method: 'POST',
+        headers: outboundHeaders,
+        body: outboundBody,
+        signal: AbortSignal.timeout(15000)
+      });
+    } catch (firstErr: any) {
+      if (!isTransientRelayFetchError(firstErr)) {
+        throw firstErr;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      upstreamRes = await fetch(targetParsed.toString(), {
+        method: 'POST',
+        headers: outboundHeaders,
+        body: outboundBody,
+        signal: AbortSignal.timeout(15000)
+      });
+    }
+
+    const rawUpstreamText = await upstreamRes.text().catch(() => '');
+    let upstreamData: any = null;
+    if (rawUpstreamText) {
+      try {
+        upstreamData = JSON.parse(rawUpstreamText);
+      } catch {
+        upstreamData = null;
+      }
+    }
+
+    let upstreamError: string | undefined;
+    if (!upstreamRes.ok) {
+      const extractedMsg = cleanText(
+        upstreamData?.error ||
+          upstreamData?.message ||
+          (!rawUpstreamText.trim().startsWith('<') ? rawUpstreamText : ''),
+        200
+      );
+      upstreamError = extractedMsg
+        ? `Website B (${targetParsed.hostname}) HTTP ${upstreamRes.status}: ${extractedMsg}`
+        : `Website B (${targetParsed.hostname}) returned HTTP ${upstreamRes.status}`;
+      console.error('[Website B Relay Upstream Error]:', {
+        status: upstreamRes.status,
+        targetHost: targetParsed.hostname,
+        targetPath: targetParsed.pathname,
+        error: upstreamError
+      });
+    }
+
     return {
       statusCode: upstreamRes.status,
       payload: {
         success: upstreamRes.ok,
         deliveredToWebsiteB: upstreamRes.ok,
         status: upstreamRes.status,
-        targetUrl,
+        targetUrl: targetParsed.toString(),
         ...(upstreamError ? { error: upstreamError } : {}),
         upstreamResponse: upstreamData,
         orderId: finalRelayBody.orderId || finalRelayBody.metadata?.orderId,
@@ -878,13 +1035,15 @@ export async function processWebsiteBRelay(
       }
     };
   } catch (err: any) {
+    const diagnosed = describeRelayFetchError(err, targetUrl);
+    console.error('[Website B Relay Fetch Error]:', diagnosed.logContext);
     return {
       statusCode: 502,
       payload: {
         success: false,
         deliveredToWebsiteB: false,
         targetUrl,
-        error: cleanText(err?.message, 200) || 'Failed to relay to Website B'
+        error: diagnosed.publicMessage
       }
     };
   }

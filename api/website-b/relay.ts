@@ -18,12 +18,17 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       remoteAddress: req.socket?.remoteAddress
     });
     sendVercelJson(res, result.statusCode, result.payload);
-  } catch (err) {
-    console.error('[Vercel Website B Relay Error]:', err);
+  } catch (err: any) {
+    const causeMsg = err?.cause?.message || err?.message || 'Failed to relay order to Website B';
+    console.error('[Vercel Website B Relay Error]:', {
+      name: err?.name,
+      code: err?.code || err?.cause?.code,
+      message: causeMsg
+    });
     sendVercelJson(res, 502, {
       success: false,
       deliveredToWebsiteB: false,
-      error: 'Failed to relay order to Website B'
+      error: String(causeMsg).slice(0, 220)
     });
   }
 }
