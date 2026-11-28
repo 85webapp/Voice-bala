@@ -3,7 +3,7 @@ import {
   type VercelRequest,
   buildServerConsentMetadata,
   sendVercelJson
-} from '../../lib/consentOrderServer';
+} from '../../lib/consentOrderServer.js';
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {
   const parsedUrl = new URL(req.url || '/api/consent/config', 'http://localhost');

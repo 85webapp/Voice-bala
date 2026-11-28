@@ -10,7 +10,7 @@ import {
   commitOrConfirmGlobalDocId,
   processWebsiteBRelay,
   processOrdersMetadata
-} from './lib/consentOrderServer';
+} from './lib/consentOrderServer.ts';
 
 dotenv.config();
 

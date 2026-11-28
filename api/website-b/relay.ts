@@ -4,7 +4,7 @@ import {
   processWebsiteBRelay,
   readVercelJsonBody,
   sendVercelJson
-} from '../../lib/consentOrderServer';
+} from '../../lib/consentOrderServer.js';
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {
   if (req.method !== 'POST') {
