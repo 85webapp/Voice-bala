@@ -1409,6 +1409,11 @@ export async function postEncryptedPayloadToWebsiteB(
     });
 
     const relayData = await relayRes.json().catch(() => null);
+    const resolvedEndpoint =
+      typeof relayData?.targetUrl === 'string' && relayData.targetUrl.trim()
+        ? relayData.targetUrl.trim()
+        : WEBSITE_B_API_ENDPOINT;
+
     if (relayRes.ok && (relayData?.success || relayData?.deliveredToWebsiteB)) {
       const committed = await commitGlobalDocumentId(payloadObject.orderId);
       return {
@@ -1416,7 +1421,7 @@ export async function postEncryptedPayloadToWebsiteB(
         deliveredDirect: false,
         status: 'synced',
         message: 'Document delivered successfully.',
-        endpoint: WEBSITE_B_API_ENDPOINT,
+        endpoint: resolvedEndpoint,
         committedOrderId: committed?.orderId || payloadObject.orderId
       };
     }

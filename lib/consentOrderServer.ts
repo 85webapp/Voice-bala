@@ -20,6 +20,38 @@ function cleanText(value: unknown, maxLength = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+function isPlaceholderEnvValue(val: string): boolean {
+  const lower = val.toLowerCase();
+  return (
+    !val ||
+    lower === 'undefined' ||
+    lower === 'null' ||
+    lower.includes('your-backend.vercel.app') ||
+    lower.includes('your_key_here') ||
+    lower.includes('your-key-here') ||
+    (val.startsWith('<') && val.endsWith('>'))
+  );
+}
+
+function readFirstEnv(keys: readonly string[]): string {
+  for (const key of keys) {
+    const raw = process.env[key];
+    if (typeof raw !== 'string') continue;
+    let cleaned = raw.trim();
+    if (
+      cleaned.length >= 2 &&
+      ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+        (cleaned.startsWith("'") && cleaned.endsWith("'")))
+    ) {
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+    if (!isPlaceholderEnvValue(cleaned)) {
+      return cleaned;
+    }
+  }
+  return '';
+}
+
 function withCounterLock<T>(task: () => Promise<T>): Promise<T> {
   const run = counterLock.then(task, task);
   counterLock = run.then(
@@ -70,15 +102,17 @@ function resetSupabasePool(backoffMs = 30_000): void {
 }
 
 export function getDatabaseConnectionString(): string {
-  return (
-    process.env.SUPABASE_POOLER_URL ||
-    process.env.POSTGRES_PRISMA_URL ||
-    process.env.SUPABASE_CONNECTION_STRING ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_URL_NON_POOLING ||
-    ''
-  ).trim();
+  return readFirstEnv([
+    'SUPABASE_POOLER_URL',
+    'POSTGRES_PRISMA_URL',
+    'SUPABASE_CONNECTION_STRING',
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'POSTGRES_URL_NON_POOLING',
+    'SUPABASE_DB_URL',
+    'POSTGRESQL_URL',
+    'DB_URL'
+  ]);
 }
 
 export async function getSupabasePool(): Promise<any | null> {
@@ -119,19 +153,17 @@ export async function getSupabasePool(): Promise<any | null> {
 }
 
 function getSupabaseRestConfig(): { url: string; serviceKey: string } | null {
-  const url = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SECOND_SUPABASE_URL ||
-    ''
-  )
-    .trim()
-    .replace(/\/+$/, '');
-  const serviceKey = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SECOND_SUPABASE_SERVICE_ROLE_KEY ||
-    ''
-  ).trim();
+  const url = readFirstEnv([
+    'SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'VITE_SUPABASE_URL',
+    'SECOND_SUPABASE_URL'
+  ]).replace(/\/+$/, '');
+  const serviceKey = readFirstEnv([
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'SUPABASE_SERVICE_KEY',
+    'SECOND_SUPABASE_SERVICE_ROLE_KEY'
+  ]);
   if (!url || !serviceKey || !isAllowedRemoteEndpoint(url)) {
     return null;
   }
@@ -243,25 +275,78 @@ export function isAllowedRemoteEndpoint(rawUrl: string): boolean {
   }
 }
 
+function normalizeWebsiteBTargetUrl(candidate: string): string | null {
+  const trimmed = candidate.trim();
+  if (!isAllowedRemoteEndpoint(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = '/api/receive-order';
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function getWebsiteBUrl(): string {
-  const envUrl = process.env.WEBSITE_B_URL;
-  if (
-    envUrl &&
-    typeof envUrl === 'string' &&
-    !envUrl.includes('your-backend.vercel.app') &&
-    isAllowedRemoteEndpoint(envUrl.trim())
-  ) {
-    return envUrl.trim();
+  const candidates = [
+    'WEBSITE_B_URL',
+    'VITE_WEBSITE_B_URL',
+    'WEBSITE_B_ORDER_URL',
+    'VITE_WEBSITE_B_ORDER_URL',
+    'WEBSITE_B_ENDPOINT',
+    'VITE_WEBSITE_B_ENDPOINT',
+    'WEBSITE_B_API_URL',
+    'VITE_WEBSITE_B_API_URL',
+    'WEBSITE_B_WEBHOOK_URL',
+    'WEBSITE_URL',
+    'VITE_WEBSITE_URL',
+    'TARGET_WEBSITE_URL'
+  ] as const;
+
+  for (const key of candidates) {
+    const envUrl = readFirstEnv([key]);
+    if (!envUrl) continue;
+    const normalized = normalizeWebsiteBTargetUrl(envUrl);
+    if (normalized) {
+      return normalized;
+    }
   }
   return 'https://2nd-bew.vercel.app/api/receive-order';
 }
 
 export function getPublicEncryptionKey(): string {
-  return (process.env.PUBLIC_KEY || '').trim();
+  return readFirstEnv([
+    'PUBLIC_KEY',
+    'VITE_PUBLIC_KEY',
+    'NEXT_PUBLIC_PUBLIC_KEY',
+    'ENCRYPTION_PUBLIC_KEY',
+    'VITE_ENCRYPTION_PUBLIC_KEY',
+    'ENCRYPTION_KEY',
+    'VITE_ENCRYPTION_KEY',
+    'PUBLIC_ENCRYPTION_KEY',
+    'VITE_PUBLIC_ENCRYPTION_KEY',
+    'SECOND_PUBLIC_KEY',
+    'VITE_SECOND_PUBLIC_KEY'
+  ]);
 }
 
 export function getHmacSecret(): string {
-  return (process.env.WEBSITE_SECRET_KEY || '').trim();
+  return readFirstEnv([
+    'WEBSITE_SECRET_KEY',
+    'VITE_WEBSITE_SECRET_KEY',
+    'WEBSITE_B_SECRET_KEY',
+    'VITE_WEBSITE_B_SECRET_KEY',
+    'SECRET_KEY',
+    'VITE_SECRET_KEY',
+    'HMAC_SECRET',
+    'HMAC_SECRET_KEY',
+    'SIGNING_SECRET',
+    'WEBSITE_SIGNING_SECRET',
+    'ORDER_SECRET_KEY',
+    'API_SECRET_KEY'
+  ]);
 }
 
 export function getConfiguredNoticeVersion(): string {
@@ -569,13 +654,15 @@ export async function processWebsiteBRelay(
   const publicKey = getPublicEncryptionKey();
   const secretKey = getHmacSecret();
   if (!publicKey || !secretKey) {
+    const missing: string[] = [];
+    if (!publicKey) missing.push('encryption key (PUBLIC_KEY / VITE_PUBLIC_KEY)');
+    if (!secretKey) missing.push('signing secret (WEBSITE_SECRET_KEY / SECRET_KEY)');
     return {
       statusCode: 503,
       payload: {
         success: false,
         deliveredToWebsiteB: false,
-        error:
-          'Server encryption key (PUBLIC_KEY) or signing secret (WEBSITE_SECRET_KEY) is not configured.'
+        error: `Server ${missing.join(' and ')} is not configured.`
       }
     };
   }
@@ -745,6 +832,10 @@ export async function processWebsiteBRelay(
     });
 
     const upstreamData = await upstreamRes.json().catch(() => null);
+    const upstreamError = !upstreamRes.ok
+      ? cleanText(upstreamData?.error || upstreamData?.message, 200) ||
+        `Website B returned HTTP ${upstreamRes.status}`
+      : undefined;
     return {
       statusCode: upstreamRes.status,
       payload: {
@@ -752,6 +843,7 @@ export async function processWebsiteBRelay(
         deliveredToWebsiteB: upstreamRes.ok,
         status: upstreamRes.status,
         targetUrl,
+        ...(upstreamError ? { error: upstreamError } : {}),
         upstreamResponse: upstreamData,
         orderId: finalRelayBody.orderId || finalRelayBody.metadata?.orderId,
         timestamp: finalRelayBody.timestamp
