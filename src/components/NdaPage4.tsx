@@ -574,14 +574,19 @@ export const NdaPage4: React.FC<NdaPage4Props> = ({ value, onChange }) => {
             <span>Forever (as long as it stays secret)</span>
           </label>
 
-          <label className={optionCardClass(value.secretDurationType === 'custom', '', true)}>
-            <input
-              type="radio"
-              name="ndaSecretDuration"
-              checked={value.secretDurationType === 'custom'}
-              onChange={() => update('secretDurationType', 'custom')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.secretDurationType === 'custom'}
+            tabIndex={0}
+            onClick={() => update('secretDurationType', 'custom')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('secretDurationType', 'custom');
+              }
+            }}
+            className={optionCardClass(value.secretDurationType === 'custom', '', true)}
+          >
             <CircleIndicator checked={value.secretDurationType === 'custom'} className="mt-0.5" />
             <span className="leading-relaxed">
               <WhiteSelect
@@ -616,7 +621,7 @@ export const NdaPage4: React.FC<NdaPage4Props> = ({ value, onChange }) => {
               />
               Hide this time secret information
             </span>
-          </label>
+          </div>
         </div>
       </div>
 

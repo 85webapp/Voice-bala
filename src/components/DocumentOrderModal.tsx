@@ -3,18 +3,15 @@ import {
   X,
   Clock,
   ShieldCheck,
-  CheckCircle2,
   FileText,
-  Sparkles,
-  Info
+  Sparkles
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { LegalDocument, OrderItem } from '../types';
 import { STAMP_PAPER_VALUES, MASTER_CATEGORIES } from '../data/documentsData';
 import { INDIAN_STATES_LIST } from '../data/indianCities';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import {
-  generateSequentialOrderId,
+  reserveGlobalDocumentId,
   encryptFormDataAndSign,
   saveLightweightMetadata,
   postEncryptedPayloadToWebsiteB,
@@ -23,6 +20,8 @@ import {
   DossierSection
 } from '../services/encryptionService';
 import { showToast } from '../services/toastService';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
+import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
 import { WhiteSelect } from './WhiteSelect';
 
 interface DocumentOrderModalProps {
@@ -46,6 +45,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
   const [email, setEmail] = useState<string>('');
   const [specialTerms, setSpecialTerms] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderItem | null>(null);
 
   // ₹5 per hour expedited from 24h standard, min 2 hours
@@ -70,7 +70,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const newOrderId = generateSequentialOrderId();
+      const { orderId: newOrderId } = await reserveGlobalDocumentId();
       const stampNumeric = Number(stampValue.replace(/[^0-9]/g, '')) || 100;
       const isAffidavit = document.title.toLowerCase().includes('affidavit');
 
@@ -117,9 +117,12 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         stampDutyAmount: stampNumeric,
         stampDenomination: stampValue,
         deliveryHours,
-        firstParty: { name: party1Name, mobile: phone, email: email || 'Not Filled (Optional)' },
-        secondParty: party2Name ? { name: party2Name } : null,
-        specialTerms: specialTerms || 'Not Filled (Optional)',
+        firstParty: { name: party1Name, mobile: phone, email: email || '' },
+        secondParty: party2Name.trim() ? { name: party2Name } : null,
+        isUnilateral: !party2Name.trim(),
+        verificationPlace: selectedState,
+        verificationDate: todayISO,
+        specialTerms: specialTerms || '',
         pricing: { baseFee, fastTrackFee, totalPayable: totalFee, stamp: stampNumeric },
         timestamp: now.toISOString()
       };
@@ -132,11 +135,14 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         totalPrice: totalFee,
         orderId: newOrderId
       };
-      await saveLightweightMetadata(metadata);
-      await postEncryptedPayloadToWebsiteB(encResult, metadata);
+      const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
+      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
+      if (syncRes.success) {
+        await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
+      }
 
       const newOrder: OrderItem = {
-        orderId: newOrderId,
+        orderId: confirmedOrderId,
         docTitle: document.title,
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,
@@ -153,15 +159,8 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         stampDenomination: stampValue
       };
 
-      try {
-        confetti({
-          particleCount: 80,
-          spread: 60,
-          origin: { y: 0.6 }
-        });
-      } catch {}
-
       setSubmittedOrder(newOrder);
+      setShowCelebration(true);
       onOrderCreated(newOrder);
     } finally {
       setIsSubmitting(false);
@@ -199,21 +198,23 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {submittedOrder ? (
-            <div className="space-y-4 text-center py-4">
-              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-9 h-9" />
-              </div>
+            <>
+              {showCelebration && (
+                <OrderSubmissionCelebrationOverlay
+                  orderId={submittedOrder.orderId}
+                  onComplete={() => setShowCelebration(false)}
+                />
+              )}
+              <div className="space-y-4 text-center py-4">
+                <AnimatedConfirmationBadge size="md" />
 
               <div>
-                <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
-                  Demo Record Saved
-                </span>
                 <h3 className="text-xl font-black text-black mt-0.5">
-                  Demo Docket Created
+                  Order Confirmed &amp; Delivered
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Docket Number:{' '}
-                  <strong className="text-blue-600 font-mono text-sm">
+                  Document ID:{' '}
+                  <strong className="text-[#15803d] font-mono text-sm">
                     {submittedOrder.orderId}
                   </strong>
                 </p>
@@ -256,7 +257,8 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
                   Go to Dashboard
                 </button>
               </div>
-            </div>
+              </div>
+            </>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Delivery Speed Slider */}

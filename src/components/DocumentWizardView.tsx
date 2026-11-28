@@ -15,9 +15,9 @@ import {
   Clock,
   Sparkles,
   HelpCircle,
-  ChevronRight
+  ChevronRight,
+  Layers
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { LegalDocument, OrderItem } from '../types';
 import { STATE_CATEGORIES, getSafeStampDuty, isUnilateralDocument } from '../data/stampDutyMatrix';
 import { getDocumentConfig, CustomKeyValueTerm } from '../data/documentFormConfigs';
@@ -32,16 +32,22 @@ import {
   encryptFormDataAndSign,
   saveLightweightMetadata,
   postEncryptedPayloadToWebsiteB,
-  playConfirmationChime,
-  generateSequentialOrderId,
+  reserveGlobalDocumentId,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
-  ServerBSyncResult
+  buildAddressAnnotatedFields,
+  fetchConsentNoticeVersion,
+  getDefaultNoticeVersion,
+  buildConsentProof
 } from '../services/encryptionService';
-import { ExternalLink, Lock } from 'lucide-react';
 import { showToast } from '../services/toastService';
-import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
+import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
+import {
+  FinalLegalDeclarationSection,
+  DEFAULT_FINAL_LEGAL_DECLARATIONS
+} from './FinalLegalDeclarationSection';
 import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
@@ -101,6 +107,7 @@ import {
   CopyrightTransferDetails,
   DEFAULT_COPYRIGHT_TRANSFER_DETAILS,
   validateCopyrightTransferPage4,
+  calculateCopyrightTransferUPStampDuty,
   COPYRIGHT_CONTENT_TYPES,
   TRANSFER_EFFECT_OPTIONS,
   RAW_SOURCE_FILE_OPTIONS,
@@ -193,6 +200,8 @@ import {
   formatFounderSellingTerritory,
   formatFounderMoneyTreatment,
   formatFounderExitRuleSummary,
+  getFounderBusinessTypeMetadata,
+  FOUNDER_BUSINESS_TYPE_OPTIONS,
   FOUNDER_NAME_STATUS_OPTIONS,
   FOUNDER_SELLING_TERRITORY_OPTIONS,
   FOUNDER_MONEY_MODES,
@@ -225,7 +234,7 @@ import {
   EQUIPMENT_NOTICE_METHOD_OPTIONS
 } from './EquipmentLeasePage4';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
-import { SignatoryAuthoritySection } from './SignatoryAuthoritySection';
+import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
 import { TopicHeader } from './TopicHeader';
 import {
   NameChangeAffidavitPage4,
@@ -346,6 +355,41 @@ import {
   syncOtherParentsDefaultsForRelation,
   getEffectiveSingleParentRelations
 } from './OtherParentsDetailsSection';
+import {
+  GeneralConsentPage4,
+  GeneralConsentDetails,
+  DEFAULT_GENERAL_CONSENT_DETAILS,
+  validateGeneralConsentPage4,
+  validateGeneralConsentDeclarations,
+  formatGeneralConsentMoneySummary,
+  CONSENT_STOP_OPTIONS,
+  CONSENT_PRIVACY_OPTIONS,
+  CONSENT_MONEY_OPTIONS,
+  CONSENT_DECLARATION_CHECKBOXES
+} from './GeneralConsentPage4';
+import {
+  DeclarationLetterPage4,
+  DeclarationLetterDetails,
+  DEFAULT_DECLARATION_LETTER_DETAILS,
+  validateDeclarationLetterPage4,
+  formatDeclarationPeriodSummary,
+  formatDeclarationTypeLabel,
+  DECLARATION_TYPE_OPTIONS,
+  DECLARATION_SIGNING_CAPACITY_OPTIONS,
+  DECLARATION_DISPUTE_CHECK_OPTIONS,
+  DECLARATION_AUTHORITY_CHECKBOX_TEXT,
+  DECLARATION_LETTER_CHECKBOXES
+} from './DeclarationLetterPage4';
+import {
+  OldVehicleDeclarationPage4,
+  OldVehicleDeclarationDetails,
+  DEFAULT_OLD_VEHICLE_DECLARATION_DETAILS,
+  validateOldVehicleDeclarationPage4,
+  validateOldVehicleDeclarationDeclarations,
+  OLD_VEHICLE_ROLE_OPTIONS,
+  OLD_VEHICLE_CONDITION_OPTIONS,
+  OLD_VEHICLE_DECLARATION_CHECKBOXES
+} from './OldVehicleDeclarationPage4';
 
 interface DocumentWizardViewProps {
   document: LegalDocument;
@@ -459,6 +503,18 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return selectedDocTitle === 'Single Girl Child Affidavit';
   }, [selectedDocTitle]);
 
+  const isGeneralConsentForm = useMemo(() => {
+    return selectedDocTitle === 'General Consent Agreement';
+  }, [selectedDocTitle]);
+
+  const isDeclarationLetterForm = useMemo(() => {
+    return selectedDocTitle === 'Declaration Letter';
+  }, [selectedDocTitle]);
+
+  const isOldVehicleDeclarationForm = useMemo(() => {
+    return selectedDocTitle === 'Old Vehicle Sales and Purchase Declaration';
+  }, [selectedDocTitle]);
+
   const isRentOrLeaseDoc = useMemo(() => {
     if (isEquipmentLeaseForm) return false;
     const t = selectedDocTitle.toLowerCase();
@@ -479,10 +535,35 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   // --- PAGE 1: Document & State Selection ---
   const [selectedState, setSelectedState] = useState<string>('Uttar Pradesh');
   const [paidBy, setPaidBy] = useState<'First Party' | 'Second Party' | '50-50%'>('First Party');
-  // Auto-calculated stamp value from matrix
+  const [founderDetails, setFounderDetails] = useState<FounderAgreementDetails>(
+    DEFAULT_FOUNDER_AGREEMENT_DETAILS
+  );
+  const [copyrightTransferDetails, setCopyrightTransferDetails] = useState<CopyrightTransferDetails>(
+    DEFAULT_COPYRIGHT_TRANSFER_DETAILS
+  );
+  const isUttarPradesh = useMemo(
+    () => selectedState.replace(/[🔵⭐]/g, '').trim().includes('Uttar Pradesh'),
+    [selectedState]
+  );
+  const isCopyrightTransferUP = isCopyrightTransferForm && isUttarPradesh;
+  // Auto-calculated stamp value from matrix (respecting UP ₹100 / ₹750 Founder rule and dynamic Copyright Transfer UP rule)
   const autoStampValue = useMemo(() => {
+    if (isFounderForm && isUttarPradesh && founderDetails.businessType) {
+      return getFounderBusinessTypeMetadata(founderDetails.businessType).stampDutyValue;
+    }
+    if (isCopyrightTransferUP) {
+      return calculateCopyrightTransferUPStampDuty(copyrightTransferDetails).stampValue;
+    }
     return getSafeStampDuty(selectedDocTitle, selectedState);
-  }, [selectedDocTitle, selectedState]);
+  }, [
+    selectedDocTitle,
+    selectedState,
+    isFounderForm,
+    isUttarPradesh,
+    founderDetails.businessType,
+    isCopyrightTransferUP,
+    copyrightTransferDetails
+  ]);
   const [overrideStampValue, setOverrideStampValue] = useState<number | null>(null);
   const activeStampValue = overrideStampValue ?? autoStampValue;
 
@@ -537,6 +618,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [secondPartyFatherName, setSecondPartyFatherName] = useState('');
   const [secondPartyAgeOrIncDate, setSecondPartyAgeOrIncDate] = useState('');
   const [secondPartyAddress, setSecondPartyAddress] = useState('');
+  const [secondPartyAddressDetails, setSecondPartyAddressDetails] = useState<AddressData | null>(null);
   const [secondPartyEmail, setSecondPartyEmail] = useState('');
   const [secondPartyMobile, setSecondPartyMobile] = useState('');
   const [secondPartyPan, setSecondPartyPan] = useState('');
@@ -602,9 +684,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [contentRightsDetails, setContentRightsDetails] = useState<ContentRightsDetails>(
     DEFAULT_CONTENT_RIGHTS_DETAILS
   );
-  const [copyrightTransferDetails, setCopyrightTransferDetails] = useState<CopyrightTransferDetails>(
-    DEFAULT_COPYRIGHT_TRANSFER_DETAILS
-  );
   const [freelancerDetails, setFreelancerDetails] = useState<FreelancerServiceDetails>(
     DEFAULT_FREELANCER_SERVICE_DETAILS
   );
@@ -616,9 +695,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   );
   const [proprietorshipDetails, setProprietorshipDetails] = useState<ProprietorshipDeedDetails>(
     DEFAULT_PROPRIETORSHIP_DEED_DETAILS
-  );
-  const [founderDetails, setFounderDetails] = useState<FounderAgreementDetails>(
-    DEFAULT_FOUNDER_AGREEMENT_DETAILS
   );
   const [equipmentLeaseDetails, setEquipmentLeaseDetails] = useState<EquipmentLeaseDetails>(
     DEFAULT_EQUIPMENT_LEASE_DETAILS
@@ -663,6 +739,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [minorGuardianDetails, setMinorGuardianDetails] = useState<MinorGuardianDetails>(
     DEFAULT_MINOR_GUARDIAN_DETAILS
   );
+  const [generalConsentDetails, setGeneralConsentDetails] = useState<GeneralConsentDetails>(
+    DEFAULT_GENERAL_CONSENT_DETAILS
+  );
+  const [declarationLetterDetails, setDeclarationLetterDetails] = useState<DeclarationLetterDetails>(
+    DEFAULT_DECLARATION_LETTER_DETAILS
+  );
+  const [oldVehicleDeclarationDetails, setOldVehicleDeclarationDetails] =
+    useState<OldVehicleDeclarationDetails>(DEFAULT_OLD_VEHICLE_DECLARATION_DETAILS);
   const [verificationStateTouched, setVerificationStateTouched] = useState(false);
   const [verificationCityTouched, setVerificationCityTouched] = useState(false);
 
@@ -796,6 +880,40 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         verificationCity: nextCity
       };
     });
+    setGeneralConsentDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.executionState : defaultState;
+      const nextCity = verificationCityTouched ? prev.executionCity : defaultCity;
+      if (nextState === prev.executionState && nextCity === prev.executionCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        executionState: nextState,
+        executionCity: nextCity
+      };
+    });
+    setDeclarationLetterDetails((prev) => {
+      const nextState = verificationStateTouched ? prev.signingState : defaultState;
+      const nextCity = verificationCityTouched ? prev.signingCity : defaultCity;
+      if (nextState === prev.signingState && nextCity === prev.signingCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        signingState: nextState,
+        signingCity: nextCity
+      };
+    });
+    setOldVehicleDeclarationDetails((prev) => {
+      const nextCity = verificationCityTouched ? prev.cityWhereSigned : defaultCity;
+      if (nextCity === prev.cityWhereSigned) {
+        return prev;
+      }
+      return {
+        ...prev,
+        cityWhereSigned: nextCity
+      };
+    });
   }, [firstPartyAddressDetails, selectedState, verificationStateTouched, verificationCityTouched]);
 
   // Auto-sync Other Parents default relations when Page 2 parent relation changes
@@ -866,50 +984,41 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [w2Mobile, setW2Mobile] = useState('');
 
   // Delivery preference: 'digital' | 'physical'
-  const [deliveryType, setDeliveryType] = useState<'digital' | 'physical'>('digital');
+  const [deliveryType, setDeliveryType] = useState<'digital' | 'physical' | 'hybrid'>('digital');
   // Physical courier address
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingRecipientName, setShippingRecipientName] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
 
-  // 5 Legal Declaration Checkboxes
-  const [declarations, setDeclarations] = useState<boolean[]>([false, false, false, false, false]);
+  // 5 Required Legal Declaration & Disclaimer Checkboxes
+  const [declarations, setDeclarations] = useState<boolean[]>([
+    ...DEFAULT_FINAL_LEGAL_DECLARATIONS
+  ]);
+  const [consentNoticeVersion, setConsentNoticeVersion] = useState<string>(() =>
+    getDefaultNoticeVersion()
+  );
+  const [consentError, setConsentError] = useState<string | null>(null);
 
-  // Verification Mode: 'self' (₹0) vs 'expert' (+₹10)
-  const [verificationMode, setVerificationMode] = useState<'self' | 'expert'>('self');
-
-  // Statutory disclaimer checkbox
-  const [intermediaryDisclaimerAccepted, setIntermediaryDisclaimerAccepted] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    fetchConsentNoticeVersion().then((ver) => {
+      if (mounted && ver) setConsentNoticeVersion(ver);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderItem | null>(null);
   const [submissionSecurityDetails, setSubmissionSecurityDetails] = useState<{
     encryptedPayload: string;
     signature: string;
     websiteBUrl: string;
   } | null>(null);
-  const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
-  const [isRetryingSync, setIsRetryingSync] = useState(false);
-  const [cachedEncPayload, setCachedEncPayload] = useState<{ result: any; metadata: any } | null>(null);
-
-  const handleRetryServerBSync = async () => {
-    if (!cachedEncPayload) return;
-    setIsRetryingSync(true);
-    try {
-      const retryRes = await postEncryptedPayloadToWebsiteB(cachedEncPayload.result, cachedEncPayload.metadata);
-      setServerBSyncResult(retryRes);
-    } finally {
-      setIsRetryingSync(false);
-    }
-  };
-
-  // Toggle all 5 declarations
-  const handleToggleAllDeclarations = () => {
-    const allChecked = declarations.every(Boolean);
-    setDeclarations([!allChecked, !allChecked, !allChecked, !allChecked, !allChecked]);
-  };
 
   // --- PRICING CALCULATION ---
   const pricing = useMemo(() => {
@@ -921,12 +1030,10 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     const govtPurchasing = isUnilateral ? 20 : 40;
     // Platform fee: ₹49 (Explicit user amendment)
     const platformFee = 49;
-    // Physical Courier surcharge: +₹50
-    const courierFee = deliveryType === 'physical' ? 50 : 0;
-    // Expert Legal Re-check: +₹10
-    const expertFee = verificationMode === 'expert' ? 10 : 0;
+    // Physical / Standard Hybrid Courier surcharge: +₹50
+    const courierFee = deliveryType === 'digital' ? 0 : 50;
 
-    const rawTotal = stamp + eSign + govtPurchasing + platformFee + courierFee + expertFee;
+    const rawTotal = stamp + eSign + govtPurchasing + platformFee + courierFee;
 
     // Charm pricing ending in 9
     const remainder = rawTotal % 10;
@@ -938,10 +1045,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       govtPurchasing,
       platformFee,
       courierFee,
-      expertFee,
       totalPayable
     };
-  }, [activeStampValue, isUnilateral, deliveryType, verificationMode]);
+  }, [activeStampValue, isUnilateral, deliveryType]);
 
   // Handle Page navigation with validation
   const validatePage = (pageNumber: number): boolean => {
@@ -1238,6 +1344,26 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
+      } else if (isGeneralConsentForm) {
+        const err = validateGeneralConsentPage4(generalConsentDetails, { skipDeclarations: true });
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isDeclarationLetterForm) {
+        const err = validateDeclarationLetterPage4(declarationLetterDetails);
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
+      } else if (isOldVehicleDeclarationForm) {
+        const err = validateOldVehicleDeclarationPage4(oldVehicleDeclarationDetails, {
+          skipDeclarations: true
+        });
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
       } else {
         if (!scopeOfWork.trim()) {
           showToast('Please fill in Deliverables & Scope of Work.', 'warning');
@@ -1269,13 +1395,30 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         }
       }
 
-      if (!isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && !signatoryAuthorized) {
+      if (!isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && !isDeclarationLetterForm && !signatoryAuthorized) {
         setShowSignatoryError(true);
+        const copy = getSignatoryAuthorityCopy(firstPartyEntityType === 'Company');
         showToast(
-          'Please tick "Yes, I am authorized to enter this agreement." under Signatory Authority Confirmation.',
+          `Please tick "${copy.checkboxLabel}" under ${copy.title}.`,
           'warning'
         );
         return false;
+      }
+
+      if (isGeneralConsentForm) {
+        const declErr = validateGeneralConsentDeclarations(generalConsentDetails);
+        if (declErr) {
+          showToast(declErr, 'warning');
+          return false;
+        }
+      }
+
+      if (isOldVehicleDeclarationForm) {
+        const declErr = validateOldVehicleDeclarationDeclarations(oldVehicleDeclarationDetails);
+        if (declErr) {
+          showToast(declErr, 'warning');
+          return false;
+        }
       }
 
       if (isProprietorshipForm && !proprietorshipDetails.soleOwnershipDeclared) {
@@ -1355,7 +1498,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       }
     }
 
-    if (deliveryType === 'physical') {
+    if (deliveryType !== 'digital') {
       if (!shippingRecipientName.trim() || !shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please enter Recipient Name, Shipping Address, and 6-digit Pincode.', 'warning');
         return;
@@ -1366,23 +1509,36 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       }
     }
 
-    // Verify all 5 declarations
+    // Verify all 5 Legal Declaration & Platform Disclaimer checkboxes
     if (declarations.some((val) => !val)) {
-      showToast('कृपया आगे बढ़ने के लिए सभी 5 कानूनी घोषणाओं (Declarations) को स्वीकार करें।', 'warning');
+      const msg = 'Please tick all 5 required checkboxes under Final Legal Declaration & Platform Disclaimer before submitting.';
+      setConsentError(msg);
+      showToast(msg, 'warning');
       return;
     }
 
-    if (!intermediaryDisclaimerAccepted) {
-      showToast('Please accept the Cotex Compliance intermediary verification checkbox before proceeding.', 'warning');
-      return;
-    }
-
+    setConsentError(null);
     setIsSubmitting(true);
 
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const newOrderId = generateSequentialOrderId();
+      const reserved = await reserveGlobalDocumentId();
+      const newOrderId = reserved.orderId;
+      const consentProof = buildConsentProof(
+        declarations,
+        reserved.noticeVersion || consentNoticeVersion,
+        {
+          documentId: newOrderId,
+          draftReferenceId: newOrderId,
+          documentType: selectedDocTitle
+        },
+        {
+          serverTimestampUTC: reserved.serverTimestampUTC,
+          serverTimestampIST: reserved.serverTimestampIST,
+          ipAddress: reserved.ipAddress
+        }
+      );
 
       const resolvedDocMeta = INITIAL_FRONT_DOCUMENTS.find((d) => d.title === selectedDocTitle);
       const resolvedMainCategory = resolvedDocMeta?.category || initialDoc.category || 'Legal Document';
@@ -1408,13 +1564,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
       const stateOptions = STATE_CATEGORIES.map((s) => s.name);
       const docTitleOptions = INITIAL_FRONT_DOCUMENTS.map((d) => d.title);
-      const declarationTexts = [
-        '1. मैंने दस्तावेज़ के सभी नियम व शर्तें ध्यानपूर्वक पढ़ ली हैं और मैं इनसे सहमत हूँ। (I have carefully read and agreed to all terms and conditions of this legal draft.)',
-        '2. प्रस्तुत की गई दोनों पक्षों और गवाहों की व्यक्तिगत पहचान (PAN व ईमेल) व पते की जानकारी पूर्णतः सत्य और प्रामाणिक है। (All personal identity and address details of parties and witnesses provided are true and verified.)',
-        '3. इस विलेख/करार का निष्पादन बिना किसी दबाव, कपट अथवा अनुचित प्रभाव के स्वतंत्र सहमति से किया जा रहा है। (This deed/agreement is being executed with free consent without any coercion, fraud, or undue influence.)',
-        '4. संबंधित राज्य सरकार की स्टाम्प ड्यूटी एवं डिजिटल ई-हस्ताक्षर (Digital e-Sign) नियमों के अनुपालन की पूरी ज़िम्मेदारी मेरी है। (I understand and accept full responsibility for compliance with state stamp duty and Digital e-Sign regulations.)',
-        '5. मैं पुष्टि करता हूँ कि दस्तावेज़ डिलीवरी के पश्चात देय राशि का भुगतान नियमानुसार करूँगा। (I confirm and agree to pay the post-delivery fee upon receipt of the verified legal document.)'
-      ];
 
       const sections = [
         {
@@ -1425,7 +1574,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             fieldEntry('Document Category', resolvedMainCategory, false, Array.from(new Set(INITIAL_FRONT_DOCUMENTS.map((d) => d.category)))),
             fieldEntry('Execution Nature', isUnilateral ? 'Unilateral (1 Party)' : 'Bilateral (2 Parties)', false, ['Unilateral (1 Party)', 'Bilateral (2 Parties)']),
             fieldEntry('Selected State / Union Territory', selectedState, false, stateOptions),
-            fieldEntry('Stamp Paper Value (INR)', `₹${activeStampValue}`, false, ['₹10', '₹20', '₹50', '₹100', '₹200', '₹500']),
+            fieldEntry('Stamp Paper Value (INR)', `₹${activeStampValue}`, false, ['₹10', '₹20', '₹50', '₹100', '₹200', '₹500', '₹750']),
             fieldEntry('Stamp Paper Override Applied', overrideStampValue !== null ? `Yes (₹${overrideStampValue})` : `Default Recommended (₹${autoStampValue})`, true),
             fieldEntry('Stamp Duty Paid By', paidBy, false, isUnilateral ? ['First Party'] : ['First Party', 'Second Party', '50-50%'])
           ]
@@ -1437,48 +1586,50 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             firstPartyEntityType === 'Company'
               ? [
                   fieldEntry('First Party Entity Type', 'Company / Firm', false, ['Individual', 'Company / Firm']),
-                  fieldEntry('Company / Firm Type', firstPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
-                  fieldEntry('Registered Company / Firm Name', firstPartyName, false),
-                  fieldEntry(getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).label, firstPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).required),
-                  fieldEntry('Company / Firm GSTIN Number', firstPartyCompanyDetails.gstin, true),
-                  fieldEntry('Company / Firm PAN Card', firstPartyPan, false),
-                  fieldEntry('Date of Incorporation', firstPartyAgeOrIncDate, true),
-                  fieldEntry('Email Address', firstPartyEmail, false),
-                  fieldEntry('Registered Office / Business Address', firstPartyAddress, false),
-                  fieldEntry('Authorized Signatory / Proprietor Name', firstPartySignatory, false),
-                  fieldEntry('Signatory Designation', firstPartyDesignation === 'Other' ? firstPartyCustomDesignation : firstPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                  fieldEntry('Authorized Mobile Number', firstPartyMobile, false),
-                  fieldEntry('Board Resolution / Auth Letter Date', firstPartyCompanyDetails.authLetterDate, true),
-                  fieldEntry('Authorization Ref No.', firstPartyCompanyDetails.authLetterRef, true),
-                  checkboxEntry('Entity Signing Authorization Confirmed', firstPartyEntityAuthConfirmed, false)
+                  fieldEntry('First Party Company / Firm Structure', firstPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
+                  fieldEntry('First Party Registered Company / Firm Name', firstPartyName, false),
+                  fieldEntry(`First Party ${getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).label}`, firstPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).required),
+                  fieldEntry('First Party Company / Firm GSTIN Number', firstPartyCompanyDetails.gstin, true),
+                  fieldEntry('First Party Company / Firm PAN Card', firstPartyPan, false),
+                  fieldEntry('First Party Date of Incorporation', firstPartyAgeOrIncDate, true),
+                  fieldEntry('First Party Email Address', firstPartyEmail, false),
+                  fieldEntry('First Party Registered Office / Business Address', firstPartyAddress, false),
+                  ...buildAddressAnnotatedFields('First Party', firstPartyAddress, firstPartyAddressDetails, true),
+                  fieldEntry('First Party Authorized Signatory / Proprietor Name', firstPartySignatory, false),
+                  fieldEntry('First Party Signatory Designation', firstPartyDesignation === 'Other' ? firstPartyCustomDesignation : firstPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
+                  fieldEntry('First Party Authorized Mobile Number', firstPartyMobile, false),
+                  fieldEntry('First Party Board Resolution / Auth Letter Date', firstPartyCompanyDetails.authLetterDate, true),
+                  fieldEntry('First Party Authorization Ref No.', firstPartyCompanyDetails.authLetterRef, true),
+                  checkboxEntry('First Party Entity Signing Authorization Confirmed', firstPartyEntityAuthConfirmed, false)
                 ]
               : [
                   ...(isFirstChildForm
                     ? [
-                        fieldEntry('Relation to First Child', firstChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        fieldEntry('First Party Relation to First Child', firstChildRelation, false, ['Fathers', 'Mothers', 'Others']),
                         ...(firstChildRelation === 'Others'
-                          ? [fieldEntry('Relation with Child', firstChildOtherRelation, false)]
+                          ? [fieldEntry('First Party Relation with Child', firstChildOtherRelation, false)]
                           : [])
                       ]
                     : isSingleGirlChildForm
                     ? [
-                        fieldEntry('Relation to Girl Child', singleGirlChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        fieldEntry('First Party Relation to Girl Child', singleGirlChildRelation, false, ['Fathers', 'Mothers', 'Others']),
                         ...(singleGirlChildRelation === 'Others'
-                          ? [fieldEntry('Relation with Girl Child', singleGirlChildOtherRelation, false)]
+                          ? [fieldEntry('First Party Relation with Girl Child', singleGirlChildOtherRelation, false)]
                           : [])
                       ]
                     : [
                         fieldEntry('First Party Entity Type', firstPartyEntityType, false, ['Individual', 'Company'])
                       ]),
-                  fieldEntry(isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name', firstPartyName, false),
-                  fieldEntry("Father's / Husband's Name", firstPartyFatherName, true),
-                  fieldEntry('Age / Date of Birth', firstPartyAgeOrIncDate, true),
-                  fieldEntry('Email Address', firstPartyEmail, false),
-                  fieldEntry('Complete Address', firstPartyAddress, false),
-                  fieldEntry('Mobile Number', firstPartyMobile, false),
+                  fieldEntry(isNameChangeForm ? 'First Party Full Legal Name (Present Name)' : 'First Party Full Legal Name', firstPartyName, false),
+                  fieldEntry("First Party Father's / Husband's Name", firstPartyFatherName, true),
+                  fieldEntry('First Party Age / Date of Birth', firstPartyAgeOrIncDate, true),
+                  fieldEntry('First Party Email Address', firstPartyEmail, false),
+                  fieldEntry('First Party Complete Permanent Address', firstPartyAddress, false),
+                  ...buildAddressAnnotatedFields('First Party', firstPartyAddress, firstPartyAddressDetails, false),
+                  fieldEntry('First Party Mobile Number', firstPartyMobile, false),
                   ...(isMinorGuardianFlow
                     ? []
-                    : [fieldEntry('PAN Card Number', firstPartyPan, effectiveFirstPartyPan !== 'mandatory')])
+                    : [fieldEntry('First Party PAN Card Number', firstPartyPan, effectiveFirstPartyPan !== 'mandatory')])
                 ]
         },
         {
@@ -1559,30 +1710,32 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             : secondPartyEntityType === 'Company'
             ? [
                 fieldEntry('Second Party Entity Type', 'Company / Firm', false, ['Individual', 'Company / Firm']),
-                fieldEntry('Company / Firm Type', secondPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
-                fieldEntry('Registered Company / Firm Name', secondPartyName, false),
-                fieldEntry(getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).label, secondPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).required),
-                fieldEntry('Company / Firm GSTIN Number', secondPartyCompanyDetails.gstin, true),
-                fieldEntry('Company / Firm PAN Card', secondPartyPan, false),
-                fieldEntry('Date of Incorporation', secondPartyAgeOrIncDate, true),
-                fieldEntry('Email Address', secondPartyEmail, false),
-                fieldEntry('Registered Office / Business Address', secondPartyAddress, false),
-                fieldEntry('Authorized Signatory / Proprietor Name', secondPartySignatory, false),
-                fieldEntry('Signatory Designation', secondPartyDesignation === 'Other' ? secondPartyCustomDesignation : secondPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                fieldEntry('Authorized Mobile Number', secondPartyMobile, false),
-                fieldEntry('Board Resolution / Auth Letter Date', secondPartyCompanyDetails.authLetterDate, true),
-                fieldEntry('Authorization Ref No.', secondPartyCompanyDetails.authLetterRef, true),
-                checkboxEntry('Entity Signing Authorization Confirmed', secondPartyEntityAuthConfirmed, false)
+                fieldEntry('Second Party Company / Firm Structure', secondPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
+                fieldEntry('Second Party Registered Company / Firm Name', secondPartyName, false),
+                fieldEntry(`Second Party ${getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).label}`, secondPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).required),
+                fieldEntry('Second Party Company / Firm GSTIN Number', secondPartyCompanyDetails.gstin, true),
+                fieldEntry('Second Party Company / Firm PAN Card', secondPartyPan, false),
+                fieldEntry('Second Party Date of Incorporation', secondPartyAgeOrIncDate, true),
+                fieldEntry('Second Party Email Address', secondPartyEmail, false),
+                fieldEntry('Second Party Registered Office / Business Address', secondPartyAddress, false),
+                ...buildAddressAnnotatedFields('Second Party', secondPartyAddress, secondPartyAddressDetails, true),
+                fieldEntry('Second Party Authorized Signatory / Proprietor Name', secondPartySignatory, false),
+                fieldEntry('Second Party Signatory Designation', secondPartyDesignation === 'Other' ? secondPartyCustomDesignation : secondPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
+                fieldEntry('Second Party Authorized Mobile Number', secondPartyMobile, false),
+                fieldEntry('Second Party Board Resolution / Auth Letter Date', secondPartyCompanyDetails.authLetterDate, true),
+                fieldEntry('Second Party Authorization Ref No.', secondPartyCompanyDetails.authLetterRef, true),
+                checkboxEntry('Second Party Entity Signing Authorization Confirmed', secondPartyEntityAuthConfirmed, false)
               ]
             : [
                 fieldEntry('Second Party Entity Type', secondPartyEntityType, false, ['Individual', 'Company']),
-                fieldEntry('Full Legal Name', secondPartyName, false),
-                fieldEntry("Father's / Husband's Name", secondPartyFatherName, true),
-                fieldEntry('Age / Date of Birth', secondPartyAgeOrIncDate, true),
-                fieldEntry('Email Address', secondPartyEmail, false),
-                fieldEntry('Complete Address', secondPartyAddress, false),
-                fieldEntry('Mobile Number', secondPartyMobile, false),
-                fieldEntry('PAN Card Number', secondPartyPan, effectiveSecondPartyPan !== 'mandatory')
+                fieldEntry('Second Party Full Legal Name', secondPartyName, false),
+                fieldEntry("Second Party Father's / Husband's Name", secondPartyFatherName, true),
+                fieldEntry('Second Party Age / Date of Birth', secondPartyAgeOrIncDate, true),
+                fieldEntry('Second Party Email Address', secondPartyEmail, false),
+                fieldEntry('Second Party Complete Permanent Address', secondPartyAddress, false),
+                ...buildAddressAnnotatedFields('Second Party', secondPartyAddress, secondPartyAddressDetails, false),
+                fieldEntry('Second Party Mobile Number', secondPartyMobile, false),
+                fieldEntry('Second Party PAN Card Number', secondPartyPan, effectiveSecondPartyPan !== 'mandatory')
               ]
         },
         {
@@ -1669,7 +1822,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   false
                 ),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -1784,8 +1937,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Moral / Respectful Use Condition', copyrightTransferDetails.moralRespectfulUse, false, MORAL_RESPECTFUL_USE_OPTIONS),
                 fieldEntry('Confidentiality / Project Privacy', copyrightTransferDetails.confidentiality, false, CONFIDENTIALITY_OPTIONS),
                 fieldEntry('Agreement Validity', formatAgreementValidity(copyrightTransferDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
+                ...(isUttarPradesh
+                  ? (() => {
+                      const upInfo = calculateCopyrightTransferUPStampDuty(copyrightTransferDetails);
+                      return [
+                        fieldEntry('Recommended UP e-Stamp Value', `₹${upInfo.stampValue}`, false),
+                        fieldEntry('UP Stamp Act Note', upInfo.note, false)
+                      ];
+                    })()
+                  : []),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -1922,7 +2084,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   : []),
                 fieldEntry('Agreement Validity', formatAgreementValidity(agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -1990,7 +2152,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Work Completion Confirmation', freelancerDetails.workDoneConfirmation, false, FREELANCER_DONE_CONFIRMATION_OPTIONS),
                 fieldEntry('Agreement Validity', formatAgreementValidity(freelancerDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2071,7 +2233,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ),
                 fieldEntry('Agreement Validity', formatAgreementValidity(ndaDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2160,7 +2322,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ),
                 fieldEntry('Agreement Validity', formatAgreementValidity(videoAudioDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2239,7 +2401,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   AGREEMENT_VALIDITY_OPTIONS_LABELS
                 ),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2250,7 +2412,32 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 )
               ]
             : isFounderForm
-            ? [
+            ? (() => {
+                const founderBusinessMeta = getFounderBusinessTypeMetadata(
+                  founderDetails.businessType
+                );
+                return [
+                fieldEntry(
+                  'Business Type & Stamp Duty',
+                  founderDetails.businessType,
+                  false,
+                  [...FOUNDER_BUSINESS_TYPE_OPTIONS]
+                ),
+                fieldEntry(
+                  'business_structure',
+                  founderBusinessMeta.business_structure,
+                  false
+                ),
+                fieldEntry(
+                  'applicable_stamp_duty_up',
+                  founderBusinessMeta.applicable_stamp_duty_up,
+                  false
+                ),
+                fieldEntry(
+                  'agreement_nature',
+                  founderBusinessMeta.agreement_nature,
+                  false
+                ),
                 fieldEntry(
                   'Name & Registered Status',
                   founderDetails.nameRegisteredStatus,
@@ -2371,7 +2558,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   AGREEMENT_VALIDITY_OPTIONS_LABELS
                 ),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2382,7 +2569,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : '',
                   true
                 )
-              ]
+              ];
+              })()
             : isEquipmentLeaseForm
             ? [
                 fieldEntry(
@@ -2494,7 +2682,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   AGREEMENT_VALIDITY_OPTIONS_LABELS
                 ),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -2505,6 +2693,234 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     ? getEffectiveEquipmentLeaseOwnRules(equipmentLeaseDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
                     : 'None',
                   equipmentLeaseDetails.hasOwnRules !== 'Yes'
+                )
+              ]
+            : isGeneralConsentForm
+            ? [
+                fieldEntry('What this consent is for (Clear scope of consent)', generalConsentDetails.consentScope, false),
+                fieldEntry('What is not included (Limits or excluded things)', generalConsentDetails.excludedLimits, true),
+                fieldEntry('Start Date', generalConsentDetails.startDate, false),
+                fieldEntry(
+                  'Stop or taking back',
+                  generalConsentDetails.stopTakingBackChoice ===
+                    'Yes, can be stopped or taken back with written notice'
+                    ? `Yes (${generalConsentDetails.stopNoticeHowWorks})`
+                    : generalConsentDetails.stopTakingBackChoice,
+                  false,
+                  [...CONSENT_STOP_OPTIONS]
+                ),
+                fieldEntry('Key Conditions', generalConsentDetails.keyConditions, false),
+                fieldEntry(
+                  'Record, Data, and Privacy',
+                  generalConsentDetails.privacyChoice ===
+                    'Yes, specific details, records, or access are involved'
+                    ? `Yes (${generalConsentDetails.privacySharedDetails})`
+                    : generalConsentDetails.privacyChoice,
+                  false,
+                  [...CONSENT_PRIVACY_OPTIONS]
+                ),
+                fieldEntry(
+                  'Money or Payment Check',
+                  formatGeneralConsentMoneySummary(generalConsentDetails),
+                  false,
+                  [...CONSENT_MONEY_OPTIONS]
+                ),
+                fieldEntry(
+                  'Agreement Validity',
+                  formatAgreementValidity(generalConsentDetails.agreementValidity),
+                  false,
+                  AGREEMENT_VALIDITY_OPTIONS_LABELS
+                ),
+                fieldEntry(
+                  'Execution City & State',
+                  `${generalConsentDetails.executionCity}, ${generalConsentDetails.executionState}`,
+                  false
+                ),
+                checkboxEntry(
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
+                  signatoryAuthorized,
+                  false
+                ),
+                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.freeWill, generalConsentDetails.confirmFreeWill, false),
+                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.lawfulUse, generalConsentDetails.confirmLawfulUse, false),
+                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.breachLiability, generalConsentDetails.confirmBreachLiability, false),
+                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.finalAgree, generalConsentDetails.confirmFinalAgree, false)
+              ]
+            : isDeclarationLetterForm
+            ? [
+                fieldEntry(
+                  'Type of Declaration',
+                  formatDeclarationTypeLabel(declarationLetterDetails),
+                  false,
+                  [...DECLARATION_TYPE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Full Declaration Detail',
+                  declarationLetterDetails.declarationFullDetail,
+                  false
+                ),
+                fieldEntry(
+                  'Start Date or Time Period',
+                  formatDeclarationPeriodSummary(declarationLetterDetails),
+                  false
+                ),
+                fieldEntry(
+                  'Application / Bill / Account / Reference Number',
+                  declarationLetterDetails.referenceNumber,
+                  true
+                ),
+                fieldEntry(
+                  'Addressed To (Office / Bank / Department / Company / Person)',
+                  declarationLetterDetails.addressedTo,
+                  false
+                ),
+                fieldEntry(
+                  'Exact Reason / Purpose',
+                  declarationLetterDetails.purposeReason,
+                  false
+                ),
+                fieldEntry(
+                  'Supporting Proof or Record',
+                  declarationLetterDetails.supportingProof,
+                  true
+                ),
+                fieldEntry(
+                  'Signing Capacity',
+                  declarationLetterDetails.signingCapacity,
+                  false,
+                  [...DECLARATION_SIGNING_CAPACITY_OPTIONS]
+                ),
+                fieldEntry(
+                  'Notice, Dispute, or Case Check',
+                  declarationLetterDetails.disputeCheckChoice ===
+                    'Yes, there is a notice, issue, or case'
+                    ? `Yes (${declarationLetterDetails.disputeDetails})`
+                    : declarationLetterDetails.disputeCheckChoice,
+                  false,
+                  [...DECLARATION_DISPUTE_CHECK_OPTIONS]
+                ),
+                fieldEntry(
+                  'City & State of Signing',
+                  `${declarationLetterDetails.signingCity}, ${declarationLetterDetails.signingState}`,
+                  false
+                ),
+                checkboxEntry(
+                  DECLARATION_AUTHORITY_CHECKBOX_TEXT,
+                  declarationLetterDetails.confirmDeclarationAuthority,
+                  false
+                ),
+                checkboxEntry(
+                  DECLARATION_LETTER_CHECKBOXES.freeWill,
+                  declarationLetterDetails.confirmFreeWill,
+                  false
+                ),
+                checkboxEntry(
+                  DECLARATION_LETTER_CHECKBOXES.trueFacts,
+                  declarationLetterDetails.confirmTrueFacts,
+                  false
+                ),
+                checkboxEntry(
+                  DECLARATION_LETTER_CHECKBOXES.updateAndLiability,
+                  declarationLetterDetails.confirmUpdateAndLiability,
+                  false
+                ),
+                checkboxEntry(
+                  DECLARATION_LETTER_CHECKBOXES.finalAgree,
+                  declarationLetterDetails.confirmFinalAgree,
+                  false
+                )
+              ]
+            : isOldVehicleDeclarationForm
+            ? [
+                fieldEntry(
+                  'Role of Seller and Buyer',
+                  oldVehicleDeclarationDetails.partyRole,
+                  false,
+                  [...OLD_VEHICLE_ROLE_OPTIONS]
+                ),
+                fieldEntry(
+                  'Vehicle Number / RC No.',
+                  oldVehicleDeclarationDetails.vehicleNumber,
+                  false
+                ),
+                fieldEntry(
+                  'Chassis Number',
+                  oldVehicleDeclarationDetails.chassisNumber,
+                  false
+                ),
+                fieldEntry(
+                  'Engine Number',
+                  oldVehicleDeclarationDetails.engineNumber,
+                  false
+                ),
+                fieldEntry(
+                  'Brand, Model, Year & Color',
+                  oldVehicleDeclarationDetails.brandModelYearColor,
+                  false
+                ),
+                fieldEntry(
+                  'Agreed Price & Payment Status',
+                  oldVehicleDeclarationDetails.agreedPriceAndPaymentStatus,
+                  false
+                ),
+                fieldEntry(
+                  'Handover Date, Time & Place',
+                  oldVehicleDeclarationDetails.handoverDateTimePlace,
+                  false
+                ),
+                fieldEntry(
+                  'Liability & Handover Terms',
+                  oldVehicleDeclarationDetails.liabilityAndHandoverTerms,
+                  false
+                ),
+                fieldEntry(
+                  'RTO, Papers, Insurance & Loan Details',
+                  oldVehicleDeclarationDetails.rtoPapersInsuranceLoanDetails,
+                  false
+                ),
+                fieldEntry(
+                  'Vehicle Condition, Dues, and Case Check',
+                  oldVehicleDeclarationDetails.conditionChoice ===
+                    'Yes, there is a loan, tax due, fault, or case detail'
+                    ? `Yes (${oldVehicleDeclarationDetails.conditionIssueDetails})`
+                    : oldVehicleDeclarationDetails.conditionChoice,
+                  false,
+                  [...OLD_VEHICLE_CONDITION_OPTIONS]
+                ),
+                fieldEntry(
+                  'City Where Signed',
+                  oldVehicleDeclarationDetails.cityWhereSigned,
+                  false
+                ),
+                fieldEntry(
+                  'City / Court Place for Disputes',
+                  oldVehicleDeclarationDetails.disputeCourtPlace,
+                  false
+                ),
+                checkboxEntry(
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
+                  signatoryAuthorized,
+                  false
+                ),
+                checkboxEntry(
+                  OLD_VEHICLE_DECLARATION_CHECKBOXES.handoverLiability,
+                  oldVehicleDeclarationDetails.confirmHandoverLiability,
+                  false
+                ),
+                checkboxEntry(
+                  OLD_VEHICLE_DECLARATION_CHECKBOXES.rtoAndNoHiding,
+                  oldVehicleDeclarationDetails.confirmRtoAndNoHiding,
+                  false
+                ),
+                checkboxEntry(
+                  OLD_VEHICLE_DECLARATION_CHECKBOXES.breachLiability,
+                  oldVehicleDeclarationDetails.confirmBreachLiability,
+                  false
+                ),
+                checkboxEntry(
+                  OLD_VEHICLE_DECLARATION_CHECKBOXES.finalAgree,
+                  oldVehicleDeclarationDetails.confirmFinalAgree,
+                  false
                 )
               ]
             : isNameChangeForm
@@ -3136,7 +3552,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     ]
                   : []),
                 checkboxEntry(
-                  'Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)',
+                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
                   signatoryAuthorized,
                   false
                 ),
@@ -3152,8 +3568,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         {
           pageNumber: 5,
           sectionTitle: requireWitnesses
-            ? 'Page 5: Witnesses, Delivery, Review Mode & Legal Declarations'
-            : 'Page 5: Delivery, Review Mode & Legal Declarations (Witnesses Not Applicable)',
+            ? 'Page 5: Witnesses & Delivery Details'
+            : 'Page 5: Delivery Details (Witnesses Not Applicable)',
           fields: [
             ...(requireWitnesses
               ? [
@@ -3175,15 +3591,25 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               : [
                   fieldEntry('Witnesses Applicable', 'No — Unilateral Affidavit / Proprietorship Declaration Deed', true)
                 ]),
-            fieldEntry('Delivery Mode Selected', deliveryType === 'physical' ? 'Physical Courier Delivery (+₹50)' : 'Digital Delivery Only (Free)', false, ['Digital Delivery Only (Free)', 'Physical Courier Delivery (+₹50)']),
-            fieldEntry('Shipping Recipient Name', shippingRecipientName, deliveryType !== 'physical'),
-            fieldEntry('Shipping Delivery Phone', shippingPhone, deliveryType !== 'physical'),
-            fieldEntry('Shipping Street Address', shippingAddress, deliveryType !== 'physical'),
-            fieldEntry('Shipping Pincode', shippingPincode, deliveryType !== 'physical'),
-            fieldEntry('Verification & Review Mode', verificationMode === 'expert' ? 'Expert Legal Re-check (+₹10)' : 'Self-Verified (Free)', false, ['Self-Verified (Free)', 'Expert Legal Re-check (+₹10)']),
-            fieldEntry('Total Amount Payable Post-Delivery', `₹${pricing.totalPayable}`, false),
-            ...declarationTexts.map((txt, idx) => checkboxEntry(txt, Boolean(declarations[idx]), false)),
-            checkboxEntry('Intermediary Disclaimer Accepted (Cotex Compliance IT Act 2000)', intermediaryDisclaimerAccepted, false)
+            fieldEntry(
+              'Delivery Mode Selected',
+              deliveryType === 'physical'
+                ? 'Physical Courier Delivery (+₹50)'
+                : deliveryType === 'hybrid'
+                ? 'Standard Selection — Mixed (Digital + Physical Both) (+₹50)'
+                : 'Digital Delivery Only (Free)',
+              false,
+              [
+                'Digital Delivery Only (Free)',
+                'Physical Courier Delivery (+₹50)',
+                'Standard Selection — Mixed (Digital + Physical Both) (+₹50)'
+              ]
+            ),
+            fieldEntry('Shipping Recipient Name', shippingRecipientName, deliveryType === 'digital'),
+            fieldEntry('Shipping Delivery Phone', shippingPhone, deliveryType === 'digital'),
+            fieldEntry('Shipping Street Address', shippingAddress, deliveryType === 'digital'),
+            fieldEntry('Shipping Pincode', shippingPincode, deliveryType === 'digital'),
+            fieldEntry('Total Amount Payable Post-Delivery', `₹${pricing.totalPayable}`, false)
           ]
         }
       ];
@@ -3202,6 +3628,20 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         state: selectedState,
         paidBy,
         stampDutyAmount: activeStampValue,
+        isUnilateral,
+        firstPartyAddressDetails,
+        secondPartyAddressDetails: isUnilateral ? null : secondPartyAddressDetails,
+        verificationDate: todayISO,
+        ...(isFounderForm
+          ? (() => {
+              const founderMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
+              return {
+                business_structure: founderMeta.business_structure,
+                applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
+                agreement_nature: founderMeta.agreement_nature
+              };
+            })()
+          : {}),
         firstParty: {
           entityType: firstPartyEntityType,
           ...(isFirstChildForm
@@ -3222,6 +3662,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           fatherName: firstPartyFatherName,
           ageOrIncDate: firstPartyAgeOrIncDate,
           address: firstPartyAddress,
+          addressDetails: firstPartyAddressDetails,
           email: firstPartyEmail,
           mobile: firstPartyMobile,
           pan: isMinorGuardianFlow ? '' : firstPartyPan,
@@ -3238,6 +3679,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           fatherName: secondPartyFatherName,
           ageOrIncDate: secondPartyAgeOrIncDate,
           address: secondPartyAddress,
+          addressDetails: secondPartyAddressDetails,
           email: secondPartyEmail,
           mobile: secondPartyMobile,
           pan: secondPartyPan,
@@ -3276,6 +3718,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   ? `${copyrightTransferDetails.transferPeriodNumber} ${copyrightTransferDetails.transferPeriodUnit}`
                   : copyrightTransferDetails.transferSpecificUses,
               noticePeriod: copyrightTransferDetails.refundCancellation,
+              ...(isUttarPradesh
+                ? {
+                    recommendedUpStampValue: calculateCopyrightTransferUPStampDuty(
+                      copyrightTransferDetails
+                    ).stampValue,
+                    upStampActNote: calculateCopyrightTransferUPStampDuty(
+                      copyrightTransferDetails
+                    ).note
+                  }
+                : {}),
               copyrightTransferDetails,
               signatoryAuthorized
             }
@@ -3380,27 +3832,75 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               signatoryAuthorized
             }
           : isFounderForm
+          ? (() => {
+              const founderMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
+              return {
+                business_structure: founderMeta.business_structure,
+                applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
+                agreement_nature: founderMeta.agreement_nature,
+                scopeOfWork: `${
+                  founderDetails.nameRegisteredStatus !==
+                    'Not finalized yet — will decide the name later' &&
+                  founderDetails.businessProjectName.trim()
+                    ? `${founderDetails.businessProjectName.trim()} — `
+                    : ''
+                }${founderDetails.businessProjectDetails}${
+                  formatFounderWorkCategory(founderDetails)
+                    ? ` (${formatFounderWorkCategory(founderDetails)})`
+                    : ''
+                }`,
+                considerationAmount: `${formatFounderSplitSummary(founderDetails)} | ${founderDetails.moneyContributionMode}${
+                  formatFounderMoneyTreatment(founderDetails)
+                    ? ` (${formatFounderMoneyTreatment(founderDetails)})`
+                    : ''
+                }`,
+                durationMonths: formatAgreementValidity(founderDetails.agreementValidity),
+                exclusivityTerritory: `${formatFounderSellingTerritory(founderDetails)} | ${founderDetails.timeCommitmentRule}`,
+                noticePeriod: formatFounderExitRuleSummary(founderDetails),
+                founderDetails: {
+                  ...founderDetails,
+                  business_structure: founderMeta.business_structure,
+                  applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
+                  agreement_nature: founderMeta.agreement_nature
+                },
+                signatoryAuthorized
+              };
+            })()
+          : isGeneralConsentForm
           ? {
-              scopeOfWork: `${
-                founderDetails.nameRegisteredStatus !==
-                  'Not finalized yet — will decide the name later' &&
-                founderDetails.businessProjectName.trim()
-                  ? `${founderDetails.businessProjectName.trim()} — `
-                  : ''
-              }${founderDetails.businessProjectDetails}${
-                formatFounderWorkCategory(founderDetails)
-                  ? ` (${formatFounderWorkCategory(founderDetails)})`
-                  : ''
-              }`,
-              considerationAmount: `${formatFounderSplitSummary(founderDetails)} | ${founderDetails.moneyContributionMode}${
-                formatFounderMoneyTreatment(founderDetails)
-                  ? ` (${formatFounderMoneyTreatment(founderDetails)})`
-                  : ''
-              }`,
-              durationMonths: formatAgreementValidity(founderDetails.agreementValidity),
-              exclusivityTerritory: `${formatFounderSellingTerritory(founderDetails)} | ${founderDetails.timeCommitmentRule}`,
-              noticePeriod: formatFounderExitRuleSummary(founderDetails),
-              founderDetails,
+              scopeOfWork: generalConsentDetails.consentScope,
+              considerationAmount: formatGeneralConsentMoneySummary(generalConsentDetails),
+              durationMonths: formatAgreementValidity(generalConsentDetails.agreementValidity),
+              exclusivityTerritory: `${generalConsentDetails.executionCity}, ${generalConsentDetails.executionState}`,
+              noticePeriod:
+                generalConsentDetails.stopTakingBackChoice ===
+                'Yes, can be stopped or taken back with written notice'
+                  ? generalConsentDetails.stopNoticeHowWorks
+                  : generalConsentDetails.stopTakingBackChoice,
+              generalConsentDetails,
+              signatoryAuthorized
+            }
+          : isDeclarationLetterForm
+          ? {
+              scopeOfWork: `${formatDeclarationTypeLabel(declarationLetterDetails)}: ${declarationLetterDetails.declarationFullDetail}`,
+              considerationAmount: `Addressed to: ${declarationLetterDetails.addressedTo} | Reason: ${declarationLetterDetails.purposeReason}`,
+              durationMonths: formatDeclarationPeriodSummary(declarationLetterDetails),
+              exclusivityTerritory: `${declarationLetterDetails.signingCity}, ${declarationLetterDetails.signingState}`,
+              noticePeriod:
+                declarationLetterDetails.disputeCheckChoice ===
+                'Yes, there is a notice, issue, or case'
+                  ? declarationLetterDetails.disputeDetails
+                  : declarationLetterDetails.disputeCheckChoice,
+              declarationLetterDetails
+            }
+          : isOldVehicleDeclarationForm
+          ? {
+              scopeOfWork: `${oldVehicleDeclarationDetails.vehicleNumber} (${oldVehicleDeclarationDetails.brandModelYearColor}) — ${oldVehicleDeclarationDetails.partyRole}`,
+              considerationAmount: oldVehicleDeclarationDetails.agreedPriceAndPaymentStatus,
+              durationMonths: oldVehicleDeclarationDetails.handoverDateTimePlace,
+              exclusivityTerritory: `${oldVehicleDeclarationDetails.cityWhereSigned} (Disputes: ${oldVehicleDeclarationDetails.disputeCourtPlace})`,
+              noticePeriod: oldVehicleDeclarationDetails.liabilityAndHandoverTerms,
+              oldVehicleDeclarationDetails,
               signatoryAuthorized
             }
           : isNameChangeForm
@@ -3513,27 +4013,27 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ]
           : [],
         pricing,
-        verificationMode,
         delivery: {
           type: deliveryType,
-          recipientName: deliveryType === 'physical' ? shippingRecipientName : undefined,
-          shippingAddress: deliveryType === 'physical' ? shippingAddress : undefined,
-          pincode: deliveryType === 'physical' ? shippingPincode : undefined,
-          shippingPhone: deliveryType === 'physical' ? shippingPhone : undefined
+          recipientName: deliveryType !== 'digital' ? shippingRecipientName : undefined,
+          shippingAddress: deliveryType !== 'digital' ? shippingAddress : undefined,
+          pincode: deliveryType !== 'digital' ? shippingPincode : undefined,
+          shippingPhone: deliveryType !== 'digital' ? shippingPhone : undefined
         },
         customTerms,
         signatoryAuthorized,
-        declarationsAccepted: declarations.every(Boolean),
-        intermediaryDisclaimerAccepted,
         sections,
+        declarationsAccepted: true,
+        consentProof,
         timestamp: now.toISOString()
       };
 
-      // 2. Client-Side AES-256 Encryption & HMAC Signature
+      // 2. Client-Side AES-256 Encryption & HMAC Signature (combined order + consentProof)
       const encResult = encryptFormDataAndSign(sensitivePayload);
       const { encryptedPayload, signature, websiteBUrl } = encResult;
 
-      // 3. Save ONLY 4 lightweight metadata fields to Supabase
+      // 3. Directly POST encrypted ciphertext & HMAC signature to Website B API;
+      //    Global app counter commits ONLY when encrypted transmission succeeds.
       const metadata = {
         firstPartyName: firstPartyName || 'Applicant',
         formName: selectedDocTitle,
@@ -3541,15 +4041,21 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         totalPrice: pricing.totalPayable,
         orderId: newOrderId
       };
-      await saveLightweightMetadata(metadata);
-
-      // 4. Directly POST encrypted ciphertext & HMAC signature to Website B API with try...catch
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      setServerBSyncResult(syncRes);
-      setCachedEncPayload({ result: encResult, metadata });
+      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
+      if (!syncRes.success) {
+        const orderErr = syncRes.error || syncRes.message || 'Document delivery to compliance server failed.';
+        const retryMsg = `Order delivery failed (${orderErr}). Please click I Agree & Submit to retry. (Ref: ${newOrderId})`;
+        setConsentError(retryMsg);
+        showToast(retryMsg, 'error');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
 
       const newOrder: OrderItem = {
-        orderId: newOrderId,
+        orderId: confirmedOrderId,
         docTitle: selectedDocTitle,
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,
@@ -3564,29 +4070,22 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         applicantPhone: firstPartyMobile,
         state: selectedState,
         stampDenomination: `₹${pricing.stamp}`,
-        isPhysicalCourier: deliveryType === 'physical',
-        shippingAddress: deliveryType === 'physical' ? shippingAddress : undefined,
-        pincode: deliveryType === 'physical' ? shippingPincode : undefined,
-        shippingPhone: deliveryType === 'physical' ? shippingPhone : undefined,
-        shippingStatus: deliveryType === 'physical' ? 'Pending Dispatch' : 'Not Ordered'
+        isPhysicalCourier: deliveryType !== 'digital',
+        shippingAddress: deliveryType !== 'digital' ? shippingAddress : undefined,
+        pincode: deliveryType !== 'digital' ? shippingPincode : undefined,
+        shippingPhone: deliveryType !== 'digital' ? shippingPhone : undefined,
+        shippingStatus: deliveryType !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
-      try {
-        playConfirmationChime();
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch {}
-
       setSubmittedOrder(newOrder);
+      setShowCelebration(true);
       setSubmissionSecurityDetails({ encryptedPayload, signature, websiteBUrl });
       onOrderCreated(newOrder);
       setIsSubmitting(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error('Submission error:', err);
+      setConsentError('Submission failed due to a network or server error. Please try again.');
       setIsSubmitting(false);
     }
   };
@@ -3623,40 +4122,33 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     }
   };
 
+  if (submittedOrder && showCelebration) {
+    return (
+      <OrderSubmissionCelebrationOverlay
+        orderId={submittedOrder.orderId}
+        onComplete={() => setShowCelebration(false)}
+      />
+    );
+  }
+
   // If order was successfully submitted, show final confirmation view
   if (submittedOrder) {
     return (
       <div className="w-full max-w-3xl mx-auto px-4 py-8 animate-fadeIn pb-24">
         <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-lg text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#15803d] mx-auto flex items-center justify-center shadow-inner">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
+          <AnimatedConfirmationBadge />
 
           <div>
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-[#15803d] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
-              <Lock className="w-3.5 h-3.5 text-[#15803d]" />
-              <span>AES-256 Client Encrypted • Zero-Database Rule</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-black mt-1">
-              Order Confirmed &amp; Encrypted
+            <h1 className="text-2xl sm:text-3xl font-black text-black">
+              Order Confirmed &amp; Delivered
             </h1>
-            <p className="text-sm text-slate-500 mt-1 max-w-xl mx-auto">
-              Your sensitive data has been encrypted directly in your browser using AES-256 with an HMAC digital signature. Only lightweight metadata was stored in Supabase.
-            </p>
             <div className="mt-3 inline-block bg-slate-50 border border-slate-300 rounded-xl px-4 py-2">
-              <span className="text-xs text-slate-500 mr-2">Docket ID:</span>
+              <span className="text-xs text-slate-500 mr-2">Document ID:</span>
               <span className="font-mono font-black text-[#15803d] text-base">
                 {submittedOrder.orderId}
               </span>
             </div>
           </div>
-
-          {/* Server B Real-Time Sync Status (Try...Catch with Green / Red Exact Error Display) */}
-          <ServerBSyncStatusCard
-            syncResult={serverBSyncResult}
-            isRetrying={isRetryingSync}
-            onRetry={handleRetryServerBSync}
-          />
 
           {/* Details Card */}
           <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left text-xs sm:text-sm space-y-3">
@@ -3679,8 +4171,10 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
               <span className="text-slate-500">Delivery Preference:</span>
               <span className="font-bold text-slate-900">
-                {submittedOrder.isPhysicalCourier
-                  ? 'Physical Courier (Speed Post) + Digital Copy'
+                {deliveryType === 'hybrid'
+                  ? 'Standard (Digital 1-2 hrs + Speed Post)'
+                  : deliveryType === 'physical'
+                  ? 'Physical Courier (Speed Post)'
                   : 'Digital Copy (WhatsApp & Email)'}
               </span>
             </div>
@@ -3826,42 +4320,44 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </span>
             </div>
 
-            {/* Stamp Paper Value */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-slate-700 block">
-                    Stamp Paper Value (Official Minimum)
-                  </span>
+            {/* Stamp Paper Value (Hidden in Step 1 for Copyright Transfer Agreement when UP is selected — calculated dynamically in Step 2 / Page 4) */}
+            {!isCopyrightTransferUP && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-700 block">
+                      Stamp Paper Value (Official Minimum)
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xl font-black text-blue-600">
+                      ₹{activeStampValue}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-xl font-black text-blue-600">
-                    ₹{activeStampValue}
-                  </span>
-                </div>
-              </div>
 
-              {/* Optional Custom Stamp Paper Override */}
-              <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span className="text-slate-500">Need a higher denomination?</span>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
-                  {[20, 50, 100, 200, 300, 500, 1000].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setOverrideStampValue(val)}
-                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                        activeStampValue === val
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
-                      }`}
-                    >
-                      ₹{val}
-                    </button>
-                  ))}
+                {/* Optional Custom Stamp Paper Override */}
+                <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500">Need a higher denomination?</span>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
+                    {[20, 50, 100, 200, 300, 500, 1000].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setOverrideStampValue(val)}
+                        className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          activeStampValue === val
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                        }`}
+                      >
+                        ₹{val}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Stamp Duty Paid By */}
             <div>
@@ -4176,7 +4672,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       value={firstPartyPan}
                       onChange={(e) => handlePanInput(e.target.value, setFirstPartyPan)}
                       onKeyDown={(e) => {
-                        if (firstPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
+                        if (!hasSelection && firstPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                           e.preventDefault();
                         }
                       }}
@@ -4348,7 +4845,10 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 <AddressFieldGroup
                   label="Permanent Registered Address"
                   value={secondPartyAddress}
-                  onChangeAddress={setSecondPartyAddress}
+                  onChangeAddress={(fullAddr, details) => {
+                    setSecondPartyAddress(fullAddr);
+                    if (details) setSecondPartyAddressDetails(details);
+                  }}
                   required
                 />
 
@@ -4395,7 +4895,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       value={secondPartyPan}
                       onChange={(e) => handlePanInput(e.target.value, setSecondPartyPan)}
                       onKeyDown={(e) => {
-                        if (secondPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
+                        if (!hasSelection && secondPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                           e.preventDefault();
                         }
                       }}
@@ -4436,6 +4937,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
               </div>
@@ -4444,6 +4946,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 <CopyrightTransferPage4
                   value={copyrightTransferDetails}
                   onChange={setCopyrightTransferDetails}
+                  isUttarPradesh={isUttarPradesh}
                 />
                 <div className={TOPIC_DIVIDER_CLASS}>
                   <SignatoryAuthoritySection
@@ -4454,6 +4957,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
               </div>
@@ -4479,6 +4983,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
               </div>
@@ -4497,6 +5002,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
                 <FreelancerOwnRulesSection
@@ -4520,6 +5026,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
                 <NdaOwnRulesSection
@@ -4543,6 +5050,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
                 <VideoAudioOwnRulesSection
@@ -4566,6 +5074,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
                 <ProprietorshipSoleOwnershipSection
@@ -4589,13 +5098,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 />
                 <div className={TOPIC_DIVIDER_CLASS}>
                   <SignatoryAuthoritySection
-                    topicNumber={13}
+                    topicNumber={14}
                     checked={signatoryAuthorized}
                     onChange={(checked) => {
                       setSignatoryAuthorized(checked);
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
               </div>
@@ -4614,6 +5124,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
                 <EquipmentLeaseOwnRulesSection
@@ -4622,6 +5133,50 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onChange={setEquipmentLeaseDetails}
                 />
               </div>
+            ) : isGeneralConsentForm ? (
+              <GeneralConsentPage4
+                value={generalConsentDetails}
+                onChange={setGeneralConsentDetails}
+                onExecutionStateManualEdit={() => setVerificationStateTouched(true)}
+                onExecutionCityManualEdit={() => setVerificationCityTouched(true)}
+                signatorySection={
+                  <SignatoryAuthoritySection
+                    topicNumber={9}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
+                  />
+                }
+              />
+            ) : isDeclarationLetterForm ? (
+              <DeclarationLetterPage4
+                value={declarationLetterDetails}
+                onChange={setDeclarationLetterDetails}
+                onSigningStateManualEdit={() => setVerificationStateTouched(true)}
+                onSigningCityManualEdit={() => setVerificationCityTouched(true)}
+              />
+            ) : isOldVehicleDeclarationForm ? (
+              <OldVehicleDeclarationPage4
+                value={oldVehicleDeclarationDetails}
+                onChange={setOldVehicleDeclarationDetails}
+                onCityWhereSignedManualEdit={() => setVerificationCityTouched(true)}
+                signatorySection={
+                  <SignatoryAuthoritySection
+                    topicNumber={8}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
+                  />
+                }
+              />
             ) : isNameChangeForm ? (
               <NameChangeAffidavitPage4
                 value={nameChangeDetails}
@@ -4834,13 +5389,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       if (checked) setShowSignatoryError(false);
                     }}
                     showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
                   />
                 </div>
               </div>
             )}
 
-            {/* Custom Terms / Policies: Key-Value Pair format (Hidden for Freelancer, NDA, Video/Audio Release, Proprietorship Declaration Deed, Equipment Lease, Name Change Affidavit, Address Proof Correction Affidavit, Date of Birth Correction Affidavit, Loss of Document Affidavit, Anti-Ragging Affidavit, Gap Year Affidavit, Income Affidavit, Unemployment Affidavit, First Child Affidavit, and Single Girl Child Affidavit) */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
+            {/* Custom Terms / Policies: Key-Value Pair format */}
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isGeneralConsentForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -4963,36 +5519,40 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             )}
 
-            {/* Delivery Preferences: Digital vs Physical Courier */}
+            {/* Delivery Preferences: Digital vs Physical Courier vs Standard (Mixed Both) */}
             <div className="pt-4 border-t border-slate-200 space-y-3">
               <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
                 Delivery Preference Selection
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Digital Delivery */}
                 <div
                   onClick={() => setDeliveryType('digital')}
                   role="button"
                   tabIndex={0}
-                  className={`p-4 rounded-xl border cursor-pointer transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDeliveryType('digital');
+                    }
+                  }}
+                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
                     deliveryType === 'digital'
-                      ? 'bg-blue-50/75 border-slate-200'
+                      ? 'bg-blue-50/75 border-blue-300'
                       : 'bg-white border-slate-200 hover:bg-slate-50/70'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <CircleIndicator checked={deliveryType === 'digital'} />
+                  <div className="flex items-center justify-between w-full mb-1.5">
                     <Download className={`w-5 h-5 ${deliveryType === 'digital' ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <div>
-                      <h4 className="text-sm font-bold text-black">
-                        Digital Delivery Only
-                      </h4>
-                      <span className="text-[11px] text-slate-500 block">
-                        Instant PDF via WhatsApp &amp; Email
-                      </span>
-                    </div>
+                    <CircleIndicator checked={deliveryType === 'digital'} />
                   </div>
+                  <h4 className="text-xs sm:text-sm font-bold text-black">
+                    Digital Delivery Only
+                  </h4>
+                  <span className="text-[11px] text-slate-500 block mt-0.5 leading-snug">
+                    Instant PDF via WhatsApp &amp; Email
+                  </span>
                   <div className="mt-2 text-xs font-semibold text-emerald-600">
                     Ready in 1-2 hours · Zero shipping charge
                   </div>
@@ -5003,32 +5563,72 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onClick={() => setDeliveryType('physical')}
                   role="button"
                   tabIndex={0}
-                  className={`p-4 rounded-xl border cursor-pointer transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDeliveryType('physical');
+                    }
+                  }}
+                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
                     deliveryType === 'physical'
-                      ? 'bg-blue-50/75 border-slate-200'
+                      ? 'bg-blue-50/75 border-blue-300'
                       : 'bg-white border-slate-200 hover:bg-slate-50/70'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <CircleIndicator checked={deliveryType === 'physical'} />
+                  <div className="flex items-center justify-between w-full mb-1.5">
                     <Truck className={`w-5 h-5 ${deliveryType === 'physical' ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <div>
-                      <h4 className="text-sm font-bold text-black">
-                        Physical Courier Delivery
-                      </h4>
-                      <span className="text-[11px] text-slate-500 block">
-                        Original Stamp Paper via Speed Post
-                      </span>
-                    </div>
+                    <CircleIndicator checked={deliveryType === 'physical'} />
                   </div>
+                  <h4 className="text-xs sm:text-sm font-bold text-black">
+                    Physical Courier Delivery
+                  </h4>
+                  <span className="text-[11px] text-slate-500 block mt-0.5 leading-snug">
+                    Original Stamp Paper via Speed Post
+                  </span>
+                  <div className="mt-2 text-xs font-semibold text-blue-600">
+                    +₹50 Flat Courier Charge
+                  </div>
+                </div>
+
+                {/* Standard Selection: Mixed Digitally + Physically Both */}
+                <div
+                  onClick={() => setDeliveryType('hybrid')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDeliveryType('hybrid');
+                    }
+                  }}
+                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                    deliveryType === 'hybrid'
+                      ? 'bg-blue-50/75 border-blue-300'
+                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full mb-1.5">
+                    <Layers className={`w-5 h-5 ${deliveryType === 'hybrid' ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <CircleIndicator checked={deliveryType === 'hybrid'} />
+                  </div>
+                  <h4 className="text-xs sm:text-sm font-bold text-black">
+                    Standard Selection
+                  </h4>
+                  <span className="text-[11px] font-semibold text-slate-700 block mt-0.5">
+                    Mixed (Digitally + Physically Both)
+                  </span>
+                  <ul className="mt-1 space-y-0.5 text-[11px] text-slate-500 leading-snug">
+                    <li>• Digital copy received in 1-2 hours</li>
+                    <li>• Physical copy received by Speed Post</li>
+                  </ul>
                   <div className="mt-2 text-xs font-semibold text-blue-600">
                     +₹50 Flat Courier Charge
                   </div>
                 </div>
               </div>
 
-              {/* Physical Delivery Alert Notice and Shipping Form */}
-              {deliveryType === 'physical' && (
+              {/* Physical / Standard Hybrid Delivery Alert Notice and Shipping Form */}
+              {deliveryType !== 'digital' && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3 animate-fadeIn">
                   <div className="flex items-start gap-2.5 text-amber-900 text-xs sm:text-sm">
                     <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -5052,7 +5652,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         </label>
                         <input
                           type="text"
-                          required={deliveryType === 'physical'}
+                          required
                           value={shippingRecipientName}
                           onChange={(e) => setShippingRecipientName(e.target.value)}
                           placeholder={getPlaceholder('e.g. Ramesh Kumar')}
@@ -5068,7 +5668,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                           type="tel"
                           inputMode="numeric"
                           maxLength={10}
-                          required={deliveryType === 'physical'}
+                          required
                           value={shippingPhone}
                           onChange={(e) => setShippingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                           placeholder={getPlaceholder('9876543210')}
@@ -5088,7 +5688,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                           setShippingPincode(details.pincode);
                         }
                       }}
-                      required={deliveryType === 'physical'}
+                      required
                       className="bg-white"
                     />
                   </div>
@@ -5096,99 +5696,38 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               )}
             </div>
 
-            {/* Submit Verification Mode Selection */}
-            <div className="space-y-3 pt-4 border-t border-slate-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                    Verification &amp; Review Mode <span className="text-red-500">*</span>
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Choose how your legal draft should be reviewed before e-stamp procurement
-                  </span>
-                </div>
-                <span className="text-[11px] text-blue-600 font-semibold hidden sm:inline">2 Options Available</span>
-              </div>
+            {/* Final Legal Declaration & Platform Disclaimer (Scrollable Notice + 5 Required Checkboxes) */}
+            <FinalLegalDeclarationSection
+              declarations={declarations}
+              onChange={(next) => {
+                setDeclarations(next);
+                if (consentError) setConsentError(null);
+              }}
+              noticeVersion={consentNoticeVersion}
+              context={{ documentType: selectedDocTitle }}
+              errorMessage={consentError}
+            />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Mode A: Self-Verified (₹0) */}
-                <div
-                  onClick={() => setVerificationMode('self')}
-                  role="button"
-                  tabIndex={0}
-                  className={`p-4 rounded-xl border cursor-pointer transition-colors ${
-                    verificationMode === 'self'
-                      ? 'bg-blue-50/75 border-slate-200'
-                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CircleIndicator checked={verificationMode === 'self'} />
-                      <ShieldCheck className={`w-5 h-5 ${verificationMode === 'self' ? 'text-blue-600' : 'text-slate-400'}`} />
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                        Self-Verified (स्व-सत्यापित)
-                      </h4>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      ₹0 Extra (Free)
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[11px] text-slate-600 leading-relaxed">
-                    आप स्वयं दर्ज की गई सभी जानकारियों की पुष्टि करते हैं। स्वचालित प्रणाली द्वारा तत्काल प्रोसेसिंग।
-                  </p>
-                </div>
-
-                {/* Mode B: Expert Legal Re-check (+₹10) */}
-                <div
-                  onClick={() => setVerificationMode('expert')}
-                  role="button"
-                  tabIndex={0}
-                  className={`p-4 rounded-xl border cursor-pointer transition-colors ${
-                    verificationMode === 'expert'
-                      ? 'bg-blue-50/75 border-slate-200'
-                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CircleIndicator checked={verificationMode === 'expert'} />
-                      <Sparkles className={`w-5 h-5 ${verificationMode === 'expert' ? 'text-purple-600' : 'text-slate-400'}`} />
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                        Expert Legal Re-check
-                      </h4>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                      +₹10 Extra
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[11px] text-slate-600 leading-relaxed">
-                    वरिष्ठ कानूनी विशेषज्ञ द्वारा नामों, पतों, कानूनी क्लॉज और स्टाम्प सटीकता की मैन्युअल पुनः-जांच।
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* DYNAMIC PRICING CALCULATOR */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+            {/* DYNAMIC PRICING CALCULATOR (At the Bottom Right Above Action Bar) */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
                 <div>
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                     Total Legal Fee &amp; Disbursements
                   </span>
-                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5">
+                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
                     After delivery you will pay: <span className="text-blue-600">₹{pricing.totalPayable}</span>
                   </div>
                 </div>
                 <div className="text-left sm:text-right">
-                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 inline-block">
+                  <span className="text-xs font-bold text-emerald-700">
                     Zero Upfront Payment
                   </span>
                 </div>
               </div>
 
               {/* Breakdown */}
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
                 <div className="flex justify-between">
                   <span>Stamp Paper Value ({selectedState} Matrix):</span>
                   <span className="font-semibold text-slate-900">₹{pricing.stamp}</span>
@@ -5209,14 +5748,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 </div>
                 {pricing.courierFee > 0 && (
                   <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>Physical Speed Post Courier Surcharge:</span>
+                    <span>
+                      {deliveryType === 'hybrid'
+                        ? 'Standard Mixed Delivery (Speed Post Courier):'
+                        : 'Physical Speed Post Courier Surcharge:'}
+                    </span>
                     <span>+₹{pricing.courierFee}</span>
-                  </div>
-                )}
-                {pricing.expertFee > 0 && (
-                  <div className="flex justify-between text-purple-700 font-semibold">
-                    <span>Expert Legal Re-check (Manual Verification):</span>
-                    <span>+₹{pricing.expertFee}</span>
                   </div>
                 )}
                 <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-black">
@@ -5225,79 +5762,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* 5 Legal Declaration Checkboxes with Speaker Voice Audio */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                    कानूनी शपथ एवं घोषणाएँ (5 Declarations) <span className="text-red-500">*</span>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Select All toggle */}
-                  <button
-                    type="button"
-                    onClick={handleToggleAllDeclarations}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer"
-                  >
-                    {declarations.every(Boolean) ? 'Deselect All' : 'Select All'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                {[
-                  "1. मैंने दस्तावेज़ के सभी नियम व शर्तें ध्यानपूर्वक पढ़ ली हैं और मैं इनसे सहमत हूँ। (I have carefully read and agreed to all terms and conditions of this legal draft.)",
-                  "2. प्रस्तुत की गई दोनों पक्षों और गवाहों की व्यक्तिगत पहचान (PAN व ईमेल) व पते की जानकारी पूर्णतः सत्य और प्रामाणिक है। (All personal identity and address details of parties and witnesses provided are true and verified.)",
-                  "3. इस विलेख/करार का निष्पादन बिना किसी दबाव, कपट अथवा अनुचित प्रभाव के स्वतंत्र सहमति से किया जा रहा है। (This deed/agreement is being executed with free consent without any coercion, fraud, or undue influence.)",
-                  "4. संबंधित राज्य सरकार की स्टाम्प ड्यूटी एवं डिजिटल ई-हस्ताक्षर (Digital e-Sign) नियमों के अनुपालन की पूरी ज़िम्मेदारी मेरी है। (I understand and accept full responsibility for compliance with state stamp duty and Digital e-Sign regulations.)",
-                  "5. मैं पुष्टि करता हूँ कि दस्तावेज़ डिलीवरी के पश्चात देय राशि का भुगतान नियमानुसार करूँगा। (I confirm and agree to pay the post-delivery fee upon receipt of the verified legal document.)"
-                ].map((declarationText, idx) => (
-                  <label
-                    key={idx}
-                    className={optionCardClass(Boolean(declarations[idx]), 'p-2.5 text-xs', true)}
-                  >
-                    <input
-                      type="checkbox"
-                      required
-                      checked={declarations[idx]}
-                      onChange={(e) => {
-                        const next = [...declarations];
-                        next[idx] = e.target.checked;
-                        setDeclarations(next);
-                      }}
-                      className="sr-only"
-                    />
-                    <CircleIndicator checked={Boolean(declarations[idx])} className="mt-0.5" />
-                    <span className="leading-relaxed">{declarationText}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Platform Intermediary Disclaimer Checkbox */}
-            <label
-              className={optionCardClass(
-                intermediaryDisclaimerAccepted,
-                'p-4 text-xs',
-                true
-              )}
-            >
-              <input
-                type="checkbox"
-                required
-                checked={intermediaryDisclaimerAccepted}
-                onChange={(e) => setIntermediaryDisclaimerAccepted(e.target.checked)}
-                className="sr-only"
-              />
-              <CircleIndicator checked={intermediaryDisclaimerAccepted} className="mt-0.5" />
-              <span className="text-xs text-slate-700 leading-relaxed">
-                I verify that all entries are correct. Cotex Compliance acts strictly as an automated processing intermediary under the IT Act, 2000.
-              </span>
-            </label>
 
             {/* Bottom Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-200">
@@ -5312,11 +5776,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
               <button
                 type="submit"
-                disabled={isSubmitting || !intermediaryDisclaimerAccepted}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:opacity-50 cursor-pointer transition-all"
+                disabled={isSubmitting || !declarations.every(Boolean)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
               >
-                {isSubmitting ? 'Creating Docket...' : 'Submit & Generate Legal Docket'}
-                <Sparkles className="w-4 h-4" />
+                {isSubmitting ? 'Submitting...' : 'I Agree & Submit'}
+                <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>
           </form>

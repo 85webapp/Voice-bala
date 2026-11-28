@@ -227,14 +227,14 @@ export const DOCUMENT_ID_RULES: Record<string, DocumentIdRule> = {
     rationale: 'सहमति अनुबंध के लिए दोनों पक्षों का पैन व गवाह अनिवार्य हैं।'
   },
 
-  // 24. Declaration Letter (P1 PAN Mandatory; P2 PAN Optional; Witnesses Mandatory)
+  // 24. Declaration Letter (Unilateral: P1 PAN Mandatory; Witnesses Mandatory)
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',
     pan: 'mandatory',
-    secondPartyPan: 'optional',
+    secondPartyPan: 'not_applicable',
     requireWitnesses: true,
-    rationale: 'घोषणा पत्र में प्रथम पक्ष के लिए पैन अनिवार्य है, द्वितीय पक्ष के लिए पैन वैकल्पिक है, तथा गवाह अनिवार्य हैं।'
+    rationale: 'घोषणा पत्र एकपक्षीय दस्तावेज़ है जिसमें प्रथम पक्ष (घोषणाकर्ता) के लिए पैन और गवाह अनिवार्य हैं।'
   },
 
   // 25. Old Vehicle Sales and Purchase Declaration
@@ -245,16 +245,6 @@ export const DOCUMENT_ID_RULES: Record<string, DocumentIdRule> = {
     secondPartyPan: 'mandatory',
     requireWitnesses: true,
     rationale: 'वाहन बिक्री घोषणा पत्र के लिए क्रेता व विक्रेता दोनों का पैन व गवाह अनिवार्य हैं।'
-  },
-
-  // 26. Old Vehicle Sales and Purchase Agreement
-  'old-vehicle-sales-agreement': {
-    id: 'old-vehicle-sales-agreement',
-    title: 'Old Vehicle Sales and Purchase Agreement',
-    pan: 'mandatory',
-    secondPartyPan: 'mandatory',
-    requireWitnesses: true,
-    rationale: 'आरटीओ ट्रांसफर और स्वामित्व हस्तांतरण के लिए क्रेता व विक्रेता दोनों के पैन व गवाह अनिवार्य हैं।'
   },
 
   // 27. 11th Month Rent Agreement
@@ -356,11 +346,8 @@ export function getDocumentIdRule(documentTitleOrId: string): DocumentIdRule {
   if (clean.includes('vendor') || clean.includes('supplier')) {
     return DOCUMENT_ID_RULES['vendor-supplier-agreement'];
   }
-  if (clean.includes('vehicle') && clean.includes('declaration')) {
-    return DOCUMENT_ID_RULES['old-vehicle-sales-declaration'];
-  }
   if (clean.includes('vehicle') || clean.includes('car sale')) {
-    return DOCUMENT_ID_RULES['old-vehicle-sales-agreement'];
+    return DOCUMENT_ID_RULES['old-vehicle-sales-declaration'];
   }
   if (clean.includes('unemployment')) {
     return DOCUMENT_ID_RULES['unemployment-affidavit'];

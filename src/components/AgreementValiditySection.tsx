@@ -102,14 +102,19 @@ export const AgreementValiditySection: React.FC<AgreementValiditySectionProps> =
           <span>Forever (until cancelled in writing)</span>
         </label>
 
-        <label className={optionCardClass(value.option === 'custom', '', true)}>
-          <input
-            type="radio"
-            name="agreementValidityOption"
-            checked={value.option === 'custom'}
-            onChange={() => onChange({ ...value, option: 'custom' })}
-            className="sr-only"
-          />
+        <div
+          role="radio"
+          aria-checked={value.option === 'custom'}
+          tabIndex={0}
+          onClick={() => onChange({ ...value, option: 'custom' })}
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onChange({ ...value, option: 'custom' });
+            }
+          }}
+          className={optionCardClass(value.option === 'custom', '', true)}
+        >
           <CircleIndicator checked={value.option === 'custom'} className="mt-0.5" />
           <span className="flex flex-wrap items-center gap-y-1">
             <span>Custom duration:</span>
@@ -142,7 +147,7 @@ export const AgreementValiditySection: React.FC<AgreementValiditySectionProps> =
               }
             />
           </span>
-        </label>
+        </div>
       </div>
     </div>
   );

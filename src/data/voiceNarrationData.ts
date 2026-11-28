@@ -350,8 +350,16 @@ const DOCUMENT_INTENT_TERMS: Record<string, string[]> = {
   'single-girl-child-affidavit': ['single girl child', 'only girl child', 'cbse single child'],
   'general-consent-agreement': ['consent agreement', 'permission agreement', 'authorization'],
   'declaration-letter': ['declaration letter', 'factual declaration'],
-  'old-vehicle-sales-declaration': ['vehicle declaration', 'car handover', 'vehicle sales declaration'],
-  'old-vehicle-sales-agreement': ['vehicle sale', 'car sale', 'bike sale', 'vehicle purchase', 'वाहन बिक्री']
+  'old-vehicle-sales-declaration': [
+    'vehicle declaration',
+    'car handover',
+    'vehicle sales declaration',
+    'vehicle sale',
+    'car sale',
+    'bike sale',
+    'vehicle purchase',
+    'वाहन बिक्री'
+  ]
 };
 
 const NO_MATCH_SPEECH: Record<SupportedLanguage, string> = {

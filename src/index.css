@@ -145,3 +145,64 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transform-origin: bottom;
   animation: eq-pulse 0.75s ease-in-out infinite;
 }
+
+@keyframes confirm-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes confirm-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes confirm-check {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-confirm-pop {
+  animation: confirm-pop 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-confirm-ring {
+  animation: confirm-ring 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-confirm-check {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: confirm-check 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-confirm-pop,
+  .animate-confirm-ring,
+  .animate-confirm-check {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: none;
+  }
+}
+

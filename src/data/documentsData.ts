@@ -253,7 +253,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
     stampDutyRecommended: '₹10 / ₹20 / ₹50'
   },
 
-  // 7. Finance, HR & Vehicle (4) — Old Vehicle Sales and Purchase Agreement strictly LAST
+  // 7. Finance, HR & Vehicle (3)
   {
     id: 'general-consent-agreement',
     title: 'General Consent Agreement',
@@ -283,20 +283,10 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
     basePrice: 249,
     requiredFields: ['Seller Name', 'Buyer Name', 'Vehicle Reg. No.', 'Handover Date & Time'],
     stampDutyRecommended: '₹100'
-  },
-  {
-    id: 'old-vehicle-sales-agreement',
-    title: 'Old Vehicle Sales and Purchase Agreement',
-    category: 'Finance, HR & Vehicle',
-    description: 'Legally binding RTO Form 29/30 transfer agreement shifting road accident liability on token receipt.',
-    standardHours: 24,
-    basePrice: 249,
-    requiredFields: ['Seller Name', 'Buyer Name', 'Vehicle Reg. No.', 'Chassis No.'],
-    stampDutyRecommended: '₹100'
   }
 ];
 
-// Master Featured Documents on Home (Old Vehicle Sales and Purchase Declaration included normally; Agreement kept at very end of full catalog)
+// Master Featured Documents on Home
 export const FEATURED_11_AGREEMENTS_ORDER = [
   '11th Month Rent Agreement',
   'Landlord NOC for Business',
@@ -394,8 +384,7 @@ export const MASTER_CATEGORIES: DocumentCategory[] = [
     items: [
       'General Consent Agreement',
       'Declaration Letter',
-      'Old Vehicle Sales and Purchase Declaration',
-      'Old Vehicle Sales and Purchase Agreement'
+      'Old Vehicle Sales and Purchase Declaration'
     ]
   }
 ];

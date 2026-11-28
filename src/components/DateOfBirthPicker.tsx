@@ -39,12 +39,24 @@ export const DateOfBirthPicker: React.FC<DateOfBirthPickerProps> = ({
   const hiddenDateRef = useRef<HTMLInputElement>(null);
   const { showExampleDetails, getPlaceholder } = useExampleDetails();
 
-  const isAgeFormat = Boolean(
-    allowAgeMode && value && !value.includes('/') && /^\d{1,3}(\s*(years?|yrs?))?$/i.test(value.trim())
-  );
-  const [entryMode, setEntryMode] = React.useState<'dob' | 'age'>(isAgeFormat ? 'age' : 'dob');
+  const hasExplicitAgeSuffix = (val: string) =>
+    Boolean(val && !val.includes('/') && /^\d{1,3}\s*(?:years?|yrs?)$/i.test(val.trim()));
 
-  const activeMode: 'dob' | 'age' = allowAgeMode ? (isAgeFormat ? 'age' : entryMode) : 'dob';
+  const [entryMode, setEntryMode] = React.useState<'dob' | 'age'>(() =>
+    allowAgeMode && hasExplicitAgeSuffix(value) ? 'age' : 'dob'
+  );
+
+  React.useEffect(() => {
+    if (!allowAgeMode) {
+      setEntryMode('dob');
+    } else if (hasExplicitAgeSuffix(value)) {
+      setEntryMode('age');
+    } else if (value && value.includes('/')) {
+      setEntryMode('dob');
+    }
+  }, [allowAgeMode, value]);
+
+  const activeMode: 'dob' | 'age' = allowAgeMode ? entryMode : 'dob';
 
   const handleModeSwitch = (nextMode: 'dob' | 'age') => {
     if (nextMode === activeMode) return;
@@ -195,7 +207,7 @@ export const DateOfBirthPicker: React.FC<DateOfBirthPickerProps> = ({
               tabIndex={-1}
               value={convertDdMmYyyyToIso(value)}
               onChange={handleCalendarPick}
-              className="absolute -top-100 opacity-0 pointer-events-none w-0 h-0 bg-white text-slate-900 [color-scheme:light]"
+              className="absolute right-2 top-full opacity-0 pointer-events-none w-0 h-0 bg-white text-slate-900 [color-scheme:light]"
               max="2035-12-31"
               min="1920-01-01"
             />
@@ -357,6 +369,10 @@ export function calculateAgeInYears(dobStr: string): number | null {
 }
 
 function formatDobInput(raw: string, previousValue: string): string {
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw.trim());
+  if (isoMatch) {
+    return `${isoMatch[3].padStart(2, '0')}/${isoMatch[2].padStart(2, '0')}/${isoMatch[1]}`;
+  }
   // Handle backspace when deleting right after a slash
   if (previousValue && raw.length < previousValue.length && previousValue.endsWith('/') && !raw.endsWith('/')) {
     raw = raw.slice(0, -1);

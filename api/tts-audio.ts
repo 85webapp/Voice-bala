@@ -162,6 +162,9 @@ function sendAudioBufferWithRange(req: VercelRequest, res: ServerResponse, buffe
   res.end(buffer);
 }
 
+const SUPPORTED_TTS_LANGUAGES = new Set(['hi', 'en', 'mr', 'gu', 'ml', 'ta', 'te', 'bn', 'kn', 'pa']);
+const MAX_TTS_TEXT_LENGTH = 2000;
+
 export default async function handler(req: VercelRequest, res: ServerResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -190,12 +193,18 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       tl = Array.isArray(rawTl) ? rawTl[0] || 'hi' : String(rawTl || 'hi');
     }
 
-    if (!q.trim()) {
+    const trimmedQ = q.trim();
+    const safeTl = SUPPORTED_TTS_LANGUAGES.has(tl) ? tl : 'hi';
+    if (!trimmedQ) {
       sendJson(res, 400, { error: 'Text query (q) is required' });
       return;
     }
+    if (trimmedQ.length > MAX_TTS_TEXT_LENGTH) {
+      sendJson(res, 400, { error: 'Text query exceeds maximum allowed length' });
+      return;
+    }
 
-    const buffer = await synthesizeGoogleTtsBuffer(q.trim(), tl);
+    const buffer = await synthesizeGoogleTtsBuffer(trimmedQ, safeTl);
     sendAudioBufferWithRange(req, res, buffer);
   } catch (err) {
     console.error('Vercel TTS proxy error:', err);

@@ -274,7 +274,9 @@ export const NameChangeMinorGuardianPage: React.FC<NameChangeMinorGuardianPagePr
               value={activeParent.pan}
               onChange={(e) => handlePanChange(e.target.value)}
               onKeyDown={(e) => {
+                const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
                 if (
+                  !hasSelection &&
                   activeParent.pan.length >= 10 &&
                   e.key.length === 1 &&
                   !e.ctrlKey &&

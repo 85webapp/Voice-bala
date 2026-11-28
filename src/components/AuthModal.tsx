@@ -31,7 +31,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
   const [errorMsg, setErrorMsg] = useState('');
 
   // Retrieve existing registered users from localStorage
-  const getRegisteredUsers = (): Record<string, { name: string; phone: string; password: string; gender?: UserGender }> => {
+  const getRegisteredUsers = (): Record<string, { name: string; phone: string; passwordHash?: string; password?: string; gender?: UserGender }> => {
     try {
       const saved = localStorage.getItem('ctc_registered_users');
       return saved ? JSON.parse(saved) : {};
@@ -40,7 +40,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const hashPassword = async (password: string): Promise<string> => {
+    if (typeof window !== 'undefined' && window.crypto?.subtle) {
+      const data = new TextEncoder().encode(password);
+      const digest = await window.crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    return '';
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -66,13 +77,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       return;
     }
 
-    // Save into database / local store
+    // Save into local store with hashed password (never plaintext)
     try {
+      const passwordHash = await hashPassword(regPassword);
       const users = getRegisteredUsers();
       users[cleanPhone] = {
         name: regName.trim(),
         phone: cleanPhone,
-        password: regPassword,
+        passwordHash,
         gender: regGender
       };
       localStorage.setItem('ctc_registered_users', JSON.stringify(users));
@@ -96,7 +108,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     }, 1200);
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -113,10 +125,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     const users = getRegisteredUsers();
     const existingUser = users[cleanPhone];
 
-    // If registered, check password; if new, register on the fly or authenticate
-    if (existingUser && existingUser.password !== loginPassword) {
-      setErrorMsg('Incorrect password. Please try again.');
-      return;
+    if (existingUser) {
+      const incomingHash = await hashPassword(loginPassword);
+      const matches = existingUser.passwordHash
+        ? existingUser.passwordHash === incomingHash
+        : existingUser.password === loginPassword;
+      if (!matches) {
+        setErrorMsg('Incorrect password. Please try again.');
+        return;
+      }
+      // Migrate legacy plaintext record to hashed password automatically
+      if (!existingUser.passwordHash && incomingHash) {
+        try {
+          users[cleanPhone] = {
+            name: existingUser.name,
+            phone: existingUser.phone,
+            passwordHash: incomingHash,
+            gender: existingUser.gender
+          };
+          localStorage.setItem('ctc_registered_users', JSON.stringify(users));
+        } catch {}
+      }
     }
 
     const resolvedName = existingUser?.name || 'Verified Member';

@@ -286,15 +286,83 @@ export const MORAL_RESPECTFUL_USE_OPTIONS = [
 const NUMBERS_1_TO_30 = Array.from({ length: 30 }, (_, i) => String(i + 1));
 const NUMBERS_1_TO_31 = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
+export interface CopyrightTransferUPStampInfo {
+  stampValue: number;
+  note: string;
+  isExemptMusic: boolean;
+  shouldShowUnderTopic1: boolean;
+  shouldShowUnderPayment: boolean;
+}
+
+export function parseCopyrightPaymentAmount(raw: string): number | null {
+  const cleaned = raw.replace(/[,₹\s]/g, '').trim();
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+export function calculateCopyrightTransferUPStampDuty(
+  details: CopyrightTransferDetails
+): CopyrightTransferUPStampInfo {
+  const isMusicAudio = details.contentType === 'Music / Audio / Beat';
+
+  if (isMusicAudio) {
+    return {
+      stampValue: 100,
+      note: '₹100 e-Stamp is valid in UP (Musical works by Indian creators are exempt from ad-valorem stamp duty under Article 23(b), UP Stamp Act).',
+      isExemptMusic: true,
+      shouldShowUnderTopic1: true,
+      shouldShowUnderPayment: false
+    };
+  }
+
+  const parsedAmount = parseCopyrightPaymentAmount(details.paymentAmount);
+
+  if (parsedAmount === null) {
+    return {
+      stampValue: 100,
+      note: '₹100 e-Stamp is valid in UP for transfers up to ₹5,000.',
+      isExemptMusic: false,
+      shouldShowUnderTopic1: false,
+      shouldShowUnderPayment: false
+    };
+  }
+
+  if (parsedAmount <= 5000) {
+    return {
+      stampValue: 100,
+      note: '₹100 e-Stamp is valid in UP for transfers up to ₹5,000.',
+      isExemptMusic: false,
+      shouldShowUnderTopic1: false,
+      shouldShowUnderPayment: true
+    };
+  }
+
+  const calculatedStamp = Math.ceil(parsedAmount / 1000) * 20;
+  return {
+    stampValue: calculatedStamp,
+    note: 'In Uttar Pradesh, copyright transfer above ₹5,000 attracts 2% stamp duty (₹20 per ₹1,000) as movable property under Article 23(b), UP Stamp Act.',
+    isExemptMusic: false,
+    shouldShowUnderTopic1: false,
+    shouldShowUnderPayment: true
+  };
+}
+
 interface CopyrightTransferPage4Props {
   value: CopyrightTransferDetails;
   onChange: (next: CopyrightTransferDetails) => void;
+  isUttarPradesh?: boolean;
 }
 
 export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
   value,
-  onChange
+  onChange,
+  isUttarPradesh = false
 }) => {
+  const upStampInfo = isUttarPradesh
+    ? calculateCopyrightTransferUPStampDuty(value)
+    : null;
   const update = <K extends keyof CopyrightTransferDetails>(
     key: K,
     val: CopyrightTransferDetails[K]
@@ -389,6 +457,25 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
             className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
+
+        {upStampInfo?.shouldShowUnderTopic1 && (
+          <div
+            aria-live="polite"
+            className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 space-y-1.5 animate-fadeIn"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                Recommended UP e-Stamp Value
+              </span>
+              <span className="text-base sm:text-lg font-black text-blue-700">
+                ₹{upStampInfo.stampValue.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-700 leading-relaxed">
+              {upStampInfo.note}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* 2. Transfer scope and type */}
@@ -413,14 +500,19 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
             <span>Complete transfer forever (Full rights move to the buyer)</span>
           </label>
 
-          <label className={optionCardClass(value.transferScope === 'specific_period', '', true)}>
-            <input
-              type="radio"
-              name="transferScope"
-              checked={value.transferScope === 'specific_period'}
-              onChange={() => update('transferScope', 'specific_period')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.transferScope === 'specific_period'}
+            tabIndex={0}
+            onClick={() => update('transferScope', 'specific_period')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('transferScope', 'specific_period');
+              }
+            }}
+            className={optionCardClass(value.transferScope === 'specific_period', '', true)}
+          >
             <CircleIndicator checked={value.transferScope === 'specific_period'} className="mt-0.5" />
             <span className="leading-relaxed">
               Transfer for a specific time period:
@@ -453,7 +545,7 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
                 }
               />
             </span>
-          </label>
+          </div>
 
           <label className={optionCardClass(value.transferScope === 'specific_uses')}>
             <input
@@ -673,6 +765,25 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
                 className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
+
+            {upStampInfo?.shouldShowUnderPayment && (
+              <div
+                aria-live="polite"
+                className="mt-3 rounded-xl border border-blue-200 bg-blue-50/90 p-3.5 space-y-1.5 animate-fadeIn"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    Recommended UP e-Stamp Value
+                  </span>
+                  <span className="text-base sm:text-lg font-black text-blue-700">
+                    ₹{upStampInfo.stampValue.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-700 leading-relaxed">
+                  {upStampInfo.note}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Q1 */}
@@ -718,14 +829,19 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
                 <span>Immediately on delivery</span>
               </label>
 
-              <label className={optionCardClass(value.paymentClearedWhen === 'within', '', true)}>
-                <input
-                  type="radio"
-                  name="ctPaymentClearedWhen"
-                  checked={value.paymentClearedWhen === 'within'}
-                  onChange={() => update('paymentClearedWhen', 'within')}
-                  className="sr-only"
-                />
+              <div
+                role="radio"
+                aria-checked={value.paymentClearedWhen === 'within'}
+                tabIndex={0}
+                onClick={() => update('paymentClearedWhen', 'within')}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    update('paymentClearedWhen', 'within');
+                  }
+                }}
+                className={optionCardClass(value.paymentClearedWhen === 'within', '', true)}
+              >
                 <CircleIndicator checked={value.paymentClearedWhen === 'within'} className="mt-0.5" />
                 <span className="leading-relaxed">
                   Within
@@ -759,7 +875,7 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
                   />
                   of delivery
                 </span>
-              </label>
+              </div>
 
               <label className={optionCardClass(value.paymentClearedWhen === 'custom')}>
                 <input
@@ -1054,14 +1170,19 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
             <span>As soon as files are delivered</span>
           </label>
 
-          <label className={optionCardClass(value.deliveryAcceptance === 'within_days', '', true)}>
-            <input
-              type="radio"
-              name="ctDeliveryAcceptance"
-              checked={value.deliveryAcceptance === 'within_days'}
-              onChange={() => update('deliveryAcceptance', 'within_days')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.deliveryAcceptance === 'within_days'}
+            tabIndex={0}
+            onClick={() => update('deliveryAcceptance', 'within_days')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('deliveryAcceptance', 'within_days');
+              }
+            }}
+            className={optionCardClass(value.deliveryAcceptance === 'within_days', '', true)}
+          >
             <CircleIndicator checked={value.deliveryAcceptance === 'within_days'} className="mt-0.5" />
             <span className="leading-relaxed">
               Within
@@ -1081,7 +1202,7 @@ export const CopyrightTransferPage4: React.FC<CopyrightTransferPage4Props> = ({
               />
               days unless objected
             </span>
-          </label>
+          </div>
 
           <label className={optionCardClass(value.deliveryAcceptance === 'written_confirmation')}>
             <input

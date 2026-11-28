@@ -500,11 +500,6 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
     title: 'Old Vehicle Sales and Purchase Declaration',
     slug: 'old-vehicle-sales-declaration',
     bodyType: 'special_full'
-  },
-  {
-    title: 'Old Vehicle Sales and Purchase Agreement',
-    slug: 'old-vehicle-sales-agreement',
-    bodyType: 'agreement'
   }
 ];
 

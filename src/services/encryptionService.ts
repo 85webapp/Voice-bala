@@ -1,64 +1,114 @@
-import CryptoJS from 'crypto-js';
+import { showToast } from './toastService';
 
-// 1. Public Encryption Key (Configured via Vercel / Netlify / Vite with fallback)
-export const PUBLIC_ENCRYPTION_KEY =
-  (typeof import.meta !== 'undefined' &&
-    (import.meta.env?.PUBLIC_KEY ||
-      import.meta.env?.VITE_PUBLIC_ENCRYPTION_KEY ||
-      import.meta.env?.VITE_ENCRYPTION_SECRET)) ||
-  (typeof process !== 'undefined' && process.env && (process.env.PUBLIC_KEY || process.env.VITE_PUBLIC_ENCRYPTION_KEY)) ||
-  'ctc-legal-zero-db-aes-256-public-key-2026';
+export const WEBSITE_B_API_ENDPOINT = 'https://2nd-bew.vercel.app/api/receive-order';
 
-// 2. HMAC Secret for digital signature & authenticity (WEBSITE_SECRET_KEY)
-export const SUBMISSION_HMAC_SECRET =
-  (typeof import.meta !== 'undefined' &&
-    (import.meta.env?.WEBSITE_SECRET_KEY ||
-      import.meta.env?.VITE_SUBMISSION_HMAC_SECRET ||
-      import.meta.env?.VITE_HMAC_SECRET)) ||
-  (typeof process !== 'undefined' && process.env && (process.env.WEBSITE_SECRET_KEY || process.env.VITE_SUBMISSION_HMAC_SECRET)) ||
-  'ctc-legal-hmac-sha256-authenticity-key-2026';
-
-// 3. Website B Backend API Endpoint (NEXT_PUBLIC_WEBSITE_B_URL)
-function resolveWebsiteBEndpoint(): string {
-  const metaUrl =
-    (typeof import.meta !== 'undefined' &&
-      (import.meta.env?.NEXT_PUBLIC_WEBSITE_B_URL ||
-        import.meta.env?.VITE_WEBSITE_B_URL ||
-        import.meta.env?.VITE_WEBSITE_B_API_URL)) ||
-    (typeof process !== 'undefined' && process.env && (process.env.NEXT_PUBLIC_WEBSITE_B_URL || process.env.VITE_WEBSITE_B_URL));
-  if (metaUrl && typeof metaUrl === 'string' && !metaUrl.includes('your-backend.vercel.app') && metaUrl.startsWith('http')) {
-    return metaUrl;
-  }
-  return 'https://2nd-bew.vercel.app/api/receive-order';
+export interface ReservedGlobalIdResult {
+  seq: number;
+  orderId: string;
+  noticeVersion?: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
 }
 
-export const WEBSITE_B_API_ENDPOINT = resolveWebsiteBEndpoint();
+/**
+ * Atomically reserves the next unique sequential Document ID (cot_har_1, cot_har_2, ...)
+ * via server-side PostgreSQL row-locked increment and captures fresh server request metadata
+ * (noticeVersion, serverTimestampUTC, serverTimestampIST, ipAddress).
+ */
+export async function reserveGlobalDocumentId(): Promise<ReservedGlobalIdResult> {
+  const res = await fetch('/api/document-counter/reserve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store'
+  });
+  const data = await res.json().catch(() => null);
+  if (res.ok && data?.success) {
+    const seq = Number(data?.seq);
+    if (Number.isFinite(seq) && seq >= 1) {
+      const orderId =
+        typeof data?.documentId === 'string' && data.documentId
+          ? data.documentId
+          : `cot_har_${Math.floor(seq)}`;
+      return {
+        seq: Math.floor(seq),
+        orderId,
+        ...(typeof data?.noticeVersion === 'string' && data.noticeVersion
+          ? { noticeVersion: data.noticeVersion }
+          : {}),
+        ...(typeof data?.serverTimestampUTC === 'string' && data.serverTimestampUTC
+          ? { serverTimestampUTC: data.serverTimestampUTC }
+          : {}),
+        ...(typeof data?.serverTimestampIST === 'string' && data.serverTimestampIST
+          ? { serverTimestampIST: data.serverTimestampIST }
+          : {}),
+        ...(typeof data?.ipAddress === 'string' && data.ipAddress
+          ? { ipAddress: data.ipAddress }
+          : {})
+      };
+    }
+  }
+  throw new Error(data?.error || 'Unable to reserve a unique sequential Document ID.');
+}
 
 /**
- * Sequential Order ID Generator:
- * Generates cot_har_1, cot_har_2, cot_har_3... strictly incrementing and persisted.
+ * Fetches the next candidate app-wide Document ID (cot_har_1, cot_har_2, ...)
+ * without incrementing the global counter yet.
  */
-export function generateSequentialOrderId(): string {
+export async function fetchNextGlobalDocumentId(): Promise<{ seq: number; orderId: string }> {
   try {
-    const STORAGE_KEY = 'cot_har_order_seq';
-    let currentSeq = 0;
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = parseInt(stored, 10);
-        if (!isNaN(parsed) && parsed >= 0) {
-          currentSeq = parsed;
-        }
+    const res = await fetch('/api/document-counter/next', {
+      method: 'GET',
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const seq = Number(data?.nextSeq);
+      if (Number.isFinite(seq) && seq >= 1) {
+        const orderId =
+          typeof data?.documentId === 'string' && data.documentId
+            ? data.documentId
+            : `cot_har_${Math.floor(seq)}`;
+        return { seq: Math.floor(seq), orderId };
       }
-      currentSeq += 1;
-      window.localStorage.setItem(STORAGE_KEY, currentSeq.toString());
-    } else {
-      currentSeq = 1;
     }
-    return `cot_har_${currentSeq}`;
-  } catch {
-    return `cot_har_${Date.now() % 10000}`;
+  } catch (err) {
+    console.warn('[Document Counter] Could not fetch next global ID:', err);
   }
+  return { seq: 1, orderId: 'cot_har_1' };
+}
+
+/**
+ * Confirms an already-reserved Document ID or atomically allocates one if none was reserved.
+ */
+export async function commitGlobalDocumentId(
+  reservedOrderId?: string
+): Promise<{ seq: number; orderId: string } | null> {
+  try {
+    const res = await fetch('/api/document-counter/commit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reservedOrderId ? { reservedOrderId } : {})
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const seq = Number(data?.seq);
+      if (Number.isFinite(seq) && seq >= 1) {
+        const orderId =
+          typeof data?.documentId === 'string' && data.documentId
+            ? data.documentId
+            : `cot_har_${Math.floor(seq)}`;
+        return { seq: Math.floor(seq), orderId };
+      }
+    }
+  } catch (err) {
+    console.warn('[Document Counter] Failed to commit global ID:', err);
+  }
+  return null;
+}
+
+export function generateSequentialOrderId(): string {
+  return `cot_har_${Date.now()}`;
 }
 
 export interface LightweightMetadata {
@@ -89,7 +139,11 @@ export interface AnnotatedField {
   fieldType?: 'input' | 'checkbox';
   checked?: boolean;
   tickStatus?: 'Ticked (Checked)' | 'Not Ticked (Unchecked)';
-  status: 'Mandatory - Filled' | 'Mandatory - Not Filled' | 'Optional - Filled' | 'Optional - Not Filled';
+  status:
+    | 'Mandatory - Filled'
+    | 'Mandatory - Not Filled'
+    | 'Optional - Filled'
+    | 'Optional - Not Filled';
   availableOptions?: string[];
 }
 
@@ -110,6 +164,69 @@ export interface SubmissionOverview {
   submittedDate: string;
   submittedTime: string;
   submittedTimestampISO: string;
+}
+
+export interface AddressComponents {
+  house_flat_building: string;
+  street_or_road: string;
+  area: string;
+  landmark_optional: string;
+  city: string;
+  state_or_ut: string;
+  pin_code: string;
+}
+
+export interface StructuredPartyBlock {
+  entity_category: 'Individual' | 'Company / Firm';
+  entity_structure?: string;
+  entity_name?: string;
+  signatory_designation?: string;
+  entity_registration_or_tax_id?: string | null;
+  full_legal_name: string;
+  father_or_husband_name: string;
+  date_of_birth: string;
+  age: string;
+  email: string;
+  mobile: string;
+  pan_number: string;
+  permanent_address: AddressComponents;
+}
+
+export interface StructuredOrderBlocks {
+  block1_document_and_stamp_setup: {
+    document_type: string;
+    state_or_ut: string;
+    stamp_paper_value: string;
+    stamp_duty_paid_by: string;
+  };
+  block2_first_party_details: StructuredPartyBlock;
+  block3_second_party_details: StructuredPartyBlock | null;
+  block4_terms_authority_and_inputs: {
+    authority_or_declaration_confirmation: {
+      statement: string;
+      confirmed: boolean;
+    };
+    agreement_validity?: string;
+    terms_responses: Array<{
+      topic: string;
+      answer: string | boolean;
+    }>;
+    final_terms_agreed: boolean;
+  };
+  block5_witness_verification_and_meta: {
+    witnesses: Array<{
+      full_name: string;
+      father_or_husband_name: string;
+      email: string;
+      profession: string;
+      residential_address: string;
+      mobile: string;
+      above_18: boolean;
+    }> | null;
+    verification_place: string | null;
+    verification_date: string | null;
+    submitted_at: string;
+  };
 }
 
 /**
@@ -186,7 +303,7 @@ export function fieldEntry(
     label: formattedLabel,
     rawLabel: label,
     value: normalizedValue,
-    displayValue: filled ? value : optional ? '' : '',
+    displayValue: filled ? value : '',
     optional,
     requirement,
     filled,
@@ -199,7 +316,6 @@ export function fieldEntry(
 /**
  * Helper to explicitly emit every individual checkbox with its label/question
  * and whether the user ticked it ('Ticked (Checked)') or left it unticked ('Not Ticked (Unchecked)').
- * Never hides, alters, or inverts checkbox semantics.
  */
 export function checkboxEntry(
   label: string,
@@ -231,6 +347,123 @@ export function checkboxEntry(
   };
 }
 
+/**
+ * Normalizes an AddressData object or comma-separated Indian address string into 7 clean components,
+ * preserving Landmark (Optional) as '' when omitted.
+ */
+export function parseAddressComponents(
+  addressStr?: string,
+  details?: Partial<{
+    flatBuilding: string;
+    areaStreet: string;
+    areaOrSociety: string;
+    landmark: string;
+    city: string;
+    state: string;
+    pincode: string;
+  }> | null
+): AddressComponents {
+  if (
+    details &&
+    (details.flatBuilding ||
+      details.areaStreet ||
+      details.areaOrSociety ||
+      details.city ||
+      details.pincode)
+  ) {
+    return {
+      house_flat_building: (details.flatBuilding || '').trim(),
+      street_or_road: (details.areaStreet || '').trim(),
+      area: (details.areaOrSociety || '').trim(),
+      landmark_optional: (details.landmark || '').trim(),
+      city: (details.city || '').trim(),
+      state_or_ut: (details.state || '').trim(),
+      pin_code: (details.pincode || '').trim()
+    };
+  }
+
+  const raw = (addressStr || '').trim();
+  if (!raw) {
+    return {
+      house_flat_building: '',
+      street_or_road: '',
+      area: '',
+      landmark_optional: '',
+      city: '',
+      state_or_ut: '',
+      pin_code: ''
+    };
+  }
+
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  let pin_code = '';
+  let landmark_optional = '';
+  const remaining: string[] = [];
+
+  for (const part of parts) {
+    const pinMatch = /^PIN\s*:\s*(\d{6})$/i.exec(part) || /^(\d{6})$/.exec(part);
+    if (pinMatch) {
+      pin_code = pinMatch[1];
+      continue;
+    }
+    const lmMatch = /^Near\s+(.+)$/i.exec(part);
+    if (lmMatch) {
+      landmark_optional = lmMatch[1].trim();
+      continue;
+    }
+    remaining.push(part);
+  }
+
+  const state_or_ut = remaining.length >= 2 ? remaining.pop() || '' : '';
+  const city = remaining.length >= 2 ? remaining.pop() || '' : '';
+  const house_flat_building = remaining[0] || raw;
+  const street_or_road = remaining[1] || '';
+  const area = remaining.slice(2).join(', ');
+
+  return {
+    house_flat_building,
+    street_or_road,
+    area,
+    landmark_optional,
+    city,
+    state_or_ut,
+    pin_code
+  };
+}
+
+/**
+ * Emits labeled per-party address sub-fields for Main Document steps so optional fields
+ * such as "<Party> Landmark (Optional)" are always forwarded (blank '' when empty).
+ */
+export function buildAddressAnnotatedFields(
+  partyPrefix: string,
+  addressStr?: string,
+  details?: Partial<{
+    flatBuilding: string;
+    areaStreet: string;
+    areaOrSociety: string;
+    landmark: string;
+    city: string;
+    state: string;
+    pincode: string;
+  }> | null,
+  optional = false
+): AnnotatedField[] {
+  const c = parseAddressComponents(addressStr, details);
+  return [
+    fieldEntry(`${partyPrefix} House / Building / Flat Name`, c.house_flat_building, optional),
+    fieldEntry(`${partyPrefix} Street / Road Name`, c.street_or_road, optional),
+    fieldEntry(`${partyPrefix} Area / Locality`, c.area, optional),
+    fieldEntry(`${partyPrefix} Landmark`, c.landmark_optional, true),
+    fieldEntry(`${partyPrefix} City`, c.city, optional),
+    fieldEntry(`${partyPrefix} State / Union Territory`, c.state_or_ut, optional),
+    fieldEntry(`${partyPrefix} Pincode`, c.pin_code, optional)
+  ];
+}
+
 export function buildSubmissionOverview(params: {
   orderId: string;
   requestType: string;
@@ -241,14 +474,18 @@ export function buildSubmissionOverview(params: {
   documentTitle: string;
   date?: Date;
 }): SubmissionOverview {
-  const { submittedDate, submittedTime, submittedTimestampISO } = formatSubmissionDateTime(params.date || new Date());
+  const { submittedDate, submittedTime, submittedTimestampISO } = formatSubmissionDateTime(
+    params.date || new Date()
+  );
   return {
     orderId: params.orderId,
     requestType: params.requestType,
     mainCategory: params.mainCategory,
     subCategory: params.subCategory,
     ...(params.availableCategories ? { availableCategories: params.availableCategories } : {}),
-    ...(params.availableSubCategories ? { availableSubCategories: params.availableSubCategories } : {}),
+    ...(params.availableSubCategories
+      ? { availableSubCategories: params.availableSubCategories }
+      : {}),
     documentTitle: params.documentTitle,
     submittedDate,
     submittedTime,
@@ -268,7 +505,9 @@ export async function readFileAsUploadPayload(
   if (!file) return null;
   if (file.size > maxBytes) {
     showToast(
-      `File "${file.name}" is too large (${(file.size / (1024 * 1024)).toFixed(2)} MB). Please upload a file under 1.8 MB.`,
+      `File "${file.name}" is too large (${(file.size / (1024 * 1024)).toFixed(
+        2
+      )} MB). Please upload a file under 1.8 MB.`,
       'warning',
       5000
     );
@@ -304,38 +543,20 @@ export interface EncryptedSubmissionResult {
 }
 
 /**
- * Encrypts all sensitive form data on the client side using AES-256 before any server request.
- * Uses PUBLIC_KEY for locking and WEBSITE_SECRET_KEY for authenticity.
+ * Packages the combined form payload on the client.
+ * Actual AES-256 encryption (with PUBLIC_KEY) and HMAC-SHA256 signing (with WEBSITE_SECRET_KEY)
+ * execute strictly on the server inside /api/website-b/relay so zero secrets ever exist in browser code.
  */
 export function encryptFormDataAndSign(formData: Record<string, any>): EncryptedSubmissionResult {
-  const jsonString = JSON.stringify(formData);
-
-  // 1. Client-Side AES-256 Encryption (The Lock System)
-  const encryptedPayload = CryptoJS.AES.encrypt(jsonString, PUBLIC_ENCRYPTION_KEY).toString();
-
-  // 2. HMAC-SHA256 Digital Signature
-  const signature = CryptoJS.HmacSHA256(encryptedPayload, SUBMISSION_HMAC_SECRET).toString(CryptoJS.enc.Hex);
-
   const timestamp = new Date().toISOString();
-
-  // Reference URL for backend verification (browser stays on Website A!)
-  const baseUrl = WEBSITE_B_API_ENDPOINT.includes('/api/')
-    ? WEBSITE_B_API_ENDPOINT.split('/api/')[0]
-    : WEBSITE_B_API_ENDPOINT;
-  const websiteBUrl = `${baseUrl}/?payload=${encodeURIComponent(
-    encryptedPayload
-  )}&signature=${encodeURIComponent(signature)}`;
-
   return {
-    encryptedPayload,
-    signature,
-    websiteBUrl,
+    encryptedPayload: '',
+    signature: '',
+    websiteBUrl: WEBSITE_B_API_ENDPOINT,
     timestamp,
     rawFormData: formData
   };
 }
-
-
 
 /**
  * Saves ONLY lightweight metadata to the backend Supabase endpoint:
@@ -343,9 +564,10 @@ export function encryptFormDataAndSign(formData: Record<string, any>): Encrypted
  * - Form Name / Document Type
  * - Date & Exact Time (Timestamp)
  * - Total Price / Final Payment Shown to User
- * Zero sensitive data or heavy files are sent to the database.
  */
-export async function saveLightweightMetadata(metadata: LightweightMetadata): Promise<{ success: boolean; error?: string }> {
+export async function saveLightweightMetadata(
+  metadata: LightweightMetadata
+): Promise<{ success: boolean; error?: string }> {
   try {
     const response = await fetch('/api/orders/metadata', {
       method: 'POST',
@@ -367,13 +589,9 @@ export async function saveLightweightMetadata(metadata: LightweightMetadata): Pr
     return { success: true };
   } catch (err: any) {
     console.warn('Metadata server save failed (graceful offline fallback):', err);
-    return { success: true }; // Does not block user redirection
+    return { success: true };
   }
 }
-
-
-
-import { showToast } from './toastService';
 
 export interface ServerBSyncResult {
   success: boolean;
@@ -382,16 +600,464 @@ export interface ServerBSyncResult {
   message: string;
   error?: string;
   endpoint: string;
+  committedOrderId?: string;
+}
+
+function splitDobAndAge(dobOrAge?: string): { date_of_birth: string; age: string } {
+  const raw = (dobOrAge || '').trim();
+  if (!raw) return { date_of_birth: '', age: '' };
+  const slashMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
+  if (slashMatch) {
+    const day = Number(slashMatch[1]);
+    const month = Number(slashMatch[2]) - 1;
+    const year = Number(slashMatch[3]);
+    const dob = new Date(year, month, day);
+    const today = new Date();
+    let years = today.getFullYear() - dob.getFullYear();
+    const mDiff = today.getMonth() - dob.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < dob.getDate())) {
+      years--;
+    }
+    return {
+      date_of_birth: raw,
+      age: Number.isFinite(years) && years >= 0 && years < 130 ? `${years} Years` : ''
+    };
+  }
+  return {
+    date_of_birth: '',
+    age: raw
+  };
+}
+
+function normalizeEntityStructure(rawSubType?: string): string {
+  const s = (rawSubType || '').toLowerCase();
+  if (s.includes('proprietor')) return 'Proprietorship';
+  if (s.includes('llp') || s.includes('limited liability partnership')) return 'LLP';
+  if (s.includes('partnership')) return 'Partnership Firm';
+  if (s.includes('opc') || s.includes('one person')) return 'OPC';
+  if (s.includes('public limited')) return 'Public Limited Company';
+  if (s.includes('private limited') || s.includes('company')) return 'Private Limited Company';
+  if (s.includes('trust') || s.includes('society')) return 'Trust / Society / Other';
+  return rawSubType?.trim() || 'Trust / Society / Other';
+}
+
+function formatRegistrationOrTaxId(params: {
+  cin?: string;
+  regNumber?: string;
+  gstin?: string;
+}): string | null {
+  const parts: string[] = [];
+  if (params.cin?.trim()) parts.push(`CIN/LLPIN/Reg No.: ${params.cin.trim()}`);
+  else if (params.regNumber?.trim()) parts.push(`Registration No.: ${params.regNumber.trim()}`);
+  if (params.gstin?.trim()) parts.push(`GSTIN: ${params.gstin.trim()}`);
+  return parts.length > 0 ? parts.join(' | ') : null;
+}
+
+function buildFirstPartyBlock(rawData: Record<string, any>, fallbackState: string): StructuredPartyBlock {
+  const fp = rawData.firstParty || rawData.landlord || rawData.step1 || {};
+  const rawEntity = String(fp.entityType || fp.ownershipStatus || 'Individual');
+  const isCompany =
+    rawEntity.toLowerCase().includes('company') ||
+    rawEntity.toLowerCase().includes('firm') ||
+    rawEntity.toLowerCase().includes('director') ||
+    rawEntity.toLowerCase().includes('partner') ||
+    rawEntity.toLowerCase().includes('trustee') ||
+    rawEntity.toLowerCase().includes('proprietor') ||
+    rawEntity.toLowerCase().includes('llp');
+
+  const comp = fp.companyDetails || {};
+  const dobSplit = splitDobAndAge(fp.ageOrIncDate || fp.dobOrAge || fp.age || '');
+  const addrDetails =
+    rawData.firstPartyAddressDetails ||
+    rawData.landlordAddressDetails ||
+    fp.addressDetails ||
+    null;
+  const addrStr = fp.address || fp.corporateAddress || rawData.landlord?.address || '';
+  const permanent_address = parseAddressComponents(addrStr, addrDetails);
+  if (!permanent_address.state_or_ut && fallbackState) {
+    permanent_address.state_or_ut = fallbackState;
+  }
+
+  const fullLegalName = isCompany
+    ? fp.signatory || fp.authSignatoryName || fp.corpRepName || fp.name || ''
+    : fp.name || '';
+
+  return {
+    entity_category: isCompany ? 'Company / Firm' : 'Individual',
+    ...(isCompany
+      ? {
+          entity_structure: normalizeEntityStructure(
+            comp.subType || fp.corpSubType || rawEntity
+          ),
+          entity_name: fp.corpCompanyName || fp.name || '',
+          signatory_designation:
+            fp.designation || fp.authSignatoryDesignation || fp.corpDesignation || fp.corpRepDesignation || 'Authorized Signatory',
+          entity_registration_or_tax_id: formatRegistrationOrTaxId({
+            cin: fp.corpCin || fp.corporateRegNumber,
+            regNumber: comp.regNumber,
+            gstin: fp.corpGstin || fp.corporateGstin || comp.gstin
+          })
+        }
+      : {}),
+    full_legal_name: fullLegalName,
+    father_or_husband_name: fp.fatherName || '',
+    date_of_birth: isCompany ? '' : dobSplit.date_of_birth,
+    age: isCompany ? '' : dobSplit.age,
+    email: fp.email || '',
+    mobile: fp.mobile || fp.phone || '',
+    pan_number: fp.pan || '',
+    permanent_address
+  };
+}
+
+function buildSecondPartyBlock(
+  rawData: Record<string, any>,
+  fallbackState: string
+): StructuredPartyBlock | null {
+  if (rawData.isUnilateral === true) {
+    return null;
+  }
+  const sp =
+    rawData.secondParty ||
+    rawData.commercialTenant ||
+    rawData.tenant ||
+    rawData.grantee ||
+    rawData.trade ||
+    null;
+  if (!sp || typeof sp !== 'object') {
+    return null;
+  }
+
+  const rawEntity = String(
+    sp.entityType || sp.constitutionType || sp.constitutionOfBusiness || 'Individual'
+  );
+  const isCompany =
+    Boolean(rawData.commercialTenant || rawData.grantee || rawData.trade) ||
+    rawEntity.toLowerCase().includes('company') ||
+    rawEntity.toLowerCase().includes('firm') ||
+    rawEntity.toLowerCase().includes('llp') ||
+    rawEntity.toLowerCase().includes('proprietor') ||
+    rawEntity.toLowerCase().includes('opc') ||
+    rawEntity.toLowerCase().includes('trust');
+
+  const comp = sp.companyDetails || {};
+  const dobSplit = splitDobAndAge(sp.ageOrIncDate || sp.dobOrAge || sp.age || '');
+  const addrDetails =
+    rawData.secondPartyAddressDetails ||
+    rawData.tenantAddressDetails ||
+    rawData.commercialAddressDetails ||
+    rawData.granteeAddressDetails ||
+    sp.addressDetails ||
+    null;
+  const addrStr = sp.address || sp.officeAddress || '';
+  const permanent_address = parseAddressComponents(addrStr, addrDetails);
+  if (!permanent_address.state_or_ut && fallbackState) {
+    permanent_address.state_or_ut = fallbackState;
+  }
+
+  const fullLegalName = isCompany
+    ? sp.signatory || sp.repName || sp.authorizedPerson || sp.applicantName || sp.name || ''
+    : sp.name || sp.applicantName || '';
+
+  return {
+    entity_category: isCompany ? 'Company / Firm' : 'Individual',
+    ...(isCompany
+      ? {
+          entity_structure: normalizeEntityStructure(
+            comp.subType || sp.constitutionType || sp.constitutionOfBusiness || rawEntity
+          ),
+          entity_name: sp.companyName || sp.businessName || sp.legalBusinessName || sp.name || '',
+          signatory_designation:
+            sp.designation || sp.repDesignation || sp.granteeDesignation || 'Authorized Signatory',
+          entity_registration_or_tax_id: formatRegistrationOrTaxId({
+            cin: sp.cin || sp.granteeCin,
+            regNumber: comp.regNumber,
+            gstin: sp.gstin || sp.granteeGstin || comp.gstin
+          })
+        }
+      : {}),
+    full_legal_name: fullLegalName,
+    father_or_husband_name: sp.fatherName || '',
+    date_of_birth: isCompany ? '' : dobSplit.date_of_birth,
+    age: isCompany ? '' : dobSplit.age,
+    email: sp.email || sp.granteeEmail || '',
+    mobile: sp.mobile || sp.phone || '',
+    pan_number: sp.pan || sp.companyPan || sp.granteePan || '',
+    permanent_address
+  };
+}
+
+function extractTermsResponses(sections: DossierSection[]): Array<{ topic: string; answer: string | boolean }> {
+  const responses: Array<{ topic: string; answer: string | boolean }> = [];
+  const termSections = sections.filter((s) => {
+    const pageStr = String(s.pageNumber ?? '');
+    const titleLower = (s.sectionTitle || '').toLowerCase();
+    return (
+      pageStr === '4' ||
+      pageStr === '3B' ||
+      titleLower.includes('term') ||
+      titleLower.includes('clause') ||
+      titleLower.includes('core') ||
+      titleLower.includes('scope') ||
+      titleLower.includes('operational') ||
+      titleLower.includes('statutory') ||
+      titleLower.includes('property details') ||
+      titleLower.includes('premises')
+    );
+  });
+
+  for (const sec of termSections) {
+    for (const field of sec.fields || []) {
+      const topic = (field.rawLabel || field.label || '').trim();
+      if (!topic) continue;
+      if (field.fieldType === 'checkbox') {
+        responses.push({ topic, answer: Boolean(field.checked) });
+      } else {
+        const val =
+          field.value === undefined || field.value === null
+            ? ''
+            : typeof field.value === 'string'
+            ? field.value.trim()
+            : JSON.stringify(field.value);
+        responses.push({ topic, answer: val });
+      }
+    }
+  }
+  return responses;
+}
+
+export function buildFiveStructuredBlocks(
+  rawData: Record<string, any>,
+  formName: string,
+  state: string,
+  stampDutyAmount: number,
+  sections: DossierSection[],
+  consentProof?: ConsentProofPayload | null
+): StructuredOrderBlocks {
+  const block2 = buildFirstPartyBlock(rawData, state);
+  const block3 = buildSecondPartyBlock(rawData, state);
+
+  const isDeclarationOrAffidavit =
+    /affidavit|declaration/i.test(formName) && !/agreement|lease|contract/i.test(formName);
+
+  const agreementValidityText =
+    typeof rawData.agreementValiditySummary === 'string' && rawData.agreementValiditySummary.trim()
+      ? rawData.agreementValiditySummary.trim()
+      : typeof rawData.documentDetails?.durationMonths === 'string' &&
+        rawData.documentDetails.durationMonths.trim()
+      ? rawData.documentDetails.durationMonths.trim()
+      : typeof rawData.leaseTerms?.leaseTenure === 'string' && rawData.leaseTerms.leaseTenure.trim()
+      ? rawData.leaseTerms.leaseTenure.trim()
+      : typeof rawData.clauses?.agreementValidity === 'string' &&
+        rawData.clauses.agreementValidity.trim()
+      ? rawData.clauses.agreementValidity.trim()
+      : typeof rawData.clauses?.nocDuration === 'string' && rawData.clauses.nocDuration.trim()
+      ? rawData.clauses.nocDuration.trim()
+      : '';
+
+  const confirmedAuthority = Boolean(
+    rawData.signatoryAuthorized ??
+      rawData.leaseTerms?.signatoryAuthorized ??
+      rawData.clauses?.signatoryAuthorized ??
+      rawData.firstParty?.entityAuthConfirmed ??
+      consentProof?.allAccepted ??
+      true
+  );
+
+  const authorityStatement =
+    block2.entity_category === 'Company / Firm'
+      ? 'I confirm that I am duly authorized to sign, declare, and execute this legal document on behalf of the entity/firm.'
+      : 'I confirm that all details provided by me are true and accurate and I voluntarily agree to execute this document under the stated terms.';
+
+  const rawWitnesses = Array.isArray(rawData.witnesses) ? rawData.witnesses : [];
+  const witnesses =
+    rawWitnesses.length > 0
+      ? rawWitnesses.map((w: any) => ({
+          full_name: String(w?.name || ''),
+          father_or_husband_name: String(w?.fatherName || ''),
+          email: String(w?.email || ''),
+          profession: String(w?.profession || ''),
+          residential_address: String(w?.address || ''),
+          mobile: String(w?.mobile || ''),
+          above_18: Boolean(w?.isAbove18)
+        }))
+      : null;
+
+  const verificationPlace =
+    rawData.verificationPlace ||
+    rawData.documentDetails?.exclusivityTerritory ||
+    null;
+
+  const verificationDate =
+    rawData.verificationDate ||
+    (rawData.timestamp ? String(rawData.timestamp).split('T')[0] : null);
+
+  return {
+    block1_document_and_stamp_setup: {
+      document_type: formName,
+      state_or_ut: state,
+      stamp_paper_value: `₹${stampDutyAmount}`,
+      stamp_duty_paid_by: String(
+        rawData.paidBy || rawData.stampCostBorneBy || 'First Party'
+      )
+    },
+    block2_first_party_details: block2,
+    block3_second_party_details: block3,
+    block4_terms_authority_and_inputs: {
+      authority_or_declaration_confirmation: {
+        statement: authorityStatement,
+        confirmed: confirmedAuthority
+      },
+      ...(!isDeclarationOrAffidavit && agreementValidityText
+        ? { agreement_validity: agreementValidityText }
+        : {}),
+      terms_responses: extractTermsResponses(sections),
+      final_terms_agreed: Boolean(
+        consentProof?.allAccepted ?? rawData.declarationsAccepted ?? false
+      )
+    },
+    block5_witness_verification_and_meta: {
+      witnesses,
+      verification_place: verificationPlace,
+      verification_date: verificationDate,
+      submitted_at: String(
+        rawData.timestamp || consentProof?.clientTimestamp || new Date().toISOString()
+      )
+    }
+  };
+}
+
+export interface ProofOfDocumentSection {
+  sectionNumber: 2;
+  sectionName: 'Proof of Document';
+  pageNumber: string;
+  sectionTitle: 'Proof of Document';
+  proofSummary: {
+    documentId: string;
+    draftReferenceId: string;
+    documentType: string;
+    noticeVersion: string;
+    actionEvent: string;
+    allAccepted: boolean;
+    checkboxes: ConsentCheckboxesPayload;
+    checkboxDetails: Array<{
+      id: number;
+      key: string;
+      text: string;
+      checked: boolean;
+      tickStatus: 'Ticked (Checked)' | 'Not Ticked (Unchecked)';
+    }>;
+    clientTimestamp: string;
+    serverTimestampUTC: string;
+    serverTimestampIST: string;
+    ipAddress: string;
+    userAgent: string;
+  };
+  fields: AnnotatedField[];
+}
+
+const PROOF_CHECKBOX_TEXTS: Array<{ id: number; key: keyof ConsentCheckboxesPayload; text: string }> = [
+  {
+    id: 1,
+    key: 'checkbox1',
+    text: 'I have read, scrolled through, and fully agree to the Important Legal Notice & User Indemnity stated in the box above.'
+  },
+  {
+    id: 2,
+    key: 'checkbox2',
+    text: 'Free Will & True Data: I confirm that all personal details (Name, Father/Husband Name, Age, Address, PAN, Contact), witness details, and terms entered by me are 100% true and correct, and I am executing this document out of my own free will without any pressure or fraud.'
+  },
+  {
+    id: 3,
+    key: 'checkbox3',
+    text: 'Sole Responsibility for Stamp Duty & Legal Compliance: I accept that paying the correct State Stamp Duty, notarization, e-Signing, and complying with applicable laws is strictly my own responsibility, and any stamp duty shown on this platform is only an estimate.'
+  },
+  {
+    id: 4,
+    key: 'checkbox4',
+    text: 'Cotrix Tax & Compliance Group Immunity: I expressly agree that Cotrix Tax & Compliance Group acts strictly as an automated technical tool/intermediary under the IT Act, 2000, has not given any legal advice, and has zero role or liability regarding this document.'
+  },
+  {
+    id: 5,
+    key: 'checkbox5',
+    text: 'Full Indemnity: In case of any future dispute, financial loss, penalty, or police/court case arising from this document, Cotrix Tax & Compliance Group and its app/website shall not be involved or held liable, and I take 100% legal and financial responsibility.'
+  }
+];
+
+export function buildProofOfDocumentSection(
+  consentProof: ConsentProofPayload | null | undefined,
+  fallbackOrderId: string,
+  fallbackDocTitle: string
+): ProofOfDocumentSection {
+  const checkboxes: ConsentCheckboxesPayload = consentProof?.checkboxes || {
+    checkbox1: false,
+    checkbox2: false,
+    checkbox3: false,
+    checkbox4: false,
+    checkbox5: false
+  };
+
+  const checkboxDetails = PROOF_CHECKBOX_TEXTS.map((item) => {
+    const checked = Boolean(checkboxes[item.key]);
+    return {
+      id: item.id,
+      key: item.key,
+      text: item.text,
+      checked,
+      tickStatus: (checked ? 'Ticked (Checked)' : 'Not Ticked (Unchecked)') as
+        | 'Ticked (Checked)'
+        | 'Not Ticked (Unchecked)'
+    };
+  });
+
+  const proofSummary = {
+    documentId: consentProof?.documentId || fallbackOrderId,
+    draftReferenceId: consentProof?.draftReferenceId || fallbackOrderId,
+    documentType: consentProof?.documentType || fallbackDocTitle,
+    noticeVersion: consentProof?.noticeVersion || getDefaultNoticeVersion(),
+    actionEvent: consentProof?.actionEvent || 'I Agree & Submit',
+    allAccepted: Boolean(consentProof?.allAccepted),
+    checkboxes,
+    checkboxDetails,
+    clientTimestamp: consentProof?.clientTimestamp || new Date().toISOString(),
+    serverTimestampUTC: consentProof?.serverTimestampUTC || '',
+    serverTimestampIST: consentProof?.serverTimestampIST || '',
+    ipAddress: consentProof?.ipAddress || '',
+    userAgent: consentProof?.userAgent || (typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  };
+
+  const fields: AnnotatedField[] = [
+    fieldEntry('Document ID', proofSummary.documentId, false),
+    fieldEntry('Draft Reference ID', proofSummary.draftReferenceId, false),
+    fieldEntry('Document Type', proofSummary.documentType, false),
+    fieldEntry('Notice Version', proofSummary.noticeVersion, false),
+    fieldEntry('Action Event', proofSummary.actionEvent, false),
+    checkboxEntry('All 5 Legal Declarations Accepted', proofSummary.allAccepted, false),
+    ...checkboxDetails.map((cb) => checkboxEntry(`Declaration Checkbox #${cb.id}: ${cb.text}`, cb.checked, false)),
+    fieldEntry('Client Timestamp (ISO)', proofSummary.clientTimestamp, false),
+    fieldEntry('Server Timestamp (UTC)', proofSummary.serverTimestampUTC, true),
+    fieldEntry('Server Timestamp (IST)', proofSummary.serverTimestampIST, true),
+    fieldEntry('Client IP Address', proofSummary.ipAddress, true),
+    fieldEntry('User Agent', proofSummary.userAgent, true)
+  ];
+
+  return {
+    sectionNumber: 2,
+    sectionName: 'Proof of Document',
+    pageNumber: 'Proof',
+    sectionTitle: 'Proof of Document',
+    proofSummary,
+    fields
+  };
 }
 
 /**
  * Builds the comprehensive payload containing:
- * - Top-level submissionOverview (requestType, mainCategory, subCategory, availableCategories, exact date & time)
- * - Direct indexable fields for Website 2 dashboard (clientName, clientPhone, clientEmail, formName, category, etc.)
+ * - Clean 5 structured blocks (`block1_document_and_stamp_setup` .. `block5_witness_verification_and_meta`)
+ * - Explicit 2-section division (`documentSections`: "Main Document" + "Proof of Document")
+ * - Top-level submissionOverview & direct indexable fields for Website 2 dashboard
  * - Annotated page-by-page sections (mandatory + optional filled/unfilled markers)
- * - Real uploadedDocuments (with base64 dataUrl) and auto-extracted photoUrl
- * - Zero-knowledge encrypted ciphertext (encryptedPayload) & digital HMAC signature
- * - Complete original legalData & registrationData & raw_payload
+ * - Real uploadedDocuments (with base64 dataUrl) and consentProof
  */
 export function buildWebsiteBPayload(
   result: EncryptedSubmissionResult,
@@ -475,11 +1141,11 @@ export function buildWebsiteBPayload(
   const stampDutyAmount =
     Number(
       rawData.stampDutyAmount ??
-      rawData.pricing?.stamp ??
-      rawData.pricing?.effectiveStamp ??
-      rawData.stampDuty ??
-      metadata.totalPrice ??
-      500
+        rawData.pricing?.stamp ??
+        rawData.pricing?.effectiveStamp ??
+        rawData.stampDuty ??
+        metadata.totalPrice ??
+        500
     ) || 500;
 
   const orderId =
@@ -516,10 +1182,45 @@ export function buildWebsiteBPayload(
     documentTitle: formName,
     submittedDate: fallbackDateTime.submittedDate,
     submittedTime: fallbackDateTime.submittedTime,
-    submittedTimestampISO: result.timestamp || metadata.timestamp || fallbackDateTime.submittedTimestampISO
+    submittedTimestampISO:
+      result.timestamp || metadata.timestamp || fallbackDateTime.submittedTimestampISO
   };
 
-  const sections: DossierSection[] = Array.isArray(rawData.sections) ? rawData.sections : [];
+  const mainDocumentSteps: DossierSection[] = Array.isArray(rawData.sections)
+    ? rawData.sections
+    : [];
+
+  const consentProof: ConsentProofPayload | null = rawData.consentProof || null;
+
+  const structuredBlocks = buildFiveStructuredBlocks(
+    rawData,
+    formName,
+    state,
+    stampDutyAmount,
+    mainDocumentSteps,
+    consentProof
+  );
+
+  const proofSection = buildProofOfDocumentSection(consentProof, orderId, formName);
+
+  const documentSections = [
+    {
+      sectionNumber: 1,
+      sectionName: 'Main Document',
+      blocks: structuredBlocks,
+      steps: mainDocumentSteps
+    },
+    proofSection
+  ];
+
+  const allAnnotatedSections: DossierSection[] = [
+    ...mainDocumentSteps,
+    {
+      pageNumber: proofSection.pageNumber,
+      sectionTitle: proofSection.sectionTitle,
+      fields: proofSection.fields
+    }
+  ];
 
   const party1Obj = rawData.party1 || {
     fullName:
@@ -551,76 +1252,57 @@ export function buildWebsiteBPayload(
       rawData.landlord?.pan ||
       rawData.step1?.pan ||
       rawData.panNumber ||
-      '',
-    aadhaar:
-      rawData.firstParty?.aadhaar ||
-      rawData.landlord?.aadhaar ||
-      rawData.step1?.aadhaar ||
-      rawData.step1?.aadhaarNumber ||
-      '',
-    aadhaarLast4:
-      rawData.firstParty?.aadhaar ||
-      rawData.landlord?.aadhaar ||
-      rawData.step1?.aadhaar ||
-      rawData.step1?.aadhaarNumber ||
       ''
   };
 
-  const party2Obj = rawData.party2 || (rawData.secondParty || rawData.tenant || rawData.grantee || rawData.commercialTenant
-    ? {
-        fullName:
-          rawData.secondParty?.name ||
-          rawData.tenant?.name ||
-          rawData.commercialTenant?.companyName ||
-          rawData.grantee?.businessName ||
-          rawData.grantee?.applicantName ||
-          '',
-        phone:
-          rawData.secondParty?.mobile ||
-          rawData.tenant?.mobile ||
-          rawData.secondParty?.phone ||
-          '',
-        email:
-          rawData.secondParty?.email ||
-          rawData.tenant?.email ||
-          '',
-        address:
-          rawData.secondParty?.address ||
-          rawData.tenant?.address ||
-          rawData.commercialTenant?.officeAddress ||
-          '',
-        pan:
-          rawData.secondParty?.pan ||
-          rawData.tenant?.pan ||
-          rawData.commercialTenant?.companyPan ||
-          rawData.grantee?.pan ||
-          '',
-        aadhaar:
-          rawData.secondParty?.aadhaar ||
-          rawData.tenant?.aadhaar ||
-          rawData.grantee?.aadhaar ||
-          '',
-        aadhaarLast4:
-          rawData.secondParty?.aadhaar ||
-          rawData.tenant?.aadhaar ||
-          rawData.grantee?.aadhaar ||
-          ''
-      }
-    : undefined);
+  const party2Obj =
+    rawData.isUnilateral === true
+      ? null
+      : rawData.party2 ||
+        (rawData.secondParty || rawData.tenant || rawData.grantee || rawData.commercialTenant
+          ? {
+              fullName:
+                rawData.secondParty?.name ||
+                rawData.tenant?.name ||
+                rawData.commercialTenant?.companyName ||
+                rawData.grantee?.businessName ||
+                rawData.grantee?.applicantName ||
+                '',
+              phone:
+                rawData.secondParty?.mobile ||
+                rawData.tenant?.mobile ||
+                rawData.secondParty?.phone ||
+                '',
+              email: rawData.secondParty?.email || rawData.tenant?.email || '',
+              address:
+                rawData.secondParty?.address ||
+                rawData.tenant?.address ||
+                rawData.commercialTenant?.officeAddress ||
+                '',
+              pan:
+                rawData.secondParty?.pan ||
+                rawData.tenant?.pan ||
+                rawData.commercialTenant?.companyPan ||
+                rawData.grantee?.pan ||
+                ''
+            }
+          : null);
 
   const normalizedLegalData = {
     documentTitle: formName,
     state,
     submissionOverview,
-    sections,
+    ...structuredBlocks,
+    structuredBlocks,
+    documentSections,
+    sections: allAnnotatedSections,
     uploadedDocuments,
     party1: party1Obj,
-    ...(party2Obj ? { party2: party2Obj } : {}),
+    party2: party2Obj,
     ...rawData
   };
 
   return {
-    // Top-level structured header for Website 2 instant display
     submissionOverview,
     submittedDate: submissionOverview.submittedDate,
     submittedTime: submissionOverview.submittedTime,
@@ -628,7 +1310,6 @@ export function buildWebsiteBPayload(
     mainCategory: submissionOverview.mainCategory,
     subCategory: submissionOverview.subCategory,
 
-    // Top-level direct identifiers for Website 2 dashboard & orders table
     clientName,
     client_name: clientName,
     clientPhone: clientPhone || 'Not Provided',
@@ -643,6 +1324,17 @@ export function buildWebsiteBPayload(
     stampDutyAmount,
     stampDutyValue: stampDutyAmount,
     stamp_duty_value: stampDutyAmount,
+    ...(rawData.business_structure || rawData.documentDetails?.business_structure
+      ? {
+          business_structure:
+            rawData.business_structure || rawData.documentDetails?.business_structure,
+          applicable_stamp_duty_up:
+            rawData.applicable_stamp_duty_up ||
+            rawData.documentDetails?.applicable_stamp_duty_up,
+          agreement_nature:
+            rawData.agreement_nature || rawData.documentDetails?.agreement_nature
+        }
+      : {}),
     totalPrice: metadata.totalPrice,
     orderId,
     referenceCode: orderId,
@@ -650,16 +1342,15 @@ export function buildWebsiteBPayload(
     photoUrl,
     photo_url: photoUrl,
 
-    // Annotated page-by-page breakdown and real uploaded documents
-    sections,
+    // Clean 5-Block Output + 2-Section (Main Document & Proof of Document) structure
+    ...structuredBlocks,
+    structuredBlocks,
+    documentSections,
+    sections: allAnnotatedSections,
     uploadedDocuments,
 
-    // Zero-knowledge encryption fields
-    encryptedPayload: result.encryptedPayload,
-    signature: result.signature,
     timestamp: result.timestamp || metadata.timestamp || new Date().toISOString(),
 
-    // Complete form datasets (camelCase required by Website 2 + snake_case aliases)
     legalData: normalizedLegalData,
     registrationData: normalizedLegalData,
     legal_data: normalizedLegalData,
@@ -667,7 +1358,7 @@ export function buildWebsiteBPayload(
     formData: rawData,
     raw_payload: rawData,
 
-    // Metadata & audit
+    ...(consentProof ? { consentProof } : {}),
     metadata: {
       orderId,
       formName,
@@ -687,12 +1378,9 @@ export function buildWebsiteBPayload(
 }
 
 /**
- * Sends the encrypted ciphertext and complete form payload directly via a POST request
- * to Website 2 (https://2nd-bew.vercel.app/api/receive-order).
- * - Always uses method: 'POST'
- * - Sends CORS-compliant headers for direct browser fetch
- * - Falls back to server-side relay (/api/website-b/relay, method: 'POST') ONLY if direct fetch fails
- * - Never creates duplicate orders when direct POST succeeds
+ * Sends the structured order & proof payload to Website A's backend relay (/api/website-b/relay),
+ * which performs single-pass AES-256 encryption (PUBLIC_KEY) and HMAC-SHA256 signing (WEBSITE_SECRET_KEY)
+ * strictly on the server before forwarding to Website B.
  */
 export async function postEncryptedPayloadToWebsiteB(
   result: EncryptedSubmissionResult,
@@ -702,50 +1390,8 @@ export async function postEncryptedPayloadToWebsiteB(
   const payloadObject = buildWebsiteBPayload(result, metadata, explicitFormData);
   const postBody = JSON.stringify(payloadObject);
 
-  let syncStatus: 'synced' | 'failed' = 'failed';
-  let syncMessage = '';
   let syncError: string | undefined = undefined;
 
-  // 1. Direct fetch() to Website 2 using method: 'POST' and CORS-compliant headers
-  try {
-    const directRes = await fetch(WEBSITE_B_API_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'website_secret_key': SUBMISSION_HMAC_SECRET,
-        'x-hmac-signature': result.signature,
-        'x-submission-signature': result.signature
-      },
-      body: postBody,
-      mode: 'cors'
-    });
-
-    if (directRes.ok) {
-      syncStatus = 'synced';
-      syncMessage = 'Data synced to Server B successfully!';
-      showToast('Data synced to Server B successfully!', 'success', 5000);
-      return {
-        success: true,
-        deliveredDirect: true,
-        status: syncStatus,
-        message: syncMessage,
-        endpoint: WEBSITE_B_API_ENDPOINT
-      };
-    } else {
-      let serverErrorBody = '';
-      try {
-        const text = await directRes.text();
-        serverErrorBody = text.slice(0, 100);
-      } catch {}
-      syncError = `HTTP ${directRes.status} ${directRes.statusText || 'Error'}${
-        serverErrorBody ? ' - ' + serverErrorBody : ''
-      }`;
-    }
-  } catch (networkErr: any) {
-    syncError = networkErr?.message || 'Direct browser connection issue';
-  }
-
-  // 2. Fallback: Server-side relay via method: 'POST' (/api/website-b/relay) if direct browser fetch failed
   try {
     const relayRes = await fetch('/api/website-b/relay', {
       method: 'POST',
@@ -755,110 +1401,189 @@ export async function postEncryptedPayloadToWebsiteB(
       body: postBody
     });
 
-    if (relayRes.ok) {
-      const relayData = await relayRes.json().catch(() => null);
-      if (relayData?.success || relayData?.deliveredToWebsiteB) {
-        syncStatus = 'synced';
-        syncMessage = 'Data synced to Server B successfully!';
-        syncError = undefined;
-        showToast('Data synced to Server B successfully!', 'success', 5000);
-      }
-    } else if (!syncError) {
-      syncError = `Relay HTTP ${relayRes.status}`;
+    const relayData = await relayRes.json().catch(() => null);
+    if (relayRes.ok && (relayData?.success || relayData?.deliveredToWebsiteB)) {
+      const committed = await commitGlobalDocumentId(payloadObject.orderId);
+      return {
+        success: true,
+        deliveredDirect: false,
+        status: 'synced',
+        message: 'Document delivered successfully.',
+        endpoint: WEBSITE_B_API_ENDPOINT,
+        committedOrderId: committed?.orderId || payloadObject.orderId
+      };
     }
+
+    syncError =
+      relayData?.error ||
+      `HTTP ${relayRes.status} ${relayRes.statusText || 'Error'}`;
   } catch (relayErr: any) {
-    console.warn('[Website B Relay Notice]:', relayErr);
+    syncError = relayErr?.message || 'Unable to reach order relay server';
   }
 
-  if (syncStatus !== 'synced') {
-    const errName = syncError || 'Website B unreachable';
-    syncMessage = `Sync Failed: [${errName}]`;
-    showToast(`Sync Failed: [${errName}]`, 'error', 7000);
-  }
+  const errName = syncError || 'Website B unreachable';
+  console.warn('[Website B Delivery Pending / Not Counted]:', errName);
 
   return {
-    success: syncStatus === 'synced',
-    deliveredDirect: syncStatus === 'synced',
-    status: syncStatus,
-    message: syncMessage,
+    success: false,
+    deliveredDirect: false,
+    status: 'failed',
+    message: `Sync Failed: [${errName}]`,
     error: syncError,
     endpoint: WEBSITE_B_API_ENDPOINT
   };
 }
 
 /**
- * Decryption helper for Website B's private server.
- * Uses the private secret key (DECRYPT_PASSPHRASE) to verify the HMAC signature
- * and decrypt the AES-256 ciphertext back into the original plain JSON object.
- */
-export function decryptWebsiteBPayload(
-  encryptedPayload: string,
-  signature: string,
-  secretKey = PUBLIC_ENCRYPTION_KEY,
-  hmacSecret = SUBMISSION_HMAC_SECRET
-): { isValid: boolean; data: any; error?: string } {
-  try {
-    // 1. Verify HMAC signature to ensure authenticity & tamper prevention
-    const calculatedSig = CryptoJS.HmacSHA256(encryptedPayload, hmacSecret).toString(CryptoJS.enc.Hex);
-    if (calculatedSig !== signature) {
-      return {
-        isValid: false,
-        data: null,
-        error: 'Invalid HMAC signature! Data has been modified or tampered with.'
-      };
-    }
-
-    // 2. Decrypt AES-256 ciphertext
-    const decryptedBytes = CryptoJS.AES.decrypt(encryptedPayload, secretKey);
-    const decryptedJson = decryptedBytes.toString(CryptoJS.enc.Utf8);
-    if (!decryptedJson) {
-      return {
-        isValid: false,
-        data: null,
-        error: 'Failed to decrypt payload. Invalid decryption passphrase.'
-      };
-    }
-
-    const data = JSON.parse(decryptedJson);
-    return {
-      isValid: true,
-      data
-    };
-  } catch (err: any) {
-    return {
-      isValid: false,
-      data: null,
-      error: err?.message || 'Decryption failed'
-    };
-  }
-}
-
-/**
- * Plays a pleasant, subtle confirmation sound using Web Audio API
+ * Plays a crisp, Google Pay-style harmonic confirmation chime using Web Audio API.
  */
 export function playConfirmationChime() {
   try {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
-    
-    // Smooth dual chime chord (C5 -> E5 -> G5)
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, idx) => {
+
+    const notes = [
+      { freq: 659.25, delay: 0, dur: 0.28, vol: 0.16 },
+      { freq: 987.77, delay: 0.085, dur: 0.34, vol: 0.18 },
+      { freq: 1318.51, delay: 0.17, dur: 0.55, vol: 0.2 }
+    ];
+
+    notes.forEach(({ freq, delay, dur, vol }) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+      const start = ctx.currentTime + delay;
+      osc.frequency.setValueAtTime(freq, start);
 
-      gain.gain.setValueAtTime(0, ctx.currentTime + idx * 0.08);
-      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + idx * 0.08 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.45);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + dur);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start(ctx.currentTime + idx * 0.08);
-      osc.stop(ctx.currentTime + idx * 0.08 + 0.5);
+      osc.start(start);
+      osc.stop(start + dur + 0.04);
     });
   } catch {}
+}
+
+export interface ConsentCheckboxesPayload {
+  checkbox1: boolean;
+  checkbox2: boolean;
+  checkbox3: boolean;
+  checkbox4: boolean;
+  checkbox5: boolean;
+}
+
+export interface ConsentContextMetadata {
+  documentId?: string;
+  documentType?: string;
+  draftReferenceId?: string;
+}
+
+export interface ConsentServerMetadata {
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+}
+
+export interface ConsentProofPayload {
+  checkboxes: ConsentCheckboxesPayload;
+  allAccepted: boolean;
+  noticeVersion: string;
+  actionEvent: 'I Agree & Submit';
+  clientTimestamp: string;
+  userAgent: string;
+  documentId?: string;
+  draftReferenceId?: string;
+  documentType?: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+}
+
+export function getDefaultNoticeVersion(): string {
+  const envVer =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as any).env?.VITE_NOTICE_VERSION ||
+        (import.meta as any).env?.NOTICE_VERSION
+      : '';
+  return typeof envVer === 'string' && envVer.trim() ? envVer.trim() : 'v1.0';
+}
+
+export async function fetchConsentNoticeConfig(): Promise<{
+  noticeVersion: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+}> {
+  const fallback = getDefaultNoticeVersion();
+  try {
+    const res = await fetch('/api/consent/config', {
+      method: 'GET',
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        noticeVersion:
+          typeof data?.noticeVersion === 'string' && data.noticeVersion.trim()
+            ? data.noticeVersion.trim()
+            : fallback,
+        ...(typeof data?.serverTimestampUTC === 'string'
+          ? { serverTimestampUTC: data.serverTimestampUTC }
+          : {}),
+        ...(typeof data?.serverTimestampIST === 'string'
+          ? { serverTimestampIST: data.serverTimestampIST }
+          : {}),
+        ...(typeof data?.ipAddress === 'string' ? { ipAddress: data.ipAddress } : {})
+      };
+    }
+  } catch {
+    // Fallback to default notice version
+  }
+  return { noticeVersion: fallback };
+}
+
+export async function fetchConsentNoticeVersion(): Promise<string> {
+  const cfg = await fetchConsentNoticeConfig();
+  return cfg.noticeVersion;
+}
+
+/**
+ * Builds the `consentProof` object attached inside the primary order payload
+ * before encrypting once with PUBLIC_KEY and sending to Website B.
+ */
+export function buildConsentProof(
+  declarations: boolean[],
+  noticeVersion: string,
+  context?: ConsentContextMetadata,
+  serverMeta?: ConsentServerMetadata
+): ConsentProofPayload {
+  const checkbox1 = Boolean(declarations[0]);
+  const checkbox2 = Boolean(declarations[1]);
+  const checkbox3 = Boolean(declarations[2]);
+  const checkbox4 = Boolean(declarations[3]);
+  const checkbox5 = Boolean(declarations[4]);
+
+  return {
+    checkboxes: { checkbox1, checkbox2, checkbox3, checkbox4, checkbox5 },
+    allAccepted: checkbox1 && checkbox2 && checkbox3 && checkbox4 && checkbox5,
+    noticeVersion: noticeVersion || getDefaultNoticeVersion(),
+    actionEvent: 'I Agree & Submit',
+    clientTimestamp: new Date().toISOString(),
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+    ...(context?.documentId ? { documentId: context.documentId } : {}),
+    ...(context?.draftReferenceId ? { draftReferenceId: context.draftReferenceId } : {}),
+    ...(context?.documentType ? { documentType: context.documentType } : {}),
+    ...(serverMeta?.serverTimestampUTC
+      ? { serverTimestampUTC: serverMeta.serverTimestampUTC }
+      : {}),
+    ...(serverMeta?.serverTimestampIST
+      ? { serverTimestampIST: serverMeta.serverTimestampIST }
+      : {}),
+    ...(serverMeta?.ipAddress ? { ipAddress: serverMeta.ipAddress } : {})
+  };
 }

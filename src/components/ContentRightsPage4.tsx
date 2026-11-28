@@ -364,14 +364,19 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
             <span>Full ownership forever (Buyer becomes the owner)</span>
           </label>
 
-          <label className={optionCardClass(value.rightsGrantedType === 'exclusive_timed', '', true)}>
-            <input
-              type="radio"
-              name="rightsGrantedType"
-              checked={value.rightsGrantedType === 'exclusive_timed'}
-              onChange={() => update('rightsGrantedType', 'exclusive_timed')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.rightsGrantedType === 'exclusive_timed'}
+            tabIndex={0}
+            onClick={() => update('rightsGrantedType', 'exclusive_timed')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('rightsGrantedType', 'exclusive_timed');
+              }
+            }}
+            className={optionCardClass(value.rightsGrantedType === 'exclusive_timed', '', true)}
+          >
             <CircleIndicator checked={value.rightsGrantedType === 'exclusive_timed'} className="mt-0.5" />
             <span className="leading-relaxed">
               Only buyer can use it for
@@ -405,7 +410,7 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
               />
               time (Exclusive)
             </span>
-          </label>
+          </div>
 
           <label className={optionCardClass(value.rightsGrantedType === 'non_exclusive')}>
             <input
@@ -521,14 +526,19 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
                 <span>Immediately on delivery</span>
               </label>
 
-              <label className={optionCardClass(value.paymentClearedWhen === 'within', '', true)}>
-                <input
-                  type="radio"
-                  name="paymentClearedWhen"
-                  checked={value.paymentClearedWhen === 'within'}
-                  onChange={() => update('paymentClearedWhen', 'within')}
-                  className="sr-only"
-                />
+              <div
+                role="radio"
+                aria-checked={value.paymentClearedWhen === 'within'}
+                tabIndex={0}
+                onClick={() => update('paymentClearedWhen', 'within')}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    update('paymentClearedWhen', 'within');
+                  }
+                }}
+                className={optionCardClass(value.paymentClearedWhen === 'within', '', true)}
+              >
                 <CircleIndicator checked={value.paymentClearedWhen === 'within'} className="mt-0.5" />
                 <span className="leading-relaxed">
                   Within
@@ -562,7 +572,7 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
                   />
                   of delivery
                 </span>
-              </label>
+              </div>
 
               <label className={optionCardClass(value.paymentClearedWhen === 'custom')}>
                 <input
@@ -1016,14 +1026,19 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
             <span>7 days notice</span>
           </label>
 
-          <label className={optionCardClass(value.terminationNoticeType === 'custom', '', true)}>
-            <input
-              type="radio"
-              name="terminationNoticeType"
-              checked={value.terminationNoticeType === 'custom'}
-              onChange={() => update('terminationNoticeType', 'custom')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.terminationNoticeType === 'custom'}
+            tabIndex={0}
+            onClick={() => update('terminationNoticeType', 'custom')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('terminationNoticeType', 'custom');
+              }
+            }}
+            className={optionCardClass(value.terminationNoticeType === 'custom', '', true)}
+          >
             <CircleIndicator checked={value.terminationNoticeType === 'custom'} className="mt-0.5" />
             <span className="leading-relaxed">
               <WhiteSelect
@@ -1056,7 +1071,7 @@ export const ContentRightsPage4: React.FC<ContentRightsPage4Props> = ({
               />
               notice
             </span>
-          </label>
+          </div>
         </div>
       </div>
     </div>

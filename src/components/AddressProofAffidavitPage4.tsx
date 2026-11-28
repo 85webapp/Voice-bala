@@ -206,19 +206,18 @@ export const AddressProofAffidavitPage4: React.FC<AddressProofAffidavitPage4Prop
 
   // Seed step-by-step address from First Party permanent address unless user already edited it
   const wrongStepExternalSeed = useMemo(() => {
-    if (wrongStepEdited && value.wrongAddressStepDetails) {
-      return value.wrongAddressStepDetails;
+    if (wrongStepEdited) {
+      return null;
     }
     return value.wrongAddressStepDetails || firstPartyAddressDetails;
-    // Only re-seed when switching into step_by_step or when First Party address updates before edit
-  }, [value.wrongAddressMode, wrongStepEdited, firstPartyAddressDetails]);
+  }, [value.wrongAddressMode, wrongStepEdited, firstPartyAddressDetails, value.wrongAddressStepDetails]);
 
   const correctStepExternalSeed = useMemo(() => {
-    if (correctStepEdited && value.correctAddressStepDetails) {
-      return value.correctAddressStepDetails;
+    if (correctStepEdited) {
+      return null;
     }
     return value.correctAddressStepDetails || firstPartyAddressDetails;
-  }, [value.correctAddressMode, correctStepEdited, firstPartyAddressDetails]);
+  }, [value.correctAddressMode, correctStepEdited, firstPartyAddressDetails, value.correctAddressStepDetails]);
 
   return (
     <div className="space-y-6">
@@ -296,7 +295,10 @@ export const AddressProofAffidavitPage4: React.FC<AddressProofAffidavitPage4Prop
               type="radio"
               name="wrongAddressMode"
               checked={value.wrongAddressMode === 'step_by_step'}
-              onChange={() => update('wrongAddressMode', 'step_by_step')}
+              onChange={() => {
+                setWrongStepEdited(false);
+                update('wrongAddressMode', 'step_by_step');
+              }}
               className="sr-only"
             />
             <CircleIndicator checked={value.wrongAddressMode === 'step_by_step'} />
@@ -338,12 +340,7 @@ export const AddressProofAffidavitPage4: React.FC<AddressProofAffidavitPage4Prop
               externalDetails={wrongStepExternalSeed}
               onChangeAddress={(fullAddr, details) => {
                 if (details) {
-                  const isDifferentFromParty =
-                    !firstPartyAddressDetails ||
-                    fullAddr !== firstPartyAddressDetails.fullAddressString;
-                  if (isDifferentFromParty) {
-                    setWrongStepEdited(true);
-                  }
+                  setWrongStepEdited(true);
                 }
                 onChange({
                   ...value,
@@ -372,7 +369,10 @@ export const AddressProofAffidavitPage4: React.FC<AddressProofAffidavitPage4Prop
               type="radio"
               name="correctAddressMode"
               checked={value.correctAddressMode === 'step_by_step'}
-              onChange={() => update('correctAddressMode', 'step_by_step')}
+              onChange={() => {
+                setCorrectStepEdited(false);
+                update('correctAddressMode', 'step_by_step');
+              }}
               className="sr-only"
             />
             <CircleIndicator checked={value.correctAddressMode === 'step_by_step'} />
@@ -414,12 +414,7 @@ export const AddressProofAffidavitPage4: React.FC<AddressProofAffidavitPage4Prop
               externalDetails={correctStepExternalSeed}
               onChangeAddress={(fullAddr, details) => {
                 if (details) {
-                  const isDifferentFromParty =
-                    !firstPartyAddressDetails ||
-                    fullAddr !== firstPartyAddressDetails.fullAddressString;
-                  if (isDifferentFromParty) {
-                    setCorrectStepEdited(true);
-                  }
+                  setCorrectStepEdited(true);
                 }
                 onChange({
                   ...value,

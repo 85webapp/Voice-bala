@@ -493,14 +493,19 @@ export const FreelancerServicePage4: React.FC<FreelancerServicePage4Props> = ({
               <span>When work is delivered.</span>
             </label>
 
-            <label className={optionCardClass(value.paymentWhenType === 'within', '', true)}>
-              <input
-                type="radio"
-                name="flPaymentWhen"
-                checked={value.paymentWhenType === 'within'}
-                onChange={() => update('paymentWhenType', 'within')}
-                className="sr-only"
-              />
+            <div
+              role="radio"
+              aria-checked={value.paymentWhenType === 'within'}
+              tabIndex={0}
+              onClick={() => update('paymentWhenType', 'within')}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  update('paymentWhenType', 'within');
+                }
+              }}
+              className={optionCardClass(value.paymentWhenType === 'within', '', true)}
+            >
               <CircleIndicator checked={value.paymentWhenType === 'within'} className="mt-0.5" />
               <span className="leading-relaxed">
                 Within
@@ -536,7 +541,7 @@ export const FreelancerServicePage4: React.FC<FreelancerServicePage4Props> = ({
                 />
                 of getting the bill.
               </span>
-            </label>
+            </div>
           </div>
         </div>
 
@@ -762,14 +767,19 @@ export const FreelancerServicePage4: React.FC<FreelancerServicePage4Props> = ({
               <span>Cannot stop early.</span>
             </label>
 
-            <label className={optionCardClass(value.cancelNoticeType === 'notice', '', true)}>
-              <input
-                type="radio"
-                name="flCancelNotice"
-                checked={value.cancelNoticeType === 'notice'}
-                onChange={() => update('cancelNoticeType', 'notice')}
-                className="sr-only"
-              />
+            <div
+              role="radio"
+              aria-checked={value.cancelNoticeType === 'notice'}
+              tabIndex={0}
+              onClick={() => update('cancelNoticeType', 'notice')}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  update('cancelNoticeType', 'notice');
+                }
+              }}
+              className={optionCardClass(value.cancelNoticeType === 'notice', '', true)}
+            >
               <CircleIndicator checked={value.cancelNoticeType === 'notice'} className="mt-0.5" />
               <span className="leading-relaxed">
                 <WhiteSelect
@@ -804,7 +814,7 @@ export const FreelancerServicePage4: React.FC<FreelancerServicePage4Props> = ({
                 />
                 notice.
               </span>
-            </label>
+            </div>
           </div>
         </div>
 

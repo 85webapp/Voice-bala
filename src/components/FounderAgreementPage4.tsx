@@ -91,8 +91,86 @@ export const FOUNDER_BIG_DECISION_OPTIONS = [
   "Major business changes, partnerships, or selling key assets need both founders' consent."
 ];
 
+export const FOUNDER_BUSINESS_TYPE_ITEMS = [
+  {
+    value: 'Pre-Incorporation / Startup Idea (Not Registered Yet)',
+    stampDutyDisplay: '₹100',
+    stampDutyValue: 100,
+    business_structure: 'Pre-Incorporation / Pvt Ltd Internal Agreement',
+    applicable_stamp_duty_up: 'Rs. 100',
+    agreement_nature:
+      'General Founder Agreement (Promise of future equity allocation, no immediate share transfer)'
+  },
+  {
+    value: 'Limited Liability Partnership (LLP)',
+    stampDutyDisplay: '₹750',
+    stampDutyValue: 750,
+    business_structure: 'Limited Liability Partnership (LLP)',
+    applicable_stamp_duty_up: 'Rs. 750',
+    agreement_nature: 'LLP Founders Agreement'
+  },
+  {
+    value: 'Partnership Firm',
+    stampDutyDisplay: '₹750',
+    stampDutyValue: 750,
+    business_structure: 'Partnership Firm',
+    applicable_stamp_duty_up: 'Rs. 750',
+    agreement_nature: 'Partnership Deed / Co-Founder Agreement'
+  },
+  {
+    value: 'Private Limited Company (Pvt Ltd)',
+    stampDutyDisplay: '₹100',
+    stampDutyValue: 100,
+    business_structure: 'Pre-Incorporation / Pvt Ltd Internal Agreement',
+    applicable_stamp_duty_up: 'Rs. 100',
+    agreement_nature:
+      'General Founder Agreement (Promise of future equity allocation, no immediate share transfer)'
+  }
+] as const;
+
+export type FounderBusinessTypeOption =
+  (typeof FOUNDER_BUSINESS_TYPE_ITEMS)[number]['value'];
+
+export const FOUNDER_BUSINESS_TYPE_OPTIONS: readonly FounderBusinessTypeOption[] =
+  FOUNDER_BUSINESS_TYPE_ITEMS.map((item) => item.value);
+
+export interface FounderBusinessTypeMetadata {
+  business_structure: string;
+  applicable_stamp_duty_up: string;
+  agreement_nature: string;
+  stampDutyValue: number;
+  stampDutyDisplay: string;
+}
+
+export function getFounderBusinessTypeMetadata(
+  businessType: string
+): FounderBusinessTypeMetadata {
+  const matched = FOUNDER_BUSINESS_TYPE_ITEMS.find(
+    (item) => item.value === businessType
+  );
+  if (matched) {
+    return {
+      business_structure: matched.business_structure,
+      applicable_stamp_duty_up: matched.applicable_stamp_duty_up,
+      agreement_nature: matched.agreement_nature,
+      stampDutyValue: matched.stampDutyValue,
+      stampDutyDisplay: matched.stampDutyDisplay
+    };
+  }
+  return {
+    business_structure: '',
+    applicable_stamp_duty_up: '',
+    agreement_nature: '',
+    stampDutyValue: 100,
+    stampDutyDisplay: '₹100'
+  };
+}
+
 export interface FounderAgreementDetails {
-  // 1. Business Name & Project Details
+  // 1. Business Type & Stamp Duty
+  businessType: '' | FounderBusinessTypeOption;
+
+  // 2. Business Name & Project Details
   nameRegisteredStatus: '' | (typeof FOUNDER_NAME_STATUS_OPTIONS)[number];
   businessProjectName: string;
   businessProjectDetails: string;
@@ -218,6 +296,7 @@ export const FOUNDER_NOTICE_OPTIONS = [
 const NUMBERS_1_TO_31 = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
 export const DEFAULT_FOUNDER_AGREEMENT_DETAILS: FounderAgreementDetails = {
+  businessType: '',
   nameRegisteredStatus: '',
   businessProjectName: '',
   businessProjectDetails: '',
@@ -372,6 +451,9 @@ function validateSplitAllocation(
 export function validateFounderAgreementPage4(
   details: FounderAgreementDetails
 ): string | null {
+  if (!details.businessType) {
+    return 'Please select your Business Type under Business Type & Stamp Duty.';
+  }
   if (!details.nameRegisteredStatus) {
     return 'Please select Name & Registered Status under Business Name & Project Details.';
   }
@@ -791,14 +873,78 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
   const isNameNotFinalized =
     value.nameRegisteredStatus === 'Not finalized yet — will decide the name later';
 
+  const selectedBusinessMeta = value.businessType
+    ? getFounderBusinessTypeMetadata(value.businessType)
+    : null;
+
   return (
     <div className="space-y-6">
-      {/* 1. Business Name & Project Details */}
-      <div className="space-y-4">
+      {/* 1. Business Type & Stamp Duty */}
+      <div className="space-y-3">
         <TopicHeader
           number={1}
+          title="Business Type & Stamp Duty"
+          question="Select your business type (applicable UP Stamp Duty is shown alongside each option):"
+          required
+        />
+
+        <div className="grid grid-cols-1 gap-2">
+          {FOUNDER_BUSINESS_TYPE_ITEMS.map((item) => {
+            const isSelected = value.businessType === item.value;
+            return (
+              <label
+                key={item.value}
+                className={`${optionCardClass(isSelected)} justify-between gap-3`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <input
+                    type="radio"
+                    name="founderBusinessType"
+                    checked={isSelected}
+                    onChange={() => update('businessType', item.value)}
+                    className="sr-only"
+                  />
+                  <CircleIndicator checked={isSelected} />
+                  <span className="leading-snug">{item.value}</span>
+                </div>
+                <span
+                  className={`shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border ${
+                    item.stampDutyValue === 750
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  UP Stamp Duty: {item.stampDutyDisplay}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        {selectedBusinessMeta && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-slate-800 space-y-1 animate-fadeIn">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-bold text-slate-900">
+                Structure: {selectedBusinessMeta.business_structure}
+              </span>
+              <span className="font-extrabold text-blue-700">
+                UP Stamp Duty: {selectedBusinessMeta.applicable_stamp_duty_up}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              <span className="font-semibold text-slate-700">Agreement Nature:</span>{' '}
+              {selectedBusinessMeta.agreement_nature}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Business Name & Project Details */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-4`}>
+        <TopicHeader
+          number={2}
           title="Business Name & Project Details"
-          question="What is the business, startup, or project name and what does it do?"
+          question="What is the business, startup team, or project name and what does it do?"
           required
         />
 
@@ -837,7 +983,7 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
               type="text"
               value={value.businessProjectName}
               onChange={(e) => update('businessProjectName', e.target.value)}
-              placeholder="Enter business, startup, or project name..."
+              placeholder="Enter business, startup team, or project name..."
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
@@ -852,7 +998,7 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
             minRows={3}
             value={value.businessProjectDetails}
             onChange={(e) => update('businessProjectDetails', e.target.value)}
-            placeholder="Describe what the business or project does, how it operates, and its main goals..."
+            placeholder="Describe what the business, startup team, or project does, how it operates, and its main goals..."
             className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 leading-relaxed"
           />
         </div>
@@ -944,10 +1090,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 2. Ownership & Share Split */}
+      {/* 3. Ownership & Share Split */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
-          number={2}
+          number={3}
           title="Ownership & Share Split"
           question="How are ownership, equity, profit, share and loss divided between the founders?"
           required
@@ -1061,10 +1207,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         ))}
       </div>
 
-      {/* 3. Roles & Responsibilities */}
+      {/* 4. Roles & Responsibilities */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3.5`}>
         <TopicHeader
-          number={3}
+          number={4}
           title="Roles & Responsibilities"
           question="What are the main roles and responsibilities of the Founder and Co-Founder?"
           required
@@ -1097,10 +1243,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 4. Money, Investment & Expenses */}
+      {/* 5. Money, Investment & Expenses */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
-          number={4}
+          number={5}
           title="Money, Investment & Expenses"
           question="How will money, investment, or business expenses be put in and counted?"
           required
@@ -1333,11 +1479,11 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         )}
       </div>
 
-      {/* 5. Leaving or Exit Rule */}
+      {/* 6. Leaving or Exit Rule */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <div className="flex items-start justify-between gap-2">
           <TopicHeader
-            number={5}
+            number={6}
             title="Leaving or Exit Rule"
             question="What rules apply if a founder wants to leave, quit, or step back?"
             required
@@ -1409,10 +1555,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         )}
       </div>
 
-      {/* 6. Removing a Founder (No Work or Breach) */}
+      {/* 7. Removing a Founder (No Work or Breach) */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={6}
+          number={7}
           title="Removing a Founder for No Work or Breach"
           question="What rule applies when removing a founder for no work or breach?"
           required
@@ -1437,10 +1583,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 7. Time Commitment & Competing Work */}
+      {/* 8. Time Commitment & Competing Work */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={7}
+          number={8}
           title="Time Commitment & Competing Work"
           question="What is agreed for founder time commitment and competing work?"
           required
@@ -1465,11 +1611,11 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 8. Big Decisions & Spending Approval */}
+      {/* 9. Big Decisions & Spending Approval */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <div className="flex items-start justify-between gap-2">
           <TopicHeader
-            number={8}
+            number={9}
             title="Big Decisions & Spending Approval"
             question="Which big decisions, loans, or spending need agreement from both founders?"
             required
@@ -1518,10 +1664,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 9. Confidentiality and Business Secret */}
+      {/* 10. Confidentiality and Business Secret */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={9}
+          number={10}
           title="Confidentiality and Business Secret"
           question="Must both founders keep business plans, data, client list, and secrets private?"
           required
@@ -1584,10 +1730,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         )}
       </div>
 
-      {/* 10. Handling Dispute */}
+      {/* 11. Handling Dispute */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={10}
+          number={11}
           title="Handling Dispute"
           question="If a dispute happens between the founders, how should it be handled?"
           required
@@ -1612,10 +1758,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 11. Only Written Rules and Official Notice */}
+      {/* 12. Only Written Rules and Official Notice */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3.5`}>
         <TopicHeader
-          number={11}
+          number={12}
           title="Only Written Rules and Official Notice"
           question="Will only written rules here count, how are changes made, and how should notice be sent?"
           required
@@ -1674,10 +1820,10 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
         </div>
       </div>
 
-      {/* 12. Agreement Validity */}
+      {/* 13. Agreement Validity */}
       <div className={TOPIC_DIVIDER_CLASS}>
         <AgreementValiditySection
-          topicNumber={12}
+          topicNumber={13}
           value={value.agreementValidity}
           onChange={(next) => update('agreementValidity', next)}
         />

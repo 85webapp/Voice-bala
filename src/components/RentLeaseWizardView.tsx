@@ -17,12 +17,11 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { LegalDocument, OrderItem } from '../types';
 import { STATE_CATEGORIES, getSafeStampDuty } from '../data/stampDutyMatrix';
 import { DateOfBirthPicker } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressFieldGroup, AddressData } from './AddressFieldGroup';
 import {
   PropertyBoundariesSection,
   PropertyBoundariesState,
@@ -57,24 +56,30 @@ import {
   encryptFormDataAndSign,
   saveLightweightMetadata,
   postEncryptedPayloadToWebsiteB,
-  playConfirmationChime,
-  generateSequentialOrderId,
+  reserveGlobalDocumentId,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
+  buildAddressAnnotatedFields,
   readFileAsUploadPayload,
   UploadedDocumentPayload,
-  ServerBSyncResult
+  fetchConsentNoticeVersion,
+  getDefaultNoticeVersion,
+  buildConsentProof
 } from '../services/encryptionService';
-import { ExternalLink, Lock } from 'lucide-react';
 import { showToast } from '../services/toastService';
-import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
+import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
+import {
+  FinalLegalDeclarationSection,
+  DEFAULT_FINAL_LEGAL_DECLARATIONS
+} from './FinalLegalDeclarationSection';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { TopicHeader } from './TopicHeader';
-import { SignatoryAuthoritySection } from './SignatoryAuthoritySection';
+import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
 
 interface RentLeaseWizardViewProps {
   document: LegalDocument;
@@ -198,6 +203,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [landlordFatherName, setLandlordFatherName] = useState('');
   const [landlordDobOrAge, setLandlordDobOrAge] = useState('');
   const [landlordAddress, setLandlordAddress] = useState('');
+  const [landlordAddressDetails, setLandlordAddressDetails] = useState<AddressData | null>(null);
   const [landlordMobile, setLandlordMobile] = useState('');
   const [landlordEmail, setLandlordEmail] = useState('');
   const [landlordPan, setLandlordPan] = useState('');
@@ -214,6 +220,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [landlordIncorporationDate, setLandlordIncorporationDate] = useState('');
   const [corporateAuthDate, setCorporateAuthDate] = useState('');
   const [corporateAddress, setCorporateAddress] = useState('');
+  const [corporateAddressDetails, setCorporateAddressDetails] = useState<AddressData | null>(null);
   const [authSignatoryName, setAuthSignatoryName] = useState('');
   const [authSignatoryDesignation, setAuthSignatoryDesignation] = useState('Authorized Signatory');
   const [authSignatoryCustomDesignation, setAuthSignatoryCustomDesignation] = useState('');
@@ -262,6 +269,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [tenantFatherName, setTenantFatherName] = useState('');
   const [tenantAge, setTenantAge] = useState('');
   const [tenantAddress, setTenantAddress] = useState('');
+  const [tenantAddressDetails, setTenantAddressDetails] = useState<AddressData | null>(null);
   const [tenantMobile, setTenantMobile] = useState('');
   const [tenantEmail, setTenantEmail] = useState('');
   const [tenantPan, setTenantPan] = useState('');
@@ -291,6 +299,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [commercialEntityType, setCommercialEntityType] = useState<string>('Private Limited Company (Pvt Ltd)');
   const [commercialCompanyName, setCommercialCompanyName] = useState('');
   const [commercialOfficeAddress, setCommercialOfficeAddress] = useState('');
+  const [commercialAddressDetails, setCommercialAddressDetails] = useState<AddressData | null>(null);
   const [commercialCin, setCommercialCin] = useState('');
   const [commercialCompanyPan, setCommercialCompanyPan] = useState('');
   const [commercialIncDate, setCommercialIncDate] = useState('');
@@ -464,40 +473,33 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
 
-  // Verification Mode: 'self' (₹0) vs 'expert' (+₹10)
-  const [verificationMode, setVerificationMode] = useState<'self' | 'expert'>('self');
+  // 5 Required Legal Declaration & Disclaimer Checkboxes
+  const [declarations, setDeclarations] = useState<boolean[]>([
+    ...DEFAULT_FINAL_LEGAL_DECLARATIONS
+  ]);
+  const [consentNoticeVersion, setConsentNoticeVersion] = useState<string>(() =>
+    getDefaultNoticeVersion()
+  );
+  const [consentError, setConsentError] = useState<string | null>(null);
 
-  // 5 Legal Declaration Checkboxes
-  const [declarations, setDeclarations] = useState<boolean[]>([false, false, false, false, false]);
+  useEffect(() => {
+    let mounted = true;
+    fetchConsentNoticeVersion().then((ver) => {
+      if (mounted && ver) setConsentNoticeVersion(ver);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderItem | null>(null);
   const [submissionSecurityDetails, setSubmissionSecurityDetails] = useState<{
     encryptedPayload: string;
     signature: string;
     websiteBUrl: string;
   } | null>(null);
-  const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
-  const [isRetryingSync, setIsRetryingSync] = useState(false);
-  const [cachedEncPayload, setCachedEncPayload] = useState<{ result: any; metadata: any } | null>(null);
-
-  const handleRetryServerBSync = async () => {
-    if (!cachedEncPayload) return;
-    setIsRetryingSync(true);
-    try {
-      const retryRes = await postEncryptedPayloadToWebsiteB(cachedEncPayload.result, cachedEncPayload.metadata);
-      setServerBSyncResult(retryRes);
-    } finally {
-      setIsRetryingSync(false);
-    }
-  };
-
-  // Toggle all 5 declarations
-  const handleToggleAllDeclarations = () => {
-    const allChecked = declarations.every(Boolean);
-    setDeclarations([!allChecked, !allChecked, !allChecked, !allChecked, !allChecked]);
-  };
 
   // Pricing Calculation
   const pricing = useMemo(() => {
@@ -506,9 +508,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
     const govtPurchasing = 40;
     const platformFee = 49;
     const courierFee = executionMode === 'digital' ? 0 : 50;
-    const expertFee = verificationMode === 'expert' ? 10 : 0;
 
-    const rawTotal = effectiveStamp + eSign + govtPurchasing + platformFee + courierFee + expertFee;
+    const rawTotal = effectiveStamp + eSign + govtPurchasing + platformFee + courierFee;
     const remainder = rawTotal % 10;
     const totalPayable = remainder === 9 ? rawTotal : rawTotal + ((9 - remainder + 10) % 10);
 
@@ -518,10 +519,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
       govtPurchasing,
       platformFee,
       courierFee,
-      expertFee,
       totalPayable
     };
-  }, [stampValue, customStampValue, executionMode, verificationMode]);
+  }, [stampValue, customStampValue, executionMode]);
 
   // Validation
   const validateAndProceed = (targetNext: number) => {
@@ -691,7 +691,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
       }
       if (!signatoryAuthorized) {
         setShowSignatoryError(true);
-        showToast('Please confirm Signatory Authority to proceed.', 'warning');
+        const copy = getSignatoryAuthorityCopy(
+          landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
+        );
+        showToast(`Please tick "${copy.checkboxLabel}" before continuing.`, 'warning');
         return;
       }
     }
@@ -750,26 +753,39 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
     }
 
     if (declarations.some((val) => !val)) {
-      showToast('कृपया आगे बढ़ने के लिए सभी 5 कानूनी घोषणाओं (Declarations) को स्वीकार करें।', 'warning');
+      const msg = 'Please accept all 5 checkboxes under Final Legal Declaration & Platform Disclaimer before submitting.';
+      setConsentError(msg);
+      showToast(msg, 'warning');
       return;
     }
 
-    if (!disclaimerAccepted) {
-      showToast('Please accept the statutory declaration checkbox to proceed.', 'warning');
-      return;
-    }
-
+    setConsentError(null);
     setIsSubmitting(true);
 
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const newOrderId = generateSequentialOrderId();
+      const reserved = await reserveGlobalDocumentId();
+      const newOrderId = reserved.orderId;
 
       const formattedDocTitle =
         docCategory === 'commercial'
           ? 'Commercial Lease Agreement (MTA Compliant)'
           : 'Residential Rent Agreement (MTA Compliant)';
+      const consentProof = buildConsentProof(
+        declarations,
+        reserved.noticeVersion || consentNoticeVersion,
+        {
+          documentId: newOrderId,
+          draftReferenceId: newOrderId,
+          documentType: formattedDocTitle
+        },
+        {
+          serverTimestampUTC: reserved.serverTimestampUTC,
+          serverTimestampIST: reserved.serverTimestampIST,
+          ipAddress: reserved.ipAddress
+        }
+      );
 
       const uploadedDocuments: UploadedDocumentPayload[] = [
         physicalStampFile,
@@ -842,13 +858,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
       const lockInPeriodOptions = ['1 Month', '2 Months', '3 Months', '6 Months', 'Custom'];
       const rentEscalationOptions = ['None', '5% Annually', '10% Annually', 'Custom Percentage'];
       const delayedInterestOptions = ['None', '12% Per Annum', '18% Per Annum'];
-      const declarationTexts = [
-        '1. I have carefully read and agreed to all terms and conditions of this rental agreement.',
-        '2. All personal identity and address details of landlord, tenant, and witnesses provided are true and verified.',
-        '3. This deed/agreement is being executed with free consent without any coercion, fraud, or undue influence.',
-        '4. I understand and accept full responsibility for compliance with state stamp duty and Digital OTP e-Sign regulations.',
-        '5. I confirm and agree to pay the post-delivery fee upon receipt of the verified legal document.'
-      ];
 
       const sections = [
         {
@@ -871,29 +880,35 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
           pageNumber: 2,
           sectionTitle: '1st Party / Landlord Details',
           fields: [
-            fieldEntry('Lessor / Landlord Entity Type', landlordEntityType, false, landlordEntityOptions),
-            fieldEntry(isCorpLandlord ? 'Entity Legal Name' : 'Full Legal Name', landlordName, false),
-            fieldEntry('Company Registration / CIN / LLPIN', corporateRegNumber, !isCorpLandlord),
-            fieldEntry('Company / Firm GSTIN Number', corporateGstin, !isCorpLandlord || landlordEntityType !== 'Private Limited / Public Limited Company'),
-            fieldEntry('Date of Incorporation', landlordIncorporationDate, !isCorpLandlord),
-            fieldEntry('Board Resolution / Auth Letter Date', corporateAuthDate, !isCorpLandlord),
-            fieldEntry('Registered Office Address of Company', corporateAddress, !isCorpLandlord),
-            fieldEntry('Authorized Signatory Name', authSignatoryName, !isCorpLandlord),
-            fieldEntry('Signatory Designation', authSignatoryDesignation === 'Other' ? authSignatoryCustomDesignation : authSignatoryDesignation, !isCorpLandlord, COMPANY_DESIGNATION_OPTIONS),
-            checkboxEntry(ENTITY_AUTH_CONFIRM_LABEL, landlordEntityAuthConfirmed, !isCorpLandlord),
-            fieldEntry("Father's / Husband's Name", landlordFatherName, isCorpLandlord),
-            fieldEntry('Age / Date of Birth', landlordDobOrAge, isCorpLandlord),
-            fieldEntry('Permanent Residential Address', landlordAddress, isCorpLandlord),
-            fieldEntry('Current Mobile Number', landlordMobile, false),
-            fieldEntry('Email Address', landlordEmail, false),
-            fieldEntry(isCorpLandlord ? 'Company / Firm PAN Card' : 'PAN Card Number', landlordPan, false),
-            fieldEntry('Co-Owners / Joint Property Holders', coOwners.length > 0 ? coOwners : '', true),
-            checkboxEntry('Signing via Power of Attorney (POA)', hasPoa, true),
-            fieldEntry('POA Holder Full Name', poaName, !hasPoa),
-            fieldEntry('POA Holder Address', poaAddress, !hasPoa),
-            fieldEntry('Certified POA Document Uploaded', poaFile ? poaFile.fileName : '', true),
-            fieldEntry('Proof of Property Ownership Type', ownershipProofType, true, ['Sale Deed / Registry', 'Property Tax Receipt', 'Electricity Bill', 'Allotment Letter', 'Municipal Khata']),
-            fieldEntry('Property Ownership Document Uploaded', propertyDocFile ? `${propertyDocFile.fileName} (${Math.round(propertyDocFile.sizeBytes / 1024)} KB)` : '', true)
+            fieldEntry('First Party Lessor / Landlord Entity Type', landlordEntityType, false, landlordEntityOptions),
+            fieldEntry(isCorpLandlord ? 'First Party Entity Legal Name' : 'First Party Full Legal Name', landlordName, false),
+            fieldEntry('First Party Company Registration / CIN / LLPIN', corporateRegNumber, !isCorpLandlord),
+            fieldEntry('First Party Company / Firm GSTIN Number', corporateGstin, !isCorpLandlord || landlordEntityType !== 'Private Limited / Public Limited Company'),
+            fieldEntry('First Party Date of Incorporation', landlordIncorporationDate, !isCorpLandlord),
+            fieldEntry('First Party Board Resolution / Auth Letter Date', corporateAuthDate, !isCorpLandlord),
+            fieldEntry('First Party Registered Office Address of Company', corporateAddress, !isCorpLandlord),
+            fieldEntry('First Party Authorized Signatory Name', authSignatoryName, !isCorpLandlord),
+            fieldEntry('First Party Signatory Designation', authSignatoryDesignation === 'Other' ? authSignatoryCustomDesignation : authSignatoryDesignation, !isCorpLandlord, COMPANY_DESIGNATION_OPTIONS),
+            checkboxEntry(`First Party ${ENTITY_AUTH_CONFIRM_LABEL}`, landlordEntityAuthConfirmed, !isCorpLandlord),
+            fieldEntry("First Party Father's / Husband's Name", landlordFatherName, isCorpLandlord),
+            fieldEntry('First Party Age / Date of Birth', landlordDobOrAge, isCorpLandlord),
+            fieldEntry('First Party Permanent Residential Address', landlordAddress, isCorpLandlord),
+            ...buildAddressAnnotatedFields(
+              'First Party',
+              isCorpLandlord ? corporateAddress : landlordAddress,
+              isCorpLandlord ? corporateAddressDetails : landlordAddressDetails,
+              false
+            ),
+            fieldEntry('First Party Current Mobile Number', landlordMobile, false),
+            fieldEntry('First Party Email Address', landlordEmail, false),
+            fieldEntry(isCorpLandlord ? 'First Party Company / Firm PAN Card' : 'First Party PAN Card Number', landlordPan, false),
+            fieldEntry('First Party Co-Owners / Joint Property Holders', coOwners.length > 0 ? coOwners : '', true),
+            checkboxEntry('First Party Signing via Power of Attorney (POA)', hasPoa, true),
+            fieldEntry('First Party POA Holder Full Name', poaName, !hasPoa),
+            fieldEntry('First Party POA Holder Address', poaAddress, !hasPoa),
+            fieldEntry('First Party Certified POA Document Uploaded', poaFile ? poaFile.fileName : '', true),
+            fieldEntry('First Party Proof of Property Ownership Type', ownershipProofType, true, ['Sale Deed / Registry', 'Property Tax Receipt', 'Electricity Bill', 'Allotment Letter', 'Municipal Khata']),
+            fieldEntry('First Party Property Ownership Document Uploaded', propertyDocFile ? `${propertyDocFile.fileName} (${Math.round(propertyDocFile.sizeBytes / 1024)} KB)` : '', true)
           ]
         },
         {
@@ -902,30 +917,32 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
           fields:
             docCategory === 'residential'
               ? [
-                  fieldEntry('Tenant Full Legal Name', tenantName, false),
-                  fieldEntry("Tenant Father's / Husband's Name", tenantFatherName, false),
-                  fieldEntry('Tenant Age / Date of Birth', tenantAge, false),
-                  fieldEntry('Tenant Permanent Native Address', tenantAddress, false),
-                  fieldEntry('Tenant Mobile Number', tenantMobile, false),
-                  fieldEntry('Tenant Email Address', tenantEmail, false),
-                  fieldEntry('Tenant PAN Card Number', tenantPan, false),
-                  fieldEntry('Co-Occupants / Family Members Details', coOccupants.length > 0 ? coOccupants : '', true)
+                  fieldEntry('Second Party Tenant Full Legal Name', tenantName, false),
+                  fieldEntry("Second Party Tenant Father's / Husband's Name", tenantFatherName, false),
+                  fieldEntry('Second Party Tenant Age / Date of Birth', tenantAge, false),
+                  fieldEntry('Second Party Tenant Permanent Native Address', tenantAddress, false),
+                  ...buildAddressAnnotatedFields('Second Party', tenantAddress, tenantAddressDetails, false),
+                  fieldEntry('Second Party Tenant Mobile Number', tenantMobile, false),
+                  fieldEntry('Second Party Tenant Email Address', tenantEmail, false),
+                  fieldEntry('Second Party Tenant PAN Card Number', tenantPan, false),
+                  fieldEntry('Second Party Co-Occupants / Family Members Details', coOccupants.length > 0 ? coOccupants : '', true)
                 ]
               : [
-                  fieldEntry('Business Entity Type', commercialEntityType, false, COMPANY_SUBTYPE_OPTIONS),
-                  fieldEntry('Registered Company / Firm Name', commercialCompanyName, false),
-                  fieldEntry('Company / Firm PAN Card', commercialCompanyPan, false),
-                  fieldEntry('Registered Office Address of Company', commercialOfficeAddress, false),
-                  fieldEntry('CIN / LLPIN / Registration No.', commercialCin, true),
-                  fieldEntry('Company / Firm GSTIN Number', commercialGstin, !isGstinRequiredForSubType(commercialEntityType)),
-                  fieldEntry('Date of Incorporation', commercialIncDate, true),
-                  fieldEntry('Commercial Tenant Email Address', commercialEmail, false),
-                  fieldEntry('Commercial Tenant Mobile Number', commercialMobile, false),
-                  fieldEntry('Authorized Representative Full Legal Name', commercialRepName, false),
-                  fieldEntry('Representative Designation', commercialRepDesignation === 'Other' ? commercialRepCustomDesignation : commercialRepDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                  fieldEntry('Board Resolution / Auth Letter Date', commercialAuthDate, true),
-                  fieldEntry('Board Resolution / Partner Authorization File', authDocFile ? authDocFile.fileName : '', true),
-                  checkboxEntry(ENTITY_AUTH_CONFIRM_LABEL, commercialEntityAuthConfirmed, false)
+                  fieldEntry('Second Party Business Entity Type', commercialEntityType, false, COMPANY_SUBTYPE_OPTIONS),
+                  fieldEntry('Second Party Registered Company / Firm Name', commercialCompanyName, false),
+                  fieldEntry('Second Party Company / Firm PAN Card', commercialCompanyPan, false),
+                  fieldEntry('Second Party Registered Office Address of Company', commercialOfficeAddress, false),
+                  ...buildAddressAnnotatedFields('Second Party', commercialOfficeAddress, commercialAddressDetails, false),
+                  fieldEntry('Second Party CIN / LLPIN / Registration No.', commercialCin, true),
+                  fieldEntry('Second Party Company / Firm GSTIN Number', commercialGstin, !isGstinRequiredForSubType(commercialEntityType)),
+                  fieldEntry('Second Party Date of Incorporation', commercialIncDate, true),
+                  fieldEntry('Second Party Commercial Tenant Email Address', commercialEmail, false),
+                  fieldEntry('Second Party Commercial Tenant Mobile Number', commercialMobile, false),
+                  fieldEntry('Second Party Authorized Representative Full Legal Name', commercialRepName, false),
+                  fieldEntry('Second Party Representative Designation', commercialRepDesignation === 'Other' ? commercialRepCustomDesignation : commercialRepDesignation, false, COMPANY_DESIGNATION_OPTIONS),
+                  fieldEntry('Second Party Board Resolution / Auth Letter Date', commercialAuthDate, true),
+                  fieldEntry('Second Party Board Resolution / Partner Authorization File', authDocFile ? authDocFile.fileName : '', true),
+                  checkboxEntry(`Second Party ${ENTITY_AUTH_CONFIRM_LABEL}`, commercialEntityAuthConfirmed, false)
                 ]
         },
         {
@@ -992,7 +1009,11 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             fieldEntry('Rent Escalation Clause', rentEscalation, docCategory !== 'commercial', rentEscalationOptions),
             fieldEntry('Custom Rent Escalation Percentage', customEscalation, docCategory !== 'commercial' || rentEscalation !== 'Custom Percentage'),
             fieldEntry('Delayed Rent Interest', delayedRentInterest, docCategory !== 'commercial', delayedInterestOptions),
-            checkboxEntry('Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)', signatoryAuthorized, false),
+            checkboxEntry(
+              `${getSignatoryAuthorityCopy(isCorpLandlord).title} (${getSignatoryAuthorityCopy(isCorpLandlord).checkboxLabel})`,
+              signatoryAuthorized,
+              false
+            ),
             fieldEntry(
               'Custom Clauses Added',
               customClauses.length > 0
@@ -1004,7 +1025,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         },
         {
           pageNumber: 6,
-          sectionTitle: 'Witnesses, Execution Mode, Review & Legal Declarations',
+          sectionTitle: 'Witnesses & Execution Mode',
           fields: [
             fieldEntry('Witness 1 Full Legal Name', w1Name, false),
             fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
@@ -1024,10 +1045,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             fieldEntry('Shipping Street Address', shippingAddress, executionMode === 'digital'),
             fieldEntry('Shipping Pincode', shippingPincode, executionMode === 'digital'),
             fieldEntry('Shipping Contact Mobile', shippingPhone, executionMode === 'digital'),
-            fieldEntry('Verification & Review Mode', verificationMode === 'expert' ? 'Expert Legal Re-check (+₹10)' : 'Self-Verified (Free)', false, ['Self-Verified (Free)', 'Expert Legal Re-check (+₹10)']),
-            fieldEntry('Total Payable Post-Delivery (INR)', `₹${pricing.totalPayable}`, false),
-            ...declarationTexts.map((txt, idx) => checkboxEntry(txt, Boolean(declarations[idx]), false)),
-            checkboxEntry('Statutory Intermediary Disclaimer Accepted (Cotex Compliance IT Act 2000 & MTA)', disclaimerAccepted, false)
+            fieldEntry('Total Payable Post-Delivery (INR)', `₹${pricing.totalPayable}`, false)
           ]
         }
       ];
@@ -1150,20 +1168,26 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
           pincode: executionMode !== 'digital' ? shippingPincode : undefined,
           shippingPhone: executionMode !== 'digital' ? shippingPhone : undefined
         },
-        verificationMode,
         pricing,
-        declarationsAccepted: declarations.every(Boolean),
-        disclaimerAccepted,
         uploadedDocuments,
         sections,
+        isUnilateral: false,
+        firstPartyAddressDetails: isCorpLandlord ? corporateAddressDetails : landlordAddressDetails,
+        secondPartyAddressDetails: docCategory === 'commercial' ? commercialAddressDetails : tenantAddressDetails,
+        agreementValiditySummary: leaseTenure === 'Custom Tenure' ? customTenure : leaseTenure,
+        verificationPlace: selectedState,
+        verificationDate: todayISO,
+        declarationsAccepted: true,
+        consentProof,
         timestamp: now.toISOString()
       };
 
-      // 2. Client-side AES-256 + HMAC-SHA256
+      // 2. Client-side AES-256 + HMAC-SHA256 (combined order + consentProof)
       const encResult = encryptFormDataAndSign(sensitiveData);
       const { encryptedPayload, signature, websiteBUrl } = encResult;
 
-      // 3. Save ONLY 4 lightweight metadata fields into Supabase
+      // 3. Directly POST encrypted ciphertext & HMAC signature to Website B API;
+      //    Global counter commits ONLY when encrypted transmission succeeds.
       const metadata = {
         firstPartyName: landlordName || 'Applicant',
         formName: formattedDocTitle,
@@ -1171,15 +1195,21 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         totalPrice: pricing.totalPayable,
         orderId: newOrderId
       };
-      await saveLightweightMetadata(metadata);
-
-      // 4. Directly POST encrypted ciphertext & HMAC signature to Website B API with try...catch
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      setServerBSyncResult(syncRes);
-      setCachedEncPayload({ result: encResult, metadata });
+      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
+      if (!syncRes.success) {
+        const orderErr = syncRes.error || syncRes.message || 'Document delivery to compliance server failed.';
+        const retryMsg = `Order delivery failed (${orderErr}). Please click I Agree & Submit to retry. (Ref: ${newOrderId})`;
+        setConsentError(retryMsg);
+        showToast(retryMsg, 'error');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
 
       const newOrder: OrderItem = {
-        orderId: newOrderId,
+        orderId: confirmedOrderId,
         docTitle: formattedDocTitle,
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,
@@ -1201,60 +1231,45 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         shippingStatus: executionMode !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
-      try {
-        playConfirmationChime();
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch {}
-
       setSubmittedOrder(newOrder);
+      setShowCelebration(true);
       setSubmissionSecurityDetails({ encryptedPayload, signature, websiteBUrl });
       onOrderCreated(newOrder);
       setIsSubmitting(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error('Submission error:', err);
+      setConsentError('Submission failed due to a network or server error. Please try again.');
       setIsSubmitting(false);
     }
   };
 
   // Submitted Success View
   if (submittedOrder) {
+    if (showCelebration) {
+      return (
+        <OrderSubmissionCelebrationOverlay
+          orderId={submittedOrder.orderId}
+          onComplete={() => setShowCelebration(false)}
+        />
+      );
+    }
     return (
       <div className="w-full max-w-3xl mx-auto px-4 py-8 animate-fadeIn pb-24">
         <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-lg text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#15803d] mx-auto flex items-center justify-center shadow-inner">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
+          <AnimatedConfirmationBadge />
 
           <div>
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-[#15803d] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
-              <Lock className="w-3.5 h-3.5 text-[#15803d]" />
-              <span>AES-256 Client Encrypted • Zero-Database Rule</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-black mt-1">
-              Order Confirmed &amp; Encrypted
+            <h1 className="text-2xl sm:text-3xl font-black text-black">
+              Order Confirmed &amp; Delivered
             </h1>
-            <p className="text-sm text-slate-500 mt-1 max-w-xl mx-auto">
-              Zero-database compliance: Sensitive lease details have been AES-256 encrypted in your browser with HMAC digital signature. Only lightweight audit metadata was saved to Supabase.
-            </p>
             <div className="mt-3 inline-block bg-slate-50 border border-slate-300 rounded-xl px-4 py-2">
-              <span className="text-xs text-slate-500 mr-2">Docket ID:</span>
+              <span className="text-xs text-slate-500 mr-2">Document ID:</span>
               <span className="font-mono font-black text-[#15803d] text-base">
                 {submittedOrder.orderId}
               </span>
             </div>
           </div>
-
-          {/* Server B Real-Time Sync Status (Try...Catch with Green / Red Exact Error Display) */}
-          <ServerBSyncStatusCard
-            syncResult={serverBSyncResult}
-            isRetrying={isRetryingSync}
-            onRetry={handleRetryServerBSync}
-          />
 
           <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left text-xs sm:text-sm space-y-3">
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
@@ -1270,13 +1285,13 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               <span className="font-bold text-[#15803d]">{submittedOrder.stampDenomination}</span>
             </div>
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
-              <span className="text-slate-500">Execution Mode:</span>
+              <span className="text-slate-500">Delivery Preference:</span>
               <span className="font-bold text-slate-900">
                 {executionMode === 'digital'
-                  ? 'Digital OTP eSign'
+                  ? 'Digital Copy (WhatsApp & Email)'
                   : executionMode === 'physical'
                   ? 'Physical Stamp Paper Courier'
-                  : 'Hybrid (Digital + Physical Both)'}
+                  : 'Standard (Digital 1-2 hrs + Speed Post)'}
               </span>
             </div>
             <div className="flex justify-between pt-1 font-bold text-base text-black">
@@ -1784,7 +1799,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     label="Registered Office Address of Company"
                     variant="standard"
                     value={corporateAddress}
-                    onChangeAddress={(addr) => setCorporateAddress(addr)}
+                    onChangeAddress={(addr, details) => {
+                      setCorporateAddress(addr);
+                      if (details) setCorporateAddressDetails(details);
+                    }}
                     required
                   />
                 </div>
@@ -1894,7 +1912,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   label="Permanent Residential Address"
                   variant="standard"
                   value={landlordAddress}
-                  onChangeAddress={(addr) => setLandlordAddress(addr)}
+                  onChangeAddress={(addr, details) => {
+                    setLandlordAddress(addr);
+                    if (details) setLandlordAddressDetails(details);
+                  }}
                   required
                 />
               </div>
@@ -1947,7 +1968,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   value={landlordPan}
                   onChange={(e) => handlePanInput(e.target.value, setLandlordPan)}
                   onKeyDown={(e) => {
-                    if (landlordPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
+                    if (!hasSelection && landlordPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                       e.preventDefault();
                     }
                   }}
@@ -2055,7 +2077,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                           type="text"
                           maxLength={10}
                           value={co.pan}
-                          onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase())}
+                          onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
                           placeholder={getPlaceholder("Co-Owner PAN")}
                           className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-slate-900"
                         />
@@ -2263,7 +2285,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   label="Permanent Native Address"
                   variant="standard"
                   value={tenantAddress}
-                  onChangeAddress={(addr) => setTenantAddress(addr)}
+                  onChangeAddress={(addr, details) => {
+                    setTenantAddress(addr);
+                    if (details) setTenantAddressDetails(details);
+                  }}
                   required
                 />
 
@@ -2310,7 +2335,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                       value={tenantPan}
                       onChange={(e) => handlePanInput(e.target.value, setTenantPan)}
                       onKeyDown={(e) => {
-                        if (tenantPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
+                        if (!hasSelection && tenantPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                           e.preventDefault();
                         }
                       }}
@@ -2534,7 +2560,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                       label={commLabels.addressLabel}
                       variant="standard"
                       value={commercialOfficeAddress}
-                      onChangeAddress={(addr) => setCommercialOfficeAddress(addr)}
+                      onChangeAddress={(addr, details) => {
+                        setCommercialOfficeAddress(addr);
+                        if (details) setCommercialAddressDetails(details);
+                      }}
                       required
                     />
                   </>
@@ -2652,7 +2681,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                         label={commLabels.addressLabel}
                         variant="standard"
                         value={commercialOfficeAddress}
-                        onChangeAddress={(addr) => setCommercialOfficeAddress(addr)}
+                        onChangeAddress={(addr, details) => {
+                          setCommercialOfficeAddress(addr);
+                          if (details) setCommercialAddressDetails(details);
+                        }}
                         required
                       />
                     </div>
@@ -3539,6 +3571,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   if (val) setShowSignatoryError(false);
                 }}
                 showError={showSignatoryError}
+                isEntity={landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'}
               />
             </div>
 
@@ -3693,7 +3726,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   </span>
                 </label>
 
-                {/* Hybrid Mode */}
+                {/* Standard Selection: Mixed Digitally + Physically Both */}
                 <label className={optionCardClass(executionMode === 'hybrid', 'flex-col items-start p-3.5')}>
                   <input
                     type="radio"
@@ -3706,12 +3739,16 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     <Layers className="w-5 h-5 text-blue-600" />
                     <CircleIndicator checked={executionMode === 'hybrid'} />
                   </div>
-                  <span className="text-xs font-bold text-black block">Hybrid Mode (Digital + Physical)</span>
-                  <span className="text-[10px] font-normal text-slate-500 mt-0.5 block leading-tight">
-                    Instant verified digital copy + dispatched physical stamp
+                  <span className="text-xs font-bold text-black block">Standard Selection</span>
+                  <span className="text-[11px] font-semibold text-slate-700 block">
+                    Mixed (Digitally + Physically Both)
                   </span>
+                  <ul className="mt-0.5 space-y-0.5 text-[10px] font-normal text-slate-500 leading-tight">
+                    <li>• Digital copy received in 1-2 hours</li>
+                    <li>• Physical copy received by Speed Post</li>
+                  </ul>
                   <span className="text-[10px] text-blue-600 font-bold block mt-1.5">
-                    +₹50 Courier Fee
+                    +₹50 Flat Courier Charge
                   </span>
                 </label>
               </div>
@@ -3770,90 +3807,42 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               )}
             </div>
 
-            {/* Submit Verification Mode Selection */}
-            <div className="space-y-3 pt-4 border-t border-slate-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                    Verification &amp; Review Mode <span className="text-red-500 font-bold">*</span>
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Choose how your rental draft should be reviewed before e-stamp procurement
-                  </span>
-                </div>
-                <span className="text-[11px] text-blue-600 font-semibold hidden sm:inline">2 Options Available</span>
-              </div>
+            {/* Final Legal Declaration & Platform Disclaimer (Scrollable Box + 5 Checkboxes) */}
+            <FinalLegalDeclarationSection
+              declarations={declarations}
+              onChange={(next) => {
+                setDeclarations(next);
+                if (consentError) setConsentError(null);
+              }}
+              noticeVersion={consentNoticeVersion}
+              context={{
+                documentType:
+                  docCategory === 'commercial'
+                    ? 'Commercial Lease Agreement (MTA Compliant)'
+                    : 'Residential Rent Agreement (MTA Compliant)'
+              }}
+              errorMessage={consentError}
+            />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Mode A: Self-Verified (₹0) */}
-                <div
-                  onClick={() => setVerificationMode('self')}
-                  role="button"
-                  tabIndex={0}
-                  className={optionCardClass(verificationMode === 'self', 'flex-col items-stretch p-4')}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      <CircleIndicator checked={verificationMode === 'self'} />
-                      <ShieldCheck className={`w-5 h-5 ${verificationMode === 'self' ? 'text-blue-600' : 'text-slate-400'}`} />
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                        Self-Verified
-                      </h4>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      ₹0 Extra (Free)
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[11px] font-normal text-slate-600 leading-relaxed">
-                    You confirm all entered details. Immediate processing via automated system.
-                  </p>
-                </div>
-
-                {/* Mode B: Expert Legal Re-check (+₹10) */}
-                <div
-                  onClick={() => setVerificationMode('expert')}
-                  role="button"
-                  tabIndex={0}
-                  className={optionCardClass(verificationMode === 'expert', 'flex-col items-stretch p-4')}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      <CircleIndicator checked={verificationMode === 'expert'} />
-                      <Sparkles className={`w-5 h-5 ${verificationMode === 'expert' ? 'text-blue-600' : 'text-slate-400'}`} />
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900">
-                        Expert Legal Re-check
-                      </h4>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                      +₹10 Extra
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[11px] font-normal text-slate-600 leading-relaxed">
-                    Manual review of names, addresses, rental clauses, and stamp accuracy by our legal team.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Dynamic Pricing Summary */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+            {/* Dynamic Pricing Summary (At the Bottom Right Above Submit Bar) */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
                 <div>
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                     Total Legal Fee &amp; Disbursements
                   </span>
-                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5">
+                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
                     After delivery you will pay: <span className="text-blue-600">₹{pricing.totalPayable}</span>
                   </div>
                 </div>
                 <div className="text-left sm:text-right">
-                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 inline-block">
+                  <span className="text-xs font-bold text-emerald-700">
                     Zero Upfront Payment
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
                 <div className="flex justify-between">
                   <span>Stamp Paper Value ({selectedState} Matrix):</span>
                   <span className="font-semibold text-slate-900">₹{pricing.effectiveStamp}</span>
@@ -3872,14 +3861,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 </div>
                 {pricing.courierFee > 0 && (
                   <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>Physical Speed Post Courier Surcharge:</span>
+                    <span>
+                      {executionMode === 'hybrid'
+                        ? 'Standard Mixed Delivery (Speed Post Courier):'
+                        : 'Physical Speed Post Courier Surcharge:'}
+                    </span>
                     <span>+₹{pricing.courierFee}</span>
-                  </div>
-                )}
-                {pricing.expertFee > 0 && (
-                  <div className="flex justify-between text-purple-700 font-semibold">
-                    <span>Expert Legal Re-check (Manual Verification):</span>
-                    <span>+₹{pricing.expertFee}</span>
                   </div>
                 )}
                 <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-black">
@@ -3888,74 +3875,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* 5 Legal Declaration Checkboxes with Speaker Voice Audio */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                    Legal Declarations (5 Declarations) <span className="text-red-500 font-bold">*</span>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Select All toggle */}
-                  <button
-                    type="button"
-                    onClick={handleToggleAllDeclarations}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 cursor-pointer"
-                  >
-                    {declarations.every(Boolean) ? 'Deselect All' : 'Select All'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                {[
-                  "1. I have carefully read and agreed to all terms and conditions of this rental agreement.",
-                  "2. All personal identity and address details of landlord, tenant, and witnesses provided are true and verified.",
-                  "3. This deed/agreement is being executed with free consent without any coercion, fraud, or undue influence.",
-                  "4. I understand and accept full responsibility for compliance with state stamp duty and Digital OTP e-Sign regulations.",
-                  "5. I confirm and agree to pay the post-delivery fee upon receipt of the verified legal document."
-                ].map((declarationText, idx) => (
-                  <label
-                    key={idx}
-                    className={optionCardClass(declarations[idx], '', true)}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={declarations[idx]}
-                      onChange={(e) => {
-                        const updated = [...declarations];
-                        updated[idx] = e.target.checked;
-                        setDeclarations(updated);
-                      }}
-                      className="sr-only"
-                    />
-                    <CircleIndicator checked={declarations[idx]} className="mt-0.5" />
-                    <span className="text-xs leading-relaxed">
-                      {declarationText}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Disclaimer Checkbox */}
-            <label className={optionCardClass(disclaimerAccepted, 'p-4', true)}>
-              <input
-                type="checkbox"
-                required
-                checked={disclaimerAccepted}
-                onChange={(e) => setDisclaimerAccepted(e.target.checked)}
-                className="sr-only"
-              />
-              <CircleIndicator checked={disclaimerAccepted} className="mt-0.5" />
-              <span className="text-xs text-slate-700 leading-relaxed">
-                I verify that all entries are correct. Cotex Compliance acts strictly as an automated processing intermediary under the IT Act, 2000 and Model Tenancy Act guidelines.
-              </span>
-            </label>
 
             {/* Form Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-200">
@@ -3973,11 +3892,11 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
               <button
                 type="submit"
-                disabled={isSubmitting || !disclaimerAccepted}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:opacity-50 cursor-pointer transition-all"
+                disabled={isSubmitting || !declarations.every(Boolean)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
               >
-                {isSubmitting ? 'Creating Docket...' : 'Submit & Generate Legal Rental Docket'}
-                <Sparkles className="w-4 h-4" />
+                {isSubmitting ? 'Submitting...' : 'I Agree & Submit'}
+                <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>
           </form>

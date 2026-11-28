@@ -204,8 +204,9 @@ export const PropertyBoundariesSection: React.FC<PropertyBoundariesSectionProps>
                     </label>
                     <input
                       type="text"
-                      value={item.categoryLabel || 'Road'}
+                      value={item.categoryLabel}
                       onChange={(e) => updateDirectionField(key, 'categoryLabel', e.target.value)}
+                      placeholder="Road"
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600"
                     />
                   </div>
@@ -232,8 +233,9 @@ export const PropertyBoundariesSection: React.FC<PropertyBoundariesSectionProps>
                     </label>
                     <input
                       type="text"
-                      value={item.categoryLabel || item.placeType}
+                      value={item.categoryLabel}
                       onChange={(e) => updateDirectionField(key, 'categoryLabel', e.target.value)}
+                      placeholder={item.placeType}
                       className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600"
                     />
                   </div>

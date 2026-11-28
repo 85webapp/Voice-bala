@@ -63,7 +63,8 @@ export const UNILATERAL_DOCUMENTS: string[] = [
   'Unemployment Affidavit',
   'First Child Affidavit',
   'Single Girl Child Affidavit',
-  'Proprietorship Declaration Deed'
+  'Proprietorship Declaration Deed',
+  'Declaration Letter'
 ];
 
 export function isUnilateralDocument(docTitle: string): boolean {

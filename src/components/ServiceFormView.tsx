@@ -4,9 +4,7 @@ import {
   ArrowRight,
   Phone,
   MessageCircle,
-  CheckCircle2,
-  Clock,
-  Lock
+  Clock
 } from 'lucide-react';
 import { ServiceCategory, SERVICE_CATEGORIES } from '../data/servicesData';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
@@ -18,14 +16,13 @@ import {
   saveLightweightMetadata,
   postEncryptedPayloadToWebsiteB,
   playConfirmationChime,
-  generateSequentialOrderId,
+  fetchNextGlobalDocumentId,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
-  DossierSection,
-  ServerBSyncResult
+  DossierSection
 } from '../services/encryptionService';
-import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { showToast } from '../services/toastService';
 import { AddressFieldGroup } from './AddressFieldGroup';
 import { CircleIndicator, optionCardClass } from './OptionControl';
@@ -47,9 +44,6 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
   const [selectedTitle, setSelectedTitle] = useState(initialTitle);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState('');
-  const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
-  const [isRetryingSync, setIsRetryingSync] = useState(false);
-  const [cachedEncPayload, setCachedEncPayload] = useState<{ result: any; metadata: any } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -57,17 +51,6 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       stopServiceVoice();
     };
   }, []);
-
-  const handleRetryServerBSync = async () => {
-    if (!cachedEncPayload) return;
-    setIsRetryingSync(true);
-    try {
-      const retryRes = await postEncryptedPayloadToWebsiteB(cachedEncPayload.result, cachedEncPayload.metadata);
-      setServerBSyncResult(retryRes);
-    } finally {
-      setIsRetryingSync(false);
-    }
-  };
 
   // Common Contact fields
   const [name, setName] = useState('');
@@ -176,8 +159,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       showToast('Please enter your complete address.', 'warning');
       return;
     }
-    const ref = generateSequentialOrderId();
-    setReferenceId(ref);
+    const { orderId: ref } = await fetchNextGlobalDocumentId();
     const now = new Date();
 
     const requestTypeMap: Record<string, string> = {
@@ -328,7 +310,8 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
     };
     const encResult = encryptFormDataAndSign(sensitiveData);
 
-    // 2. Save ONLY 4 lightweight metadata fields in Supabase
+    // 2. Directly POST encrypted ciphertext & HMAC signature to Website B API;
+    //    Global app counter commits ONLY when transmission succeeds.
     const metadata = {
       firstPartyName: name || 'Service Applicant',
       formName: selectedTitle,
@@ -336,12 +319,12 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       totalPrice: '0',
       orderId: ref
     };
-    await saveLightweightMetadata(metadata);
-
-    // 3. Directly POST encrypted ciphertext & HMAC signature to Website B API with try...catch
     const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-    setServerBSyncResult(syncRes);
-    setCachedEncPayload({ result: encResult, metadata });
+    const confirmedRef = syncRes.committedOrderId || ref;
+    setReferenceId(confirmedRef);
+    if (syncRes.success) {
+      await saveLightweightMetadata({ ...metadata, orderId: confirmedRef });
+    }
 
     setIsSubmitted(true);
     ttsService.stop();
@@ -441,32 +424,17 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       {isSubmitted ? (
         /* Submission Success Confirmation */
         <div className="bg-white border border-emerald-200 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-sm animate-fadeIn">
-          <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-8 h-8" />
-          </div>
+          <AnimatedConfirmationBadge size="md" />
           <div>
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-[#15803d] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
-              <Lock className="w-3.5 h-3.5 text-[#15803d]" />
-              <span>AES-256 Client Encrypted • Zero-Database Rule</span>
-            </div>
             <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider block">
-              Request Successfully Recorded
+              Order Confirmed &amp; Delivered
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
               Thank You, {name || 'Applicant'}!
             </h2>
             <div className="inline-block mt-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 font-mono text-xs font-bold">
-              Reference ID: {referenceId}
+              Document ID: {referenceId}
             </div>
-          </div>
-
-          {/* Server B Real-Time Sync Status (Try...Catch with Green / Red Exact Error Display) */}
-          <div className="max-w-lg mx-auto text-left">
-            <ServerBSyncStatusCard
-              syncResult={serverBSyncResult}
-              isRetrying={isRetryingSync}
-              onRetry={handleRetryServerBSync}
-            />
           </div>
 
           <p className="text-sm text-slate-600 max-w-md mx-auto">
@@ -876,7 +844,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
                         maxLength={10}
                         placeholder={getPlaceholder('e.g. ABCDE1234F')}
                         value={panNumber}
-                        onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                        onChange={(e) => setPanNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>

@@ -1,0 +1,29 @@
+import type { ServerResponse } from 'node:http';
+import {
+  type VercelRequest,
+  processWebsiteBRelay,
+  readVercelJsonBody,
+  sendVercelJson
+} from '../../lib/consentOrderServer';
+
+export default async function handler(req: VercelRequest, res: ServerResponse) {
+  if (req.method !== 'POST') {
+    sendVercelJson(res, 405, { success: false, error: 'Method Not Allowed' });
+    return;
+  }
+  try {
+    const body = await readVercelJsonBody(req);
+    const result = await processWebsiteBRelay(body, {
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress
+    });
+    sendVercelJson(res, result.statusCode, result.payload);
+  } catch (err) {
+    console.error('[Vercel Website B Relay Error]:', err);
+    sendVercelJson(res, 502, {
+      success: false,
+      deliveredToWebsiteB: false,
+      error: 'Failed to relay order to Website B'
+    });
+  }
+}

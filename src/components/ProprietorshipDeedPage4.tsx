@@ -570,14 +570,19 @@ export const ProprietorshipDeedPage4: React.FC<ProprietorshipDeedPage4Props> = (
             <span>Immediate (No Notice)</span>
           </label>
 
-          <label className={optionCardClass(value.cancelNoticeType === 'custom', '', true)}>
-            <input
-              type="radio"
-              name="propCancelNoticeType"
-              checked={value.cancelNoticeType === 'custom'}
-              onChange={() => update('cancelNoticeType', 'custom')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.cancelNoticeType === 'custom'}
+            tabIndex={0}
+            onClick={() => update('cancelNoticeType', 'custom')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('cancelNoticeType', 'custom');
+              }
+            }}
+            className={optionCardClass(value.cancelNoticeType === 'custom', '', true)}
+          >
             <CircleIndicator checked={value.cancelNoticeType === 'custom'} className="mt-0.5" />
             <span className="flex flex-wrap items-center gap-y-1">
               <WhiteSelect
@@ -610,7 +615,7 @@ export const ProprietorshipDeedPage4: React.FC<ProprietorshipDeedPage4Props> = (
               />
               <span>Notice</span>
             </span>
-          </label>
+          </div>
         </div>
       </div>
 

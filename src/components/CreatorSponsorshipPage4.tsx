@@ -357,13 +357,19 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
             />
           </div>
 
-          <label className={optionCardClass(value.addExtraGst, 'inline-flex shrink-0')}>
-            <input
-              type="checkbox"
-              checked={value.addExtraGst}
-              onChange={(e) => update('addExtraGst', e.target.checked)}
-              className="sr-only"
-            />
+          <div
+            role="checkbox"
+            aria-checked={value.addExtraGst}
+            tabIndex={0}
+            onClick={() => update('addExtraGst', !value.addExtraGst)}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('addExtraGst', !value.addExtraGst);
+              }
+            }}
+            className={optionCardClass(value.addExtraGst, 'inline-flex shrink-0')}
+          >
             <CircleIndicator checked={value.addExtraGst} />
             <span>Add extra GST</span>
             {value.addExtraGst && (
@@ -375,7 +381,7 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
                 onChange={(val) => update('gstRate', val)}
               />
             )}
-          </label>
+          </div>
         </div>
       </div>
 
@@ -428,7 +434,55 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
           {LIVE_VIDEO_VALIDITY_OPTIONS.map((option) => {
             const isSelected = value.liveVideoValidity === option;
             const isCustom = option === 'Custom';
-            return (
+            return isCustom ? (
+              <div
+                key={option}
+                role="radio"
+                aria-checked={isSelected}
+                tabIndex={0}
+                onClick={() => update('liveVideoValidity', option)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    update('liveVideoValidity', option);
+                  }
+                }}
+                className={optionCardClass(isSelected)}
+              >
+                <CircleIndicator checked={isSelected} />
+                <span className="flex flex-wrap items-center gap-y-1">
+                  <span>Custom:</span>
+                  <WhiteSelect
+                    variant="inline"
+                    aria-label="Custom live video validity duration number"
+                    value={String(value.liveVideoCustomNumber)}
+                    options={NUMBERS_1_TO_31}
+                    onTriggerClick={() => update('liveVideoValidity', 'Custom')}
+                    onChange={(val) =>
+                      onChange({
+                        ...value,
+                        liveVideoValidity: 'Custom',
+                        liveVideoCustomNumber: Number(val)
+                      })
+                    }
+                  />
+                  <WhiteSelect
+                    variant="inline"
+                    aria-label="Custom live video validity duration unit"
+                    value={value.liveVideoCustomUnit}
+                    options={['Month', 'Year', 'Day']}
+                    onTriggerClick={() => update('liveVideoValidity', 'Custom')}
+                    onChange={(val) =>
+                      onChange({
+                        ...value,
+                        liveVideoValidity: 'Custom',
+                        liveVideoCustomUnit: val as 'Day' | 'Month' | 'Year'
+                      })
+                    }
+                  />
+                </span>
+              </div>
+            ) : (
               <label key={option} className={optionCardClass(isSelected)}>
                 <input
                   type="radio"
@@ -438,41 +492,7 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
                   className="sr-only"
                 />
                 <CircleIndicator checked={isSelected} />
-                {isCustom ? (
-                  <span className="flex flex-wrap items-center gap-y-1">
-                    <span>Custom:</span>
-                    <WhiteSelect
-                      variant="inline"
-                      aria-label="Custom live video validity duration number"
-                      value={String(value.liveVideoCustomNumber)}
-                      options={NUMBERS_1_TO_31}
-                      onTriggerClick={() => update('liveVideoValidity', 'Custom')}
-                      onChange={(val) =>
-                        onChange({
-                          ...value,
-                          liveVideoValidity: 'Custom',
-                          liveVideoCustomNumber: Number(val)
-                        })
-                      }
-                    />
-                    <WhiteSelect
-                      variant="inline"
-                      aria-label="Custom live video validity duration unit"
-                      value={value.liveVideoCustomUnit}
-                      options={['Month', 'Year', 'Day']}
-                      onTriggerClick={() => update('liveVideoValidity', 'Custom')}
-                      onChange={(val) =>
-                        onChange({
-                          ...value,
-                          liveVideoValidity: 'Custom',
-                          liveVideoCustomUnit: val as 'Day' | 'Month' | 'Year'
-                        })
-                      }
-                    />
-                  </span>
-                ) : (
-                  <span>{option}</span>
-                )}
+                <span>{option}</span>
               </label>
             );
           })}
@@ -649,14 +669,19 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
             <span>Yes, creator can work with anyone anytime</span>
           </label>
 
-          <label className={optionCardClass(value.exclusivityOption === 'no', '', true)}>
-            <input
-              type="radio"
-              name="exclusivityOption"
-              checked={value.exclusivityOption === 'no'}
-              onChange={() => update('exclusivityOption', 'no')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.exclusivityOption === 'no'}
+            tabIndex={0}
+            onClick={() => update('exclusivityOption', 'no')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('exclusivityOption', 'no');
+              }
+            }}
+            className={optionCardClass(value.exclusivityOption === 'no', '', true)}
+          >
             <CircleIndicator checked={value.exclusivityOption === 'no'} className="mt-0.5" />
             <span className="leading-relaxed">
               No, creator cannot promote competing brand during
@@ -690,7 +715,7 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
               />
               and after the campaign
             </span>
-          </label>
+          </div>
         </div>
       </div>
 
@@ -731,14 +756,19 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
           required
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <label className={optionCardClass(value.videoModificationOption === 'maximum')}>
-            <input
-              type="radio"
-              name="videoModificationOption"
-              checked={value.videoModificationOption === 'maximum'}
-              onChange={() => update('videoModificationOption', 'maximum')}
-              className="sr-only"
-            />
+          <div
+            role="radio"
+            aria-checked={value.videoModificationOption === 'maximum'}
+            tabIndex={0}
+            onClick={() => update('videoModificationOption', 'maximum')}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                update('videoModificationOption', 'maximum');
+              }
+            }}
+            className={optionCardClass(value.videoModificationOption === 'maximum')}
+          >
             <CircleIndicator checked={value.videoModificationOption === 'maximum'} />
             <span className="leading-relaxed">
               Maximum
@@ -758,7 +788,7 @@ export const CreatorSponsorshipPage4: React.FC<CreatorSponsorshipPage4Props> = (
               />
               edits
             </span>
-          </label>
+          </div>
 
           <label className={optionCardClass(value.videoModificationOption === 'unlimited')}>
             <input

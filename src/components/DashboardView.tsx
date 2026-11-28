@@ -336,7 +336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                   {selectedOrder.orderId}
                 </span>
                 <h3 className="text-base font-black text-black mt-0.5">
-                  Request Docket Overview
+                  Document Overview
                 </h3>
               </div>
               <button
@@ -493,7 +493,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                     Order Physical Stamp Paper
                   </h3>
                   <span className="text-xs text-slate-500">
-                    Docket #{orderForPhysical.orderId} · {orderForPhysical.docTitle}
+                    Document #{orderForPhysical.orderId} · {orderForPhysical.docTitle}
                   </span>
                 </div>
               </div>

@@ -1,19 +1,16 @@
 /**
  * =======================================================================
- * WEBSITE B (ADMIN PANEL SERVER) - ZERO-KNOWLEDGE DECRYPTION EXAMPLE
+ * WEBSITE B (ADMIN PANEL SERVER) - COMBINED ORDER + CONSENT PROOF RECEIVER
  * =======================================================================
  *
- * This server runs in a private, secure environment (e.g., Vercel Serverless, Node.js, AWS).
- * It holds the secret DECRYPT_PASSPHRASE in its private environment variables.
+ * Receives the single encrypted order payload (including `consentProof`)
+ * signed with WEBSITE_SECRET_KEY and encrypted with the primary PUBLIC_KEY.
  *
- * It receives the AES-256 encrypted payload and HMAC signature from Website A,
- * verifies that the payload has NOT been tampered with, unlocks the data,
- * and passes the clean plain JSON to your PDF / E-Stamp generation engine.
- *
- * Requirements:
+ * Dependencies:
  *   npm install express crypto-js dotenv
  */
 
+import crypto from 'node:crypto';
 import express from 'express';
 import CryptoJS from 'crypto-js';
 import dotenv from 'dotenv';
@@ -23,89 +20,85 @@ dotenv.config();
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 
-// 1. Private Environment Variables on Website B Server
-const DECRYPT_PASSPHRASE = process.env.DECRYPT_PASSPHRASE || process.env.VITE_PUBLIC_ENCRYPTION_KEY || 'ctc-legal-zero-db-aes-256-public-key-2026';
-const HMAC_SECRET = process.env.HMAC_SECRET || process.env.VITE_SUBMISSION_HMAC_SECRET || 'ctc-legal-hmac-sha256-authenticity-key-2026';
+const DECRYPT_PASSPHRASE = (
+  process.env.DECRYPT_PASSPHRASE ||
+  process.env.PUBLIC_KEY ||
+  ''
+).trim();
 
-/**
- * Decrypts AES-256 payload and verifies HMAC-SHA256 digital signature
- */
-function decryptAndVerify(encryptedPayload, signature) {
-  // Step A: HMAC Signature Check (Tamper-Proof Verification)
-  const computedSignature = CryptoJS.HmacSHA256(encryptedPayload, HMAC_SECRET).toString(CryptoJS.enc.Hex);
-  if (computedSignature !== signature) {
-    throw new Error('HMAC Signature verification failed: Payload was altered or untrusted source.');
+const HMAC_SECRET = (
+  process.env.WEBSITE_SECRET_KEY ||
+  process.env.HMAC_SECRET ||
+  ''
+).trim();
+
+function timingSafeHexEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+  } catch {
+    return false;
   }
+}
 
-  // Step B: AES-256 Decryption using Secret Passphrase
+function decryptOrderPayloadAndVerify(encryptedPayload, signature) {
+  if (HMAC_SECRET) {
+    const computedSignature = CryptoJS.HmacSHA256(encryptedPayload, HMAC_SECRET).toString(
+      CryptoJS.enc.Hex
+    );
+    if (!timingSafeHexEqual(computedSignature, signature || '')) {
+      throw new Error('HMAC Signature verification failed: Payload was altered or untrusted source.');
+    }
+  }
+  if (!DECRYPT_PASSPHRASE) {
+    throw new Error('DECRYPT_PASSPHRASE is not configured on Website B.');
+  }
   const bytes = CryptoJS.AES.decrypt(encryptedPayload, DECRYPT_PASSPHRASE);
   const plainTextJson = bytes.toString(CryptoJS.enc.Utf8);
-
   if (!plainTextJson) {
     throw new Error('Decryption failed: Incorrect DECRYPT_PASSPHRASE or corrupted ciphertext.');
   }
-
   return JSON.parse(plainTextJson);
 }
 
 /**
- * 2. POST API Endpoint: Called directly by Website A upon user submission
- * POST https://website-b-admin.com/api/orders/receive
+ * Primary Combined Order + Consent Proof Receiver (POST /api/receive-order)
  */
-app.post('/api/orders/receive', (req, res) => {
+async function handleReceiveOrder(req, res) {
   try {
-    const { encryptedPayload, signature, metadata, timestamp } = req.body;
-
+    const { encryptedPayload, signature, metadata } = req.body || {};
     if (!encryptedPayload || !signature) {
-      return res.status(400).json({ error: 'Missing encryptedPayload or signature' });
+      return res.status(400).json({ ok: false, error: 'Missing encryptedPayload or signature' });
     }
 
-    console.log(`[Website B] Incoming Order from Website A: Order ID: ${metadata?.orderId}, Form: ${metadata?.formName}`);
+    const unlockedFormData = decryptOrderPayloadAndVerify(encryptedPayload, signature);
+    const consentProof = unlockedFormData?.consentProof || null;
 
-    // Unlock data inside Website B's private server memory only
-    const unlockedFormData = decryptAndVerify(encryptedPayload, signature);
-
-    console.log('[Website B] Successfully decrypted sensitive fields:');
-    console.log(`- Applicant: ${unlockedFormData.firstParty?.name || unlockedFormData.name || metadata?.firstPartyName}`);
-    console.log(`- Document: ${unlockedFormData.docTitle || unlockedFormData.service || metadata?.formName}`);
-
-    // Step C: Trigger PDF Generation & E-Stamp Execution
-    // generateOfficialPdfAndStamp(unlockedFormData);
+    if (!consentProof?.allAccepted) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Missing or unaccepted consentProof inside order payload.'
+      });
+    }
 
     return res.json({
+      ok: true,
       success: true,
-      message: 'Payload verified, decrypted and queued for PDF generation.',
-      orderId: metadata?.orderId,
+      message: 'Combined order and consentProof verified and decrypted.',
+      orderId: metadata?.orderId || unlockedFormData?.orderId,
+      noticeVersion: consentProof.noticeVersion,
       timestamp: new Date().toISOString()
     });
   } catch (err) {
-    console.error('[Website B Error]', err.message);
-    return res.status(401).json({ error: err.message });
+    console.error('[Website B Order Error]', err.message);
+    return res.status(401).json({ ok: false, error: err.message });
   }
-});
+}
 
-/**
- * 3. GET Query Parameters Fallback: When browser redirects with ?payload=...&signature=...
- */
-app.get('/admin/inspect-order', (req, res) => {
-  try {
-    const { payload, signature } = req.query;
-    if (!payload || !signature) {
-      return res.status(400).send('Missing payload or signature query parameters');
-    }
-
-    const unlockedData = decryptAndVerify(payload, signature);
-    res.json({
-      status: 'Decrypted Successfully',
-      order: unlockedData
-    });
-  } catch (err) {
-    res.status(403).send(`Decryption error: ${err.message}`);
-  }
-});
+app.post('/api/receive-order', handleReceiveOrder);
+app.post('/api/orders/receive', handleReceiveOrder);
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`Website B (Admin Server) running on port ${PORT}`);
-  console.log(`DECRYPT_PASSPHRASE loaded: ${Boolean(DECRYPT_PASSPHRASE)}`);
 });

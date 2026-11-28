@@ -190,6 +190,7 @@ export const FirstChildAffidavitPage4: React.FC<FirstChildAffidavitPage4Props> =
     onVerificationCityManualEdit?.();
     const matchedState = findStateByCity(nextCity);
     if (matchedState && matchedState !== value.verificationState) {
+      onVerificationStateManualEdit?.();
       onChange({
         ...value,
         verificationCity: nextCity,
@@ -220,6 +221,7 @@ export const FirstChildAffidavitPage4: React.FC<FirstChildAffidavitPage4Props> =
     if (yyyy && mm && dd) {
       update('birthDateOrExpectedPeriod', `${dd}/${mm}/${yyyy}`);
     }
+    e.target.value = '';
   };
 
   return (
@@ -297,7 +299,7 @@ export const FirstChildAffidavitPage4: React.FC<FirstChildAffidavitPage4Props> =
                 tabIndex={-1}
                 aria-hidden="true"
                 onChange={handleBirthCalendarPick}
-                className="sr-only"
+                className="absolute right-2 top-full opacity-0 pointer-events-none w-0 h-0 bg-white text-slate-900 [color-scheme:light]"
               />
             </div>
             <p className="text-[11px] font-medium text-slate-500 mt-1">

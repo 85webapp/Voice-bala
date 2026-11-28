@@ -16,8 +16,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressFieldGroup, AddressData } from './AddressFieldGroup';
 import { DateOfBirthPicker } from './DateOfBirthPicker';
 import {
   PropertyBoundariesSection,
@@ -43,24 +42,30 @@ import {
   encryptFormDataAndSign,
   saveLightweightMetadata,
   postEncryptedPayloadToWebsiteB,
-  playConfirmationChime,
-  generateSequentialOrderId,
+  reserveGlobalDocumentId,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
+  buildAddressAnnotatedFields,
   readFileAsUploadPayload,
   UploadedDocumentPayload,
-  ServerBSyncResult
+  fetchConsentNoticeVersion,
+  getDefaultNoticeVersion,
+  buildConsentProof
 } from '../services/encryptionService';
-import { Lock, ExternalLink } from 'lucide-react';
 import { showToast } from '../services/toastService';
-import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
+import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
+import {
+  FinalLegalDeclarationSection,
+  DEFAULT_FINAL_LEGAL_DECLARATIONS
+} from './FinalLegalDeclarationSection';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { TopicHeader } from './TopicHeader';
-import { SignatoryAuthoritySection } from './SignatoryAuthoritySection';
+import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
 import {
   CircleIndicator,
   SUBQUESTION_DIVIDER_CLASS,
@@ -168,6 +173,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [landlordName, setLandlordName] = useState('');
   const [landlordFatherName, setLandlordFatherName] = useState('');
   const [landlordAddress, setLandlordAddress] = useState('');
+  const [landlordAddressDetails, setLandlordAddressDetails] = useState<AddressData | null>(null);
   const [landlordPan, setLandlordPan] = useState('');
   const [landlordMobile, setLandlordMobile] = useState('');
   const [landlordEmail, setLandlordEmail] = useState('');
@@ -178,6 +184,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [corpGstin, setCorpGstin] = useState('');
   const [corpIncDate, setCorpIncDate] = useState('');
   const [corpRegAddress, setCorpRegAddress] = useState('');
+  const [corpRegAddressDetails, setCorpRegAddressDetails] = useState<AddressData | null>(null);
   const [corpRepName, setCorpRepName] = useState('');
   const [corpRepDesignation, setCorpRepDesignation] = useState('Director');
   const [corpResolutionDate, setCorpResolutionDate] = useState('');
@@ -217,6 +224,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [granteeSignatoryName, setGranteeSignatoryName] = useState('');
   const [granteeSignatoryFatherName, setGranteeSignatoryFatherName] = useState('');
   const [granteeAddress, setGranteeAddress] = useState('');
+  const [granteeAddressDetails, setGranteeAddressDetails] = useState<AddressData | null>(null);
   const [granteeDesignation, setGranteeDesignation] = useState<string>('Proprietor');
   const [granteeEntityAuthConfirmed, setGranteeEntityAuthConfirmed] = useState(false);
   const [showGranteeEntityAuthError, setShowGranteeEntityAuthError] = useState(false);
@@ -337,28 +345,30 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
+  const [declarations, setDeclarations] = useState<boolean[]>(() => [...DEFAULT_FINAL_LEGAL_DECLARATIONS]);
+  const [consentNoticeVersion, setConsentNoticeVersion] = useState<string>(() =>
+    getDefaultNoticeVersion()
+  );
+  const [consentError, setConsentError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchConsentNoticeVersion().then((ver) => {
+      if (mounted && ver) setConsentNoticeVersion(ver);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderItem | null>(null);
   const [submissionSecurityDetails, setSubmissionSecurityDetails] = useState<{
     encryptedPayload: string;
     signature: string;
     websiteBUrl: string;
   } | null>(null);
-  const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
-  const [isRetryingSync, setIsRetryingSync] = useState(false);
-  const [cachedEncPayload, setCachedEncPayload] = useState<{ result: any; metadata: any } | null>(null);
-
-  const handleRetryServerBSync = async () => {
-    if (!cachedEncPayload) return;
-    setIsRetryingSync(true);
-    try {
-      const retryRes = await postEncryptedPayloadToWebsiteB(cachedEncPayload.result, cachedEncPayload.metadata);
-      setServerBSyncResult(retryRes);
-    } finally {
-      setIsRetryingSync(false);
-    }
-  };
 
   // Pricing Calculation (No Notary Surcharge!)
   const pricing = useMemo(() => {
@@ -563,7 +573,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
       }
       if (!signatoryAuthorized) {
         setShowSignatoryError(true);
-        showToast('Please confirm Signatory Authority to proceed.', 'warning');
+        const copy = getSignatoryAuthorityCopy(
+          landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners'
+        );
+        showToast(`Please tick "${copy.checkboxLabel}" before continuing.`, 'warning');
         return;
       }
     }
@@ -631,12 +644,35 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
       }
     }
 
+    if (!declarations.every(Boolean)) {
+      const msg = 'Please read and accept all 5 Final Legal Declaration checkboxes before submitting.';
+      setConsentError(msg);
+      showToast(msg, 'warning');
+      return;
+    }
+
+    setConsentError(null);
     setIsSubmitting(true);
 
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const newOrderId = generateSequentialOrderId();
+      const reserved = await reserveGlobalDocumentId();
+      const newOrderId = reserved.orderId;
+      const consentProof = buildConsentProof(
+        declarations,
+        reserved.noticeVersion || consentNoticeVersion,
+        {
+          documentId: newOrderId,
+          draftReferenceId: newOrderId,
+          documentType: 'Commercial No-Objection Certificate (NOC)'
+        },
+        {
+          serverTimestampUTC: reserved.serverTimestampUTC,
+          serverTimestampIST: reserved.serverTimestampIST,
+          ipAddress: reserved.ipAddress
+        }
+      );
 
       const selectedPurposeLabels = [
         purposes.gst_reg ? 'GST Registration (Tax Allotment)' : null,
@@ -748,69 +784,76 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
           pageNumber: 2,
           sectionTitle: '1st Party / Grantor (Landlord) Details',
           fields: [
-            fieldEntry('Landlord Ownership Type', landlordOwnershipType, false, landlordOwnershipOptions),
+            fieldEntry('First Party Landlord Ownership Type', landlordOwnershipType, false, landlordOwnershipOptions),
             fieldEntry(
               isCorpLandlord
-                ? getCompanyFieldLabels(landlordOwnershipType).entityNameLabel
-                : 'Landlord Full Legal Name',
+                ? `First Party ${getCompanyFieldLabels(landlordOwnershipType).entityNameLabel}`
+                : 'First Party Landlord Full Legal Name',
               landlordName,
               false
             ),
-            fieldEntry(getCompanyRegFieldMeta(landlordOwnershipType).label, corpCin, !isCorpLandlord),
-            fieldEntry('Company / Firm GSTIN Number', corpGstin, !isCorpLandlord),
-            fieldEntry(getCompanyFieldLabels(landlordOwnershipType).incDateLabel, corpIncDate, !isCorpLandlord),
-            fieldEntry(getCompanyFieldLabels(landlordOwnershipType).addressLabel, corpRegAddress, !isCorpLandlord),
-            fieldEntry(getCompanyFieldLabels(landlordOwnershipType).signatoryLabel, corpRepName, !isCorpLandlord),
-            fieldEntry('Signatory Designation', corpRepDesignation, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm', COMPANY_DESIGNATION_OPTIONS),
-            fieldEntry('Board Resolution / Auth Letter Date', corpResolutionDate, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm'),
-            fieldEntry("Father's / Husband's Name", landlordFatherName, isCorpLandlord),
-            fieldEntry('Permanent Residential Address', landlordAddress, isCorpLandlord),
+            fieldEntry(`First Party ${getCompanyRegFieldMeta(landlordOwnershipType).label}`, corpCin, !isCorpLandlord),
+            fieldEntry('First Party Company / Firm GSTIN Number', corpGstin, !isCorpLandlord),
+            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).incDateLabel}`, corpIncDate, !isCorpLandlord),
+            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).addressLabel}`, corpRegAddress, !isCorpLandlord),
+            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).signatoryLabel}`, corpRepName, !isCorpLandlord),
+            fieldEntry('First Party Signatory Designation', corpRepDesignation, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm', COMPANY_DESIGNATION_OPTIONS),
+            fieldEntry('First Party Board Resolution / Auth Letter Date', corpResolutionDate, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm'),
+            fieldEntry("First Party Father's / Husband's Name", landlordFatherName, isCorpLandlord),
+            fieldEntry('First Party Permanent Residential Address', landlordAddress, isCorpLandlord),
+            ...buildAddressAnnotatedFields(
+              'First Party',
+              isCorpLandlord ? corpRegAddress : landlordAddress,
+              isCorpLandlord ? corpRegAddressDetails : landlordAddressDetails,
+              false
+            ),
             fieldEntry(
-              isCorpLandlord ? getCompanyFieldLabels(landlordOwnershipType).panLabel : 'Landlord PAN Card',
+              isCorpLandlord ? `First Party ${getCompanyFieldLabels(landlordOwnershipType).panLabel}` : 'First Party Landlord PAN Card',
               landlordPan,
               false
             ),
-            fieldEntry('Official Contact Mobile Number', landlordMobile, false),
-            fieldEntry('Contact Email ID', landlordEmail, false),
-            fieldEntry('Joint Co-Owners Added', coOwners.length > 0 ? coOwners : '', true),
-            checkboxEntry(ENTITY_AUTH_CONFIRM_LABEL, landlordEntityAuthConfirmed, !isCorpLandlord),
-            checkboxEntry('Clear Legal Title & Encumbrance Declaration Accepted', clearTitleDeclared, false)
+            fieldEntry('First Party Official Contact Mobile Number', landlordMobile, false),
+            fieldEntry('First Party Contact Email ID', landlordEmail, false),
+            fieldEntry('First Party Joint Co-Owners Added', coOwners.length > 0 ? coOwners : '', true),
+            checkboxEntry(`First Party ${ENTITY_AUTH_CONFIRM_LABEL}`, landlordEntityAuthConfirmed, !isCorpLandlord),
+            checkboxEntry('First Party Clear Legal Title & Encumbrance Declaration Accepted', clearTitleDeclared, false)
           ]
         },
         {
           pageNumber: 3,
           sectionTitle: '2nd Party / Grantee (Business & Entity) Details',
           fields: [
-            fieldEntry('Business Constitution', businessConstitution, false, constitutionOptions),
+            fieldEntry('Second Party Business Constitution', businessConstitution, false, constitutionOptions),
             fieldEntry(
               isGranteeCompany
-                ? getCompanyFieldLabels(businessConstitution).entityNameLabel
-                : 'Proposed Business / Firm Name',
+                ? `Second Party ${getCompanyFieldLabels(businessConstitution).entityNameLabel}`
+                : 'Second Party Proposed Business / Firm Name',
               proposedBusinessName,
               false
             ),
-            fieldEntry(getCompanyFieldLabels(businessConstitution).panLabel, granteePan, false),
+            fieldEntry(`Second Party ${getCompanyFieldLabels(businessConstitution).panLabel}`, granteePan, false),
             fieldEntry(
-              isGranteeCompany ? 'Registered Office Address of Company' : 'Business Address',
+              isGranteeCompany ? 'Second Party Registered Office Address of Company' : 'Second Party Business Address',
               granteeAddress,
               false
             ),
-            fieldEntry(getCompanyRegFieldMeta(businessConstitution).label, granteeCin, !isGranteeCompany),
-            fieldEntry('Company / Firm GSTIN Number', granteeGstin, true),
-            fieldEntry(getCompanyFieldLabels(businessConstitution).incDateLabel, granteeIncDate, true),
-            fieldEntry('Official Email Address', granteeEmail, false),
-            fieldEntry('Board Resolution / Auth Letter Date', granteeAuthDate, !isGranteeCompany),
-            fieldEntry('Nature of Business Operations', natureOfOperations, false, natureOptions),
-            fieldEntry('Custom Nature of Operations Description', customNatureOfOperations, natureOfOperations !== 'Other'),
+            ...buildAddressAnnotatedFields('Second Party', granteeAddress, granteeAddressDetails, false),
+            fieldEntry(`Second Party ${getCompanyRegFieldMeta(businessConstitution).label}`, granteeCin, !isGranteeCompany),
+            fieldEntry('Second Party Company / Firm GSTIN Number', granteeGstin, true),
+            fieldEntry(`Second Party ${getCompanyFieldLabels(businessConstitution).incDateLabel}`, granteeIncDate, true),
+            fieldEntry('Second Party Official Email Address', granteeEmail, false),
+            fieldEntry('Second Party Board Resolution / Auth Letter Date', granteeAuthDate, !isGranteeCompany),
+            fieldEntry('Second Party Nature of Business Operations', natureOfOperations, false, natureOptions),
+            fieldEntry('Second Party Custom Nature of Operations Description', customNatureOfOperations, natureOfOperations !== 'Other'),
             fieldEntry(
-              isGranteeCompany ? getCompanyFieldLabels(businessConstitution).signatoryLabel : 'Proprietor Full Legal Name',
+              isGranteeCompany ? `Second Party ${getCompanyFieldLabels(businessConstitution).signatoryLabel}` : 'Second Party Proprietor Full Legal Name',
               granteeSignatoryName,
               false
             ),
-            fieldEntry("Signatory Father's Name", granteeSignatoryFatherName, false),
-            fieldEntry('Signatory Designation', granteeDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-            checkboxEntry(ENTITY_AUTH_CONFIRM_LABEL, granteeEntityAuthConfirmed, false),
-            fieldEntry('Authorization Letter / Board Resolution File', authorizationDocFile ? `${authorizationDocFile.fileName} (${Math.round(authorizationDocFile.sizeBytes / 1024)} KB)` : '', true)
+            fieldEntry("Second Party Signatory Father's Name", granteeSignatoryFatherName, false),
+            fieldEntry('Second Party Signatory Designation', granteeDesignation, false, COMPANY_DESIGNATION_OPTIONS),
+            checkboxEntry(`Second Party ${ENTITY_AUTH_CONFIRM_LABEL}`, granteeEntityAuthConfirmed, false),
+            fieldEntry('Second Party Authorization Letter / Board Resolution File', authorizationDocFile ? `${authorizationDocFile.fileName} (${Math.round(authorizationDocFile.sizeBytes / 1024)} KB)` : '', true)
           ]
         },
         {
@@ -847,7 +890,11 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
             fieldEntry('Sub-Letting & Co-Working Permission', sublettingPermission, false, ['Not Allowed', 'Allowed']),
             fieldEntry('Property Tax Escalation Responsibility', propertyTaxEscalation, false, ['Fully Paid by Landlord', 'Reimbursed by Tenant', 'Divided on Pro-rata Basis']),
             checkboxEntry('Landlord Indemnity Clause (Tenant solely responsible for taxes & liabilities)', landlordIndemnityAccepted, false),
-            checkboxEntry('Signatory Authority Confirmation (Yes, I am authorized to enter this agreement.)', signatoryAuthorized, false),
+            checkboxEntry(
+              `${getSignatoryAuthorityCopy(isCorpLandlord).title} (${getSignatoryAuthorityCopy(isCorpLandlord).checkboxLabel})`,
+              signatoryAuthorized,
+              false
+            ),
             fieldEntry(
               'Custom Operational Conditions',
               customClauses.length > 0
@@ -980,14 +1027,23 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         pricing,
         uploadedDocuments,
         sections,
+        isUnilateral: false,
+        firstPartyAddressDetails: isCorpLandlord ? corpRegAddressDetails : landlordAddressDetails,
+        secondPartyAddressDetails: granteeAddressDetails,
+        agreementValiditySummary: effectiveNocDuration,
+        verificationPlace: selectedState,
+        verificationDate: todayISO,
+        declarationsAccepted: true,
+        consentProof,
         timestamp: now.toISOString()
       };
 
-      // 2. Client-Side AES-256 + HMAC-SHA256
+      // 2. Client-Side AES-256 + HMAC-SHA256 (combined order + consentProof)
       const encResult = encryptFormDataAndSign(sensitiveData);
       const { encryptedPayload, signature, websiteBUrl } = encResult;
 
-      // 3. Save ONLY 4 lightweight metadata fields to Supabase
+      // 3. Directly POST encrypted ciphertext & HMAC signature to Website B API;
+      //    Global app counter commits ONLY when transmission succeeds.
       const metadata = {
         firstPartyName: landlordName || 'Applicant',
         formName: 'Commercial No-Objection Certificate (NOC)',
@@ -995,15 +1051,21 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         totalPrice: pricing.totalPayable,
         orderId: newOrderId
       };
-      await saveLightweightMetadata(metadata);
-
-      // 4. Directly POST encrypted ciphertext & HMAC signature to Website B API with try...catch
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      setServerBSyncResult(syncRes);
-      setCachedEncPayload({ result: encResult, metadata });
+      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
+      if (!syncRes.success) {
+        const orderErr = syncRes.error || syncRes.message || 'Document delivery to compliance server failed.';
+        const retryMsg = `Order delivery failed (${orderErr}). Please click I Agree & Submit to retry. (Ref: ${newOrderId})`;
+        setConsentError(retryMsg);
+        showToast(retryMsg, 'error');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
 
       const newOrder: OrderItem = {
-        orderId: newOrderId,
+        orderId: confirmedOrderId,
         docTitle: 'Commercial No-Objection Certificate (NOC)',
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,
@@ -1025,59 +1087,44 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         shippingStatus: deliveryPreference !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
-      try {
-        playConfirmationChime();
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch {}
-
       setSubmittedOrder(newOrder);
+      setShowCelebration(true);
       setSubmissionSecurityDetails({ encryptedPayload, signature, websiteBUrl });
       onOrderCreated(newOrder);
       setIsSubmitting(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error('Submission error:', err);
+      setConsentError('Submission failed due to a network or server error. Please try again.');
       setIsSubmitting(false);
     }
   };
 
   if (submittedOrder) {
+    if (showCelebration) {
+      return (
+        <OrderSubmissionCelebrationOverlay
+          orderId={submittedOrder.orderId}
+          onComplete={() => setShowCelebration(false)}
+        />
+      );
+    }
     return (
       <div className="w-full max-w-3xl mx-auto px-4 py-8 animate-fadeIn pb-24">
         <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-lg text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#15803d] mx-auto flex items-center justify-center shadow-inner">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
+          <AnimatedConfirmationBadge />
 
           <div>
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-[#15803d] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
-              <Lock className="w-3.5 h-3.5 text-[#15803d]" />
-              <span>AES-256 Client Encrypted • Zero-Database Rule</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-black mt-1">
-              Order Confirmed &amp; Encrypted
+            <h1 className="text-2xl sm:text-3xl font-black text-black">
+              Order Confirmed &amp; Delivered
             </h1>
-            <p className="text-sm text-slate-500 mt-1 max-w-xl mx-auto">
-              Zero-database compliance: Sensitive commercial NOC details have been encrypted in browser using AES-256. Only lightweight audit metadata saved to Supabase.
-            </p>
             <div className="mt-3 inline-block bg-slate-50 border border-slate-300 rounded-xl px-4 py-2">
-              <span className="text-xs text-slate-500 mr-2">Docket ID:</span>
+              <span className="text-xs text-slate-500 mr-2">Document ID:</span>
               <span className="font-mono font-black text-[#15803d] text-base">
                 {submittedOrder.orderId}
               </span>
             </div>
           </div>
-
-          {/* Server B Real-Time Sync Status (Try...Catch with Green / Red Exact Error Display) */}
-          <ServerBSyncStatusCard
-            syncResult={serverBSyncResult}
-            isRetrying={isRetryingSync}
-            onRetry={handleRetryServerBSync}
-          />
 
           <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-left text-xs sm:text-sm space-y-3">
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
@@ -1622,7 +1669,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   label={landlordLabels.addressLabel}
                   variant="standard"
                   value={corpRegAddress}
-                  onChangeAddress={(addr) => setCorpRegAddress(addr)}
+                  onChangeAddress={(addr, details) => {
+                    setCorpRegAddress(addr);
+                    if (details) setCorpRegAddressDetails(details);
+                  }}
                   required
                 />
 
@@ -1719,7 +1769,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   label="Permanent Residential Address"
                   variant="standard"
                   value={landlordAddress}
-                  onChangeAddress={(addr) => setLandlordAddress(addr)}
+                  onChangeAddress={(addr, details) => {
+                    setLandlordAddress(addr);
+                    if (details) setLandlordAddressDetails(details);
+                  }}
                   required
                 />
               </div>
@@ -1739,7 +1792,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   required
                   maxLength={10}
                   value={landlordPan}
-                  onChange={(e) => setLandlordPan(e.target.value.toUpperCase())}
+                  onChange={(e) => setLandlordPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
                   placeholder={showExample ? "AABCB1234D" : ""}
                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
@@ -1816,7 +1869,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                         type="text"
                         maxLength={10}
                         value={co.pan}
-                        onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase())}
+                        onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
                         placeholder={showExample ? "PAN *" : ""}
                         className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-slate-900"
                       />
@@ -1963,7 +2016,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                         required
                         maxLength={10}
                         value={granteePan}
-                        onChange={(e) => setGranteePan(e.target.value.toUpperCase())}
+                        onChange={(e) => setGranteePan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
                         placeholder={showExample ? "ABCDE1234F" : ""}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
@@ -2078,7 +2131,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                     label={granteeLabels.addressLabel}
                     variant="standard"
                     value={granteeAddress}
-                    onChangeAddress={(addr) => setGranteeAddress(addr)}
+                    onChangeAddress={(addr, details) => {
+                      setGranteeAddress(addr);
+                      if (details) setGranteeAddressDetails(details);
+                    }}
                     required
                   />
 
@@ -2516,6 +2572,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   if (val) setShowSignatoryError(false);
                 }}
                 showError={showSignatoryError}
+                isEntity={landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners'}
               />
             </div>
 
@@ -2666,9 +2723,16 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   />
                   <CircleIndicator checked={deliveryPreference === 'hybrid'} className="mt-0.5" />
                   <div>
-                    <span className="text-xs font-bold text-black block">Hybrid Mode</span>
-                    <span className="text-[11px] text-slate-500 mt-0.5 block">
-                      Digital copy + Physical original (+₹50)
+                    <span className="text-xs font-bold text-black block">Standard Selection</span>
+                    <span className="text-[11px] font-semibold text-slate-700 block">
+                      Mixed (Digitally + Physically Both)
+                    </span>
+                    <ul className="mt-0.5 space-y-0.5 text-[10px] font-normal text-slate-500 leading-tight">
+                      <li>• Digital copy received in 1-2 hours</li>
+                      <li>• Physical copy received by Speed Post</li>
+                    </ul>
+                    <span className="text-[10px] text-blue-600 font-bold block mt-1.5">
+                      +₹50 Flat Courier Charge
                     </span>
                   </div>
                 </label>
@@ -2712,23 +2776,35 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               )}
             </div>
 
-            {/* Pricing Breakdown (Clean and without Notary Surcharge!) */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+            {/* Final Legal Declaration & Platform Disclaimer (Scrollable Box + 5 Checkboxes) */}
+            <FinalLegalDeclarationSection
+              declarations={declarations}
+              onChange={(next) => {
+                setDeclarations(next);
+                if (consentError) setConsentError(null);
+              }}
+              noticeVersion={consentNoticeVersion}
+              context={{ documentType: 'Commercial No-Objection Certificate (NOC)' }}
+              errorMessage={consentError}
+            />
+
+            {/* Total Legal Fee & Disbursements (Bottom Right Above Submit Bar) */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
                 <div>
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                    Total Commercial NOC Fee
+                    Total Legal Fee &amp; Disbursements
                   </span>
-                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5">
+                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
                     After delivery you will pay: <span className="text-blue-600">₹{pricing.totalPayable}</span>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                <span className="text-xs font-bold text-emerald-700">
                   Zero Upfront Payment
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
                 <div className="flex justify-between">
                   <span>Official Stamp Duty ({selectedState}):</span>
                   <span className="font-semibold text-slate-900">₹{pricing.stamp}</span>
@@ -2747,7 +2823,11 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 </div>
                 {pricing.courierFee > 0 && (
                   <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>Physical Speed Post Courier:</span>
+                    <span>
+                      {deliveryPreference === 'hybrid'
+                        ? 'Standard Mixed Delivery (Speed Post Courier):'
+                        : 'Physical Speed Post Courier:'}
+                    </span>
                     <span>+₹{pricing.courierFee}</span>
                   </div>
                 )}
@@ -2771,11 +2851,11 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:opacity-50 cursor-pointer transition-all"
+                disabled={isSubmitting || !declarations.every(Boolean)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
               >
-                {isSubmitting ? 'Generating Docket...' : 'Submit & Generate Commercial NOC Docket'}
-                <Sparkles className="w-4 h-4" />
+                {isSubmitting ? 'Submitting...' : 'I Agree & Submit'}
+                <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>
           </form>

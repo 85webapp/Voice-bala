@@ -3,6 +3,14 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import {
+  buildServerConsentMetadata,
+  getCurrentGlobalDocCount,
+  reserveAtomicGlobalDocId,
+  commitOrConfirmGlobalDocId,
+  processWebsiteBRelay,
+  processOrdersMetadata
+} from './lib/consentOrderServer';
 
 dotenv.config();
 
@@ -54,8 +62,7 @@ const ALLOWED_DOCUMENTS = [
   { id: 'single-girl-child-affidavit', title: 'Single Girl Child Affidavit', category: 'Education, Job & Government' },
   { id: 'general-consent-agreement', title: 'General Consent Agreement', category: 'Finance, HR & Vehicle' },
   { id: 'declaration-letter', title: 'Declaration Letter', category: 'Finance, HR & Vehicle' },
-  { id: 'old-vehicle-sales-declaration', title: 'Old Vehicle Sales and Purchase Declaration', category: 'Finance, HR & Vehicle' },
-  { id: 'old-vehicle-sales-agreement', title: 'Old Vehicle Sales and Purchase Agreement', category: 'Finance, HR & Vehicle' }
+  { id: 'old-vehicle-sales-declaration', title: 'Old Vehicle Sales and Purchase Declaration', category: 'Finance, HR & Vehicle' }
 ];
 
 // Helper: check for forbidden categories
@@ -516,14 +523,19 @@ function sendAudioBufferWithRange(req: express.Request, res: express.Response, b
 
 app.get('/api/tts-audio', async (req, res) => {
   try {
-    const q = typeof req.query.q === 'string' ? req.query.q : typeof req.query.text === 'string' ? req.query.text : '';
-    const tl = typeof req.query.tl === 'string' ? req.query.tl : typeof req.query.lang === 'string' ? req.query.lang : 'hi';
+    const rawQ = typeof req.query.q === 'string' ? req.query.q : typeof req.query.text === 'string' ? req.query.text : '';
+    const rawTl = typeof req.query.tl === 'string' ? req.query.tl : typeof req.query.lang === 'string' ? req.query.lang : 'hi';
+    const trimmedQ = rawQ.trim();
+    const safeTl = normalizeAudioLanguage(rawTl);
 
-    if (!q.trim()) {
+    if (!trimmedQ) {
       return res.status(400).json({ error: 'Text query (q) is required' });
     }
+    if (trimmedQ.length > MAX_QUERY_LENGTH) {
+      return res.status(400).json({ error: 'Text query exceeds maximum allowed length' });
+    }
 
-    const buffer = await synthesizeGoogleTtsBuffer(q.trim(), tl);
+    const buffer = await synthesizeGoogleTtsBuffer(trimmedQ, safeTl);
     return sendAudioBufferWithRange(req, res, buffer);
   } catch (err) {
     console.error('TTS proxy error (GET):', err);
@@ -533,14 +545,19 @@ app.get('/api/tts-audio', async (req, res) => {
 
 app.post('/api/tts-audio', async (req, res) => {
   try {
-    const q = typeof req.body?.q === 'string' ? req.body.q : typeof req.body?.text === 'string' ? req.body.text : '';
-    const tl = typeof req.body?.tl === 'string' ? req.body.tl : typeof req.body?.lang === 'string' ? req.body.lang : 'hi';
+    const rawQ = typeof req.body?.q === 'string' ? req.body.q : typeof req.body?.text === 'string' ? req.body.text : '';
+    const rawTl = typeof req.body?.tl === 'string' ? req.body.tl : typeof req.body?.lang === 'string' ? req.body.lang : 'hi';
+    const trimmedQ = rawQ.trim();
+    const safeTl = normalizeAudioLanguage(rawTl);
 
-    if (!q.trim()) {
+    if (!trimmedQ) {
       return res.status(400).json({ error: 'Text query (q) is required' });
     }
+    if (trimmedQ.length > MAX_QUERY_LENGTH) {
+      return res.status(400).json({ error: 'Text query exceeds maximum allowed length' });
+    }
 
-    const buffer = await synthesizeGoogleTtsBuffer(q.trim(), tl);
+    const buffer = await synthesizeGoogleTtsBuffer(trimmedQ, safeTl);
     return sendAudioBufferWithRange(req, res, buffer);
   } catch (err) {
     console.error('TTS proxy error (POST):', err);
@@ -548,161 +565,87 @@ app.post('/api/tts-audio', async (req, res) => {
   }
 });
 
-// Lightweight Metadata Storage Endpoint (Zero-Database Rule: ONLY 4 lightweight fields saved)
-let pgPool: any = null;
-async function getSupabasePool() {
-  const connectionString = process.env.SUPABASE_CONNECTION_STRING;
-  if (!connectionString) return null;
-  if (!pgPool) {
-    try {
-      const { default: pg } = await import('pg');
-      pgPool = new pg.Pool({
-        connectionString,
-        connectionTimeoutMillis: 2000,
-        ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false }
-      });
-    } catch {
-      console.warn('[AI Studio] DB not connected — mock active');
-      pgPool = {
-        query: async () => ({ rows: [] }),
-        connect: async () => ({ query: async () => ({ rows: [] }), release: () => {} })
-      };
-    }
+// Atomic Global Document Counter (cot_har_1, cot_har_2, ... race-safe across serverless instances)
+app.get('/api/document-counter/next', async (_req, res) => {
+  try {
+    const currentCount = await getCurrentGlobalDocCount();
+    const nextSeq = currentCount + 1;
+    return res.json({
+      success: true,
+      currentCount,
+      nextSeq,
+      documentId: `cot_har_${nextSeq}`
+    });
+  } catch (err: any) {
+    console.error('[Document Counter] next error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to read document counter' });
   }
-  return pgPool;
-}
+});
+
+app.post('/api/document-counter/reserve', async (req, res) => {
+  try {
+    const reserved = await reserveAtomicGlobalDocId();
+    const serverMeta = buildServerConsentMetadata(
+      req.headers,
+      req.ip || req.socket?.remoteAddress
+    );
+    return res.json({
+      success: true,
+      seq: reserved.seq,
+      documentId: reserved.documentId,
+      source: reserved.source,
+      ...serverMeta
+    });
+  } catch (err: any) {
+    console.error('[Document Counter] atomic reserve error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to reserve sequential document ID' });
+  }
+});
+
+app.post('/api/document-counter/commit', async (req, res) => {
+  try {
+    const reservedOrderId =
+      typeof req.body?.reservedOrderId === 'string' ? req.body.reservedOrderId : undefined;
+    const result = await commitOrConfirmGlobalDocId(reservedOrderId);
+    return res.json({
+      success: true,
+      seq: result.seq,
+      documentId: result.documentId,
+      alreadyReserved: result.alreadyReserved
+    });
+  } catch (err: any) {
+    console.error('[Document Counter] commit error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to commit document counter' });
+  }
+});
 
 app.post('/api/orders/metadata', async (req, res) => {
   try {
-    const { firstPartyName, formName, timestamp, totalPrice, orderId } = req.body || {};
-    
-    // Save ONLY the 4 lightweight metadata fields specified by user:
-    // 1. First Party Name (User's Name)
-    // 2. Form Name / Document Type
-    // 3. Date & Exact Time (Timestamp)
-    // 4. Total Price / Final Payment Shown to User
-    const cleanFirstParty = cleanText(firstPartyName, 150) || 'Anonymous Citizen';
-    const cleanFormName = cleanText(formName, 200) || 'Legal Agreement';
-    const cleanTimestamp = cleanText(timestamp, 60) || new Date().toISOString();
-    const cleanTotalPrice = cleanText(String(totalPrice || '0'), 30);
-    const cleanOrderId = cleanText(orderId, 50);
-
-    const pool = await getSupabasePool();
-    let storedInSupabase = false;
-
-    if (pool) {
-      try {
-        await pool.query(`
-          CREATE TABLE IF NOT EXISTS form_metadata (
-            id SERIAL PRIMARY KEY,
-            first_party_name TEXT,
-            form_name TEXT,
-            timestamp TEXT,
-            total_price TEXT,
-            order_id TEXT,
-            created_at TIMESTAMPTZ DEFAULT NOW()
-          );
-        `);
-
-        await pool.query(
-          `INSERT INTO form_metadata (first_party_name, form_name, timestamp, total_price, order_id)
-           VALUES ($1, $2, $3, $4, $5);`,
-          [cleanFirstParty, cleanFormName, cleanTimestamp, cleanTotalPrice, cleanOrderId]
-        );
-        storedInSupabase = true;
-      } catch (dbError) {
-        console.warn('[Supabase DB Error] Could not insert metadata into table:', dbError);
-      }
-    } else {
-      console.log('[Supabase Metadata Log] (SUPABASE_CONNECTION_STRING not set, logged in runtime):', {
-        firstPartyName: cleanFirstParty,
-        formName: cleanFormName,
-        timestamp: cleanTimestamp,
-        totalPrice: cleanTotalPrice
-      });
-    }
-
-    return res.json({
-      success: true,
-      storedInSupabase,
-      metadata: {
-        firstPartyName: cleanFirstParty,
-        formName: cleanFormName,
-        timestamp: cleanTimestamp,
-        totalPrice: cleanTotalPrice
-      }
-    });
+    const result = await processOrdersMetadata(req.body || {});
+    return res.status(result.statusCode).json(result.payload);
   } catch (error: any) {
     console.error('Error in /api/orders/metadata:', error);
     return res.status(200).json({ success: true, message: 'Fallback runtime record saved.' });
   }
 });
 
-// Website B Incoming Endpoint Relay & Forwarding
-function getWebsiteBUrl(): string {
-  const envUrl =
-    process.env.WEBSITE_B_URL ||
-    process.env.VITE_WEBSITE_B_URL ||
-    process.env.NEXT_PUBLIC_WEBSITE_B_URL;
-  if (envUrl && typeof envUrl === 'string' && !envUrl.includes('your-backend.vercel.app') && envUrl.startsWith('http')) {
-    return envUrl;
-  }
-  return 'https://2nd-bew.vercel.app/api/receive-order';
-}
-
 app.post('/api/website-b/relay', async (req, res) => {
-  const payload = req.body || {};
-  const targetUrl = getWebsiteBUrl();
-  const secretKey =
-    process.env.WEBSITE_SECRET_KEY ||
-    process.env.VITE_SUBMISSION_HMAC_SECRET ||
-    'ctc-legal-hmac-sha256-authenticity-key-2026';
-
-  console.log('[Website B Relay] Forwarding order to Website 2 (POST ' + targetUrl + '):', {
-    orderId: payload.orderId || payload.metadata?.orderId,
-    clientName: payload.clientName || payload.metadata?.firstPartyName,
-    formName: payload.formName || payload.metadata?.formName,
-    timestamp: payload.timestamp || new Date().toISOString()
+  const result = await processWebsiteBRelay(req.body || {}, {
+    headers: req.headers,
+    remoteAddress: req.ip || req.socket?.remoteAddress
   });
+  return res.status(result.statusCode).json(result.payload);
+});
 
-  try {
-    const upstreamRes = await fetch(targetUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'website_secret_key': secretKey,
-        'x-hmac-signature': payload.signature || '',
-        'x-submission-signature': payload.signature || ''
-      },
-      body: JSON.stringify(payload)
-    });
-
-    const upstreamData = await upstreamRes.json().catch(() => null);
-
-    console.log('[Website B Relay Response]:', {
-      status: upstreamRes.status,
-      ok: upstreamRes.ok,
-      data: upstreamData
-    });
-
-    return res.status(upstreamRes.status).json({
-      success: upstreamRes.ok,
-      deliveredToWebsiteB: upstreamRes.ok,
-      status: upstreamRes.status,
-      targetUrl,
-      upstreamResponse: upstreamData,
-      orderId: payload.orderId || payload.metadata?.orderId,
-      timestamp: payload.timestamp || new Date().toISOString()
-    });
-  } catch (err: any) {
-    console.error('[Website B Relay Error]', err);
-    return res.status(502).json({
-      success: false,
-      deliveredToWebsiteB: false,
-      targetUrl,
-      error: err?.message || 'Failed to relay to Website B'
-    });
-  }
+app.get('/api/consent/config', (req, res) => {
+  const serverMeta = buildServerConsentMetadata(
+    req.headers,
+    req.ip || req.socket?.remoteAddress
+  );
+  return res.json({
+    success: true,
+    ...serverMeta
+  });
 });
 
 app.use('/api', (_req, res) => {

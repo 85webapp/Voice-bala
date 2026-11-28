@@ -1,7 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   PhoneCall,
-  CheckCircle2,
   MapPin,
   Loader2,
   User,
@@ -21,14 +20,13 @@ import {
   buildSubmissionOverview,
   encryptFormDataAndSign,
   fieldEntry,
-  generateSequentialOrderId,
+  fetchNextGlobalDocumentId,
   playConfirmationChime,
   postEncryptedPayloadToWebsiteB,
-  saveLightweightMetadata,
-  ServerBSyncResult
+  saveLightweightMetadata
 } from '../services/encryptionService';
 import { playServiceVoice } from '../services/googleVoiceGuidance';
-import { ServerBSyncStatusCard } from './ServerBSyncStatusCard';
+import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { WhiteSelect } from './WhiteSelect';
 
 export const ALL_INDIAN_STATES_UTS: string[] = [
@@ -289,12 +287,6 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState('');
-  const [serverBSyncResult, setServerBSyncResult] = useState<ServerBSyncResult | null>(null);
-  const [lastEncryptedSubmission, setLastEncryptedSubmission] = useState<{
-    result: any;
-    metadata: any;
-    payload: any;
-  } | null>(null);
 
   useEffect(() => {
     setSelectedItem(initialItemTitle);
@@ -415,8 +407,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     }
 
     setIsSubmitting(true);
-    const orderId = generateSequentialOrderId();
-    setReferenceId(orderId);
+    const { orderId } = await fetchNextGlobalDocumentId();
 
     const matchedDoc = INITIAL_FRONT_DOCUMENTS.find((d) => d.title === selectedItem);
     const resolvedCategory =
@@ -494,34 +485,23 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     };
 
     const encrypted = encryptFormDataAndSign(payload);
-    setLastEncryptedSubmission({ result: encrypted, metadata, payload });
-
-    await saveLightweightMetadata(metadata);
     const syncResult = await postEncryptedPayloadToWebsiteB(encrypted, metadata, payload);
-    setServerBSyncResult(syncResult);
+    const confirmedOrderId = syncResult.committedOrderId || orderId;
+    setReferenceId(confirmedOrderId);
+    if (syncResult.success) {
+      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
+    }
 
     playConfirmationChime();
     setIsSubmitting(false);
     setIsSubmitted(true);
   };
 
-  const handleRetrySync = async () => {
-    if (!lastEncryptedSubmission) return;
-    setIsSubmitting(true);
-    const syncRes = await postEncryptedPayloadToWebsiteB(
-      lastEncryptedSubmission.result,
-      lastEncryptedSubmission.metadata,
-      lastEncryptedSubmission.payload
-    );
-    setServerBSyncResult(syncRes);
-    setIsSubmitting(false);
-  };
-
   if (isSubmitted) {
     return (
       <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-8 text-center animate-fadeIn">
-        <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-4 shadow-xs">
-          <CheckCircle2 className="w-9 h-9" />
+        <div className="mb-4">
+          <AnimatedConfirmationBadge size="md" />
         </div>
         <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900">
           1-Hour Callback Request Submitted!
@@ -533,17 +513,9 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
         </p>
 
         <div className="mt-5 inline-flex flex-col sm:flex-row items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
-          <span>Reference ID: <code className="text-emerald-700 font-bold">{referenceId}</code></span>
+          <span>Document ID: <code className="text-emerald-700 font-bold">{referenceId}</code></span>
           <span className="hidden sm:inline text-slate-300">|</span>
           <span>Location: {district ? `${district}, ` : ''}{effectiveState || 'Uttar Pradesh'}</span>
-        </div>
-
-        <div className="mt-5 max-w-lg mx-auto text-left">
-          <ServerBSyncStatusCard
-            syncResult={serverBSyncResult}
-            isRetrying={isSubmitting}
-            onRetry={handleRetrySync}
-          />
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

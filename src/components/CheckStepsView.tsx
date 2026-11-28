@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { ArrowLeft, CheckCircle2, PhoneCall, FileText, Clock, ShieldCheck, ArrowRight } from 'lucide-react';
 
 interface CheckStepsViewProps {
@@ -7,27 +7,6 @@ interface CheckStepsViewProps {
 }
 
 export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelectAgreements }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  // Ensure video auto-plays and never pauses per user specification:
-  // "जैसे ही कोई भी बंदा चेक स्टेप्स पर क्लिक करेगा, डायरेक्ट वीडियो चालू हो जाएगी। ना बंद और चालू करने का कोई ऑप्शन होगा, ना यह देखने का कोई ऑप्शन होगा कि कितनी वीडियो हो गई है, कितनी रह गई है। डायरेक्ट चलेगी और चलती ही रहेगी।"
-  useEffect(() => {
-    const video = videoRef.current;
-    if (video) {
-      video.muted = true;
-      video.playsInline = true;
-      video.loop = true;
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          // Retry muted playback if browser restricts
-          video.muted = true;
-          video.play().catch(() => {});
-        });
-      }
-    }
-  }, []);
-
   const steps = [
     {
       stepNumber: '01',
@@ -97,23 +76,6 @@ export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelect
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        {/* Continuous Autoplaying Vertical Video: Tall 9:16 portrait layout */}
-        <div className="relative w-full max-w-[340px] sm:max-w-[380px] h-[580px] sm:h-[660px] mx-auto rounded-2xl overflow-hidden border-2 border-slate-900/10 shadow-lg bg-black aspect-[9/16]">
-          <video
-            ref={videoRef}
-            src="/assets/aistudio/Blue_Stop_Dreaming_Start_Doing_Quote_Mobile_Video_9deb27ad.mp4"
-            autoPlay
-            loop
-            muted
-            playsInline
-            controls={false}
-            disablePictureInPicture
-            disableRemotePlayback
-            className="w-full h-full object-cover block pointer-events-none select-none"
-            aria-label="Cotrix Tcg Process Video"
-          />
-        </div>
-
         {/* Page Hero Intro */}
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs text-center space-y-1.5">
           <span className="text-xs font-bold text-[#15803d] uppercase tracking-wider">

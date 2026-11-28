@@ -183,6 +183,7 @@ export const SingleGirlChildAffidavitPage4: React.FC<
     onVerificationCityManualEdit?.();
     const matchedState = findStateByCity(nextCity);
     if (matchedState && matchedState !== value.verificationState) {
+      onVerificationStateManualEdit?.();
       onChange({
         ...value,
         verificationCity: nextCity,

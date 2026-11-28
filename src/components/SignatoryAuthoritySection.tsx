@@ -2,19 +2,41 @@ import React from 'react';
 import { TopicHeader } from './TopicHeader';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 
+export function getSignatoryAuthorityCopy(isEntity: boolean) {
+  if (isEntity) {
+    return {
+      title: 'Signatory Authority Confirmation',
+      question: 'Are you duly authorized to sign and agree to these terms on behalf of the entity?',
+      checkboxLabel:
+        'Yes, I am duly authorized to sign and enter into this agreement/document on behalf of the entity.'
+    };
+  }
+
+  return {
+    title: 'Terms & Details Confirmation',
+    question: 'Do you confirm that the details provided are true and agree to these terms?',
+    checkboxLabel:
+      'Yes, I confirm that the details provided are true to my knowledge and I agree to these terms.'
+  };
+}
+
 interface SignatoryAuthoritySectionProps {
   topicNumber?: number;
   checked: boolean;
   onChange: (checked: boolean) => void;
   showError?: boolean;
+  isEntity?: boolean;
 }
 
 export const SignatoryAuthoritySection: React.FC<SignatoryAuthoritySectionProps> = ({
   topicNumber,
   checked,
   onChange,
-  showError = false
+  showError = false,
+  isEntity = false
 }) => {
+  const copy = getSignatoryAuthorityCopy(isEntity);
+
   return (
     <div
       className={`p-4 rounded-2xl border space-y-2.5 transition-colors ${
@@ -25,8 +47,8 @@ export const SignatoryAuthoritySection: React.FC<SignatoryAuthoritySectionProps>
     >
       <TopicHeader
         number={topicNumber}
-        title="Signatory Authority Confirmation"
-        question="Do you have fully authorized to sign and agree to this terms?"
+        title={copy.title}
+        question={copy.question}
         required
       />
 
@@ -43,12 +65,12 @@ export const SignatoryAuthoritySection: React.FC<SignatoryAuthoritySectionProps>
           className="sr-only"
         />
         <CircleIndicator checked={checked} />
-        <span>Yes, I am authorized to enter this agreement.</span>
+        <span>{copy.checkboxLabel}</span>
       </label>
 
       {showError && !checked && (
         <p className="text-xs font-bold text-rose-600">
-          Please tick &ldquo;Yes, I am authorized to enter this agreement.&rdquo; before continuing.
+          Please tick &ldquo;{copy.checkboxLabel}&rdquo; before continuing.
         </p>
       )}
     </div>

@@ -439,14 +439,19 @@ export const VideoAudioReleasePage4: React.FC<VideoAudioReleasePage4Props> = ({
               <span>Forever (Lifetime / Perpetual)</span>
             </label>
 
-            <label className={optionCardClass(value.durationType === 'custom', '', true)}>
-              <input
-                type="radio"
-                name="vaDurationType"
-                checked={value.durationType === 'custom'}
-                onChange={() => update('durationType', 'custom')}
-                className="sr-only"
-              />
+            <div
+              role="radio"
+              aria-checked={value.durationType === 'custom'}
+              tabIndex={0}
+              onClick={() => update('durationType', 'custom')}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  update('durationType', 'custom');
+                }
+              }}
+              className={optionCardClass(value.durationType === 'custom', '', true)}
+            >
               <CircleIndicator checked={value.durationType === 'custom'} className="mt-0.5" />
               <span className="leading-relaxed">
                 For
@@ -481,7 +486,7 @@ export const VideoAudioReleasePage4: React.FC<VideoAudioReleasePage4Props> = ({
                   }
                 />
               </span>
-            </label>
+            </div>
           </div>
         </div>
       </div>

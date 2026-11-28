@@ -198,21 +198,11 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
     id: 'old-vehicle-sales-declaration',
     title: 'Old Vehicle Sales and Purchase Declaration',
     isUnilateral: false,
-    firstPartyRole: 'The Seller / Registered Owner',
-    secondPartyRole: 'The Buyer / Purchaser Taking Delivery',
+    firstPartyRole: 'First Party (The Seller / Registered Owner)',
+    secondPartyRole: 'Second Party (The Buyer / Purchaser)',
     coreSectionTitle: 'Core Vehicle Handover & Liability Declaration',
     defaultCustomTermTitle: 'Traffic Challan Cut-Off',
     defaultCustomTermDesc: 'All challans and liabilities prior to handover date & time rest with Seller, and thereafter strictly with Buyer.'
-  },
-  'old-vehicle-sale': {
-    id: 'old-vehicle-sale',
-    title: 'Old Vehicle Sales and Purchase Agreement',
-    isUnilateral: false,
-    firstPartyRole: 'The Seller / Current Registered Owner',
-    secondPartyRole: 'The Buyer / Intended New Owner',
-    coreSectionTitle: 'Core Vehicle Sale & Liability Transfer Details',
-    defaultCustomTermTitle: 'Accessories Included',
-    defaultCustomTermDesc: 'The sale package includes an aftermarket touchscreen infotainment system and dashcam installed by the seller.'
   },
   'first-child-affidavit': {
     id: 'first-child-affidavit',
@@ -267,9 +257,9 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',
-    isUnilateral: false,
+    isUnilateral: true,
     firstPartyRole: 'First Party (The Declarant)',
-    secondPartyRole: 'Second Party (Counterparty / Recipient)',
+    secondPartyRole: 'Not Applicable',
     coreSectionTitle: 'Core Factual Narrative & Affirmation',
     defaultCustomTermTitle: 'Subsidiary Clarification',
     defaultCustomTermDesc: 'The declarant clarifies that the statements made here extend structurally to their wholly-owned branch office.'
