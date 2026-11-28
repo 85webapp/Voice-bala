@@ -6,11 +6,16 @@ import {
 } from '../../lib/consentOrderServer.js';
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {
-  const parsedUrl = new URL(req.url || '/api/consent/config', 'http://localhost');
+  let pathname = '';
+  try {
+    pathname = new URL(req.url || '/api/consent/config', 'http://localhost').pathname;
+  } catch {
+    pathname = String(req.url || '').split('?')[0];
+  }
   const queryAction = req.query?.action;
   const action =
     (Array.isArray(queryAction) ? queryAction[0] : queryAction) ||
-    parsedUrl.pathname.split('/').filter(Boolean).pop() ||
+    pathname.split('/').filter(Boolean).pop() ||
     '';
 
   if (req.method === 'GET' && action === 'config') {

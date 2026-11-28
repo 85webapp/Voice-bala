@@ -211,6 +211,7 @@ export interface StructuredOrderBlocks {
       topic: string;
       answer: string | boolean;
     }>;
+    uploaded_documents?: UploadedDocumentPayload[];
     final_terms_agreed: boolean;
   };
   block5_witness_verification_and_meta: {
@@ -892,6 +893,10 @@ export function buildFiveStructuredBlocks(
     rawData.verificationDate ||
     (rawData.timestamp ? String(rawData.timestamp).split('T')[0] : null);
 
+  const rawUploadedDocs: UploadedDocumentPayload[] = Array.isArray(rawData.uploadedDocuments)
+    ? rawData.uploadedDocuments.filter(Boolean)
+    : [];
+
   return {
     block1_document_and_stamp_setup: {
       document_type: formName,
@@ -912,6 +917,7 @@ export function buildFiveStructuredBlocks(
         ? { agreement_validity: agreementValidityText }
         : {}),
       terms_responses: extractTermsResponses(sections),
+      ...(rawUploadedDocs.length > 0 ? { uploaded_documents: rawUploadedDocs } : {}),
       final_terms_agreed: Boolean(
         consentProof?.allAccepted ?? rawData.declarationsAccepted ?? false
       )
@@ -1208,7 +1214,8 @@ export function buildWebsiteBPayload(
       sectionNumber: 1,
       sectionName: 'Main Document',
       blocks: structuredBlocks,
-      steps: mainDocumentSteps
+      steps: mainDocumentSteps,
+      uploadedDocuments
     },
     proofSection
   ];

@@ -12,6 +12,7 @@ const DATA_DIR = path.join(ROOT_DIR, '.data');
 const COUNTER_FILE_PATH = path.join(DATA_DIR, 'document-counter.json');
 
 let pgPool: any = null;
+let pgBackoffUntil = 0;
 let inMemoryGlobalDocCount: number | null = null;
 let counterLock: Promise<void> = Promise.resolve();
 
@@ -28,11 +29,54 @@ function withCounterLock<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+function getSafeDbHostLabel(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    return parsed.hostname || 'unknown-host';
+  } catch {
+    return 'configured-host';
+  }
+}
+
+function isNetworkOrDnsDbError(err: any): boolean {
+  const code = String(err?.code || err?.cause?.code || '').toUpperCase();
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ENETUNREACH' ||
+    code === 'ECONNRESET' ||
+    code === 'EHOSTUNREACH' ||
+    code === '57P01' ||
+    code === '08001' ||
+    code === '08006' ||
+    msg.includes('enotfound') ||
+    msg.includes('timeout') ||
+    msg.includes('connection terminated')
+  );
+}
+
+function resetSupabasePool(backoffMs = 30_000): void {
+  const oldPool = pgPool;
+  pgPool = null;
+  if (backoffMs > 0) {
+    pgBackoffUntil = Date.now() + backoffMs;
+  }
+  if (oldPool && typeof oldPool.end === 'function') {
+    void oldPool.end().catch(() => {});
+  }
+}
+
 export function getDatabaseConnectionString(): string {
   return (
+    process.env.SUPABASE_POOLER_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
     process.env.SUPABASE_CONNECTION_STRING ||
     process.env.DATABASE_URL ||
     process.env.POSTGRES_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
     ''
   ).trim();
 }
@@ -40,20 +84,139 @@ export function getDatabaseConnectionString(): string {
 export async function getSupabasePool(): Promise<any | null> {
   const connectionString = getDatabaseConnectionString();
   if (!connectionString) return null;
+  if (Date.now() < pgBackoffUntil) return null;
   if (!pgPool) {
-    const { default: pg } = await import('pg');
-    pgPool = new pg.Pool({
-      connectionString,
-      max: 5,
-      connectionTimeoutMillis: 3000,
-      idleTimeoutMillis: 10000,
-      ssl:
-        connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
-          ? false
-          : { rejectUnauthorized: false }
-    });
+    try {
+      const { default: pg } = await import('pg');
+      const isLocal =
+        connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+      const createdPool = new pg.Pool({
+        connectionString,
+        max: 5,
+        connectionTimeoutMillis: 2500,
+        idleTimeoutMillis: 10000,
+        query_timeout: 3000,
+        statement_timeout: 3000,
+        ssl: isLocal ? false : { rejectUnauthorized: false }
+      });
+      createdPool.on('error', (poolErr: any) => {
+        const code = poolErr?.code || 'POOL_ERROR';
+        console.warn(
+          `[Document Counter] Idle Postgres pool error (${code} on ${getSafeDbHostLabel(connectionString)})`
+        );
+        resetSupabasePool(isNetworkOrDnsDbError(poolErr) ? 30_000 : 5_000);
+      });
+      pgPool = createdPool;
+    } catch (err: any) {
+      console.warn(
+        `[Document Counter] Failed to initialize Postgres pool (${err?.code || 'INIT_ERR'} on ${getSafeDbHostLabel(connectionString)}): ${err?.message || err}`
+      );
+      pgBackoffUntil = Date.now() + 30_000;
+      return null;
+    }
   }
   return pgPool;
+}
+
+function getSupabaseRestConfig(): { url: string; serviceKey: string } | null {
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SECOND_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const serviceKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SECOND_SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+  if (!url || !serviceKey || !isAllowedRemoteEndpoint(url)) {
+    return null;
+  }
+  return { url, serviceKey };
+}
+
+async function trySupabaseRestReadCount(): Promise<number | null> {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg) return null;
+  try {
+    const res = await fetch(
+      `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&select=current_count`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: cfg.serviceKey,
+          Authorization: `Bearer ${cfg.serviceKey}`,
+          Accept: 'application/json'
+        },
+        signal: AbortSignal.timeout(2500)
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json().catch(() => null)) as any[] | null;
+    const val = Number(rows?.[0]?.current_count);
+    return Number.isFinite(val) && val >= 0 ? Math.floor(val) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function trySupabaseRestReserveDocId(): Promise<{
+  seq: number;
+  documentId: string;
+  source: 'supabase-rest';
+} | null> {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg) return null;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await trySupabaseRestReadCount();
+      if (current === null) return null;
+      const next = current + 1;
+      const patchRes = await fetch(
+        `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&current_count=eq.${current}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: cfg.serviceKey,
+            Authorization: `Bearer ${cfg.serviceKey}`,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            current_count: next,
+            updated_at: new Date().toISOString()
+          }),
+          signal: AbortSignal.timeout(2500)
+        }
+      );
+      if (!patchRes.ok) return null;
+      const updatedRows = (await patchRes.json().catch(() => null)) as any[] | null;
+      const seq = Number(updatedRows?.[0]?.current_count);
+      if (Number.isFinite(seq) && seq >= 1) {
+        const floorSeq = Math.floor(seq);
+        const documentId = `cot_har_${floorSeq}`;
+        void fetch(`${cfg.url}/rest/v1/document_id_reservations`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: cfg.serviceKey,
+            Authorization: `Bearer ${cfg.serviceKey}`,
+            Prefer: 'resolution=ignore-duplicates'
+          },
+          body: JSON.stringify({ seq: floorSeq, document_id: documentId }),
+          signal: AbortSignal.timeout(2500)
+        }).catch(() => {});
+        writeLocalFileCount(floorSeq);
+        return { seq: floorSeq, documentId, source: 'supabase-rest' };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function isAllowedRemoteEndpoint(rawUrl: string): boolean {
@@ -238,23 +401,37 @@ export async function getCurrentGlobalDocCount(): Promise<number> {
         writeLocalFileCount(floorCount);
         return floorCount;
       }
-    } catch (err) {
-      console.warn('[Document Counter] DB read failed:', err);
+    } catch (err: any) {
+      const host = getSafeDbHostLabel(getDatabaseConnectionString());
+      console.warn(
+        `[Document Counter] DB read failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
+      );
+      if (isNetworkOrDnsDbError(err)) {
+        resetSupabasePool(30_000);
+      }
     }
   }
+
+  const restCount = await trySupabaseRestReadCount();
+  if (restCount !== null) {
+    writeLocalFileCount(restCount);
+    return restCount;
+  }
+
   return await withCounterLock(async () => readLocalFileCount());
 }
 
 export async function reserveAtomicGlobalDocId(): Promise<{
   seq: number;
   documentId: string;
-  source: 'postgres' | 'local';
+  source: 'postgres' | 'supabase-rest' | 'local';
 }> {
   const pool = await getSupabasePool();
   if (pool) {
-    await ensureCounterTables(pool);
-    const client = await pool.connect();
+    let client: any = null;
     try {
+      await ensureCounterTables(pool);
+      client = await pool.connect();
       await client.query('BEGIN');
       const updateRes = await client.query(
         `UPDATE app_document_counter
@@ -275,16 +452,35 @@ export async function reserveAtomicGlobalDocId(): Promise<{
       await client.query('COMMIT');
       writeLocalFileCount(seq);
       return { seq, documentId, source: 'postgres' };
-    } catch (err) {
-      try {
-        await client.query('ROLLBACK');
-      } catch {
-        // ignore rollback error
+    } catch (err: any) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          // ignore rollback error
+        }
       }
-      throw err;
+      const host = getSafeDbHostLabel(getDatabaseConnectionString());
+      console.warn(
+        `[Document Counter] Postgres reserve failed (${err?.code || 'ERR'} on ${host}), switching to fallback: ${err?.message || err}`
+      );
+      if (isNetworkOrDnsDbError(err)) {
+        resetSupabasePool(30_000);
+      }
     } finally {
-      client.release();
+      if (client) {
+        try {
+          client.release();
+        } catch {
+          // ignore release error
+        }
+      }
     }
+  }
+
+  const restReserved = await trySupabaseRestReserveDocId();
+  if (restReserved) {
+    return restReserved;
   }
 
   return await withCounterLock(async () => {
@@ -307,17 +503,27 @@ export async function commitOrConfirmGlobalDocId(reservedOrderId?: string): Prom
     if (Number.isFinite(seq) && seq >= 1) {
       const pool = await getSupabasePool();
       if (pool) {
-        await ensureCounterTables(pool);
-        const existing = await pool.query(
-          `SELECT seq, document_id FROM document_id_reservations WHERE document_id = $1 LIMIT 1;`,
-          [trimmed]
-        );
-        if (existing?.rows?.length > 0) {
-          return {
-            seq: Number(existing.rows[0].seq),
-            documentId: existing.rows[0].document_id,
-            alreadyReserved: true
-          };
+        try {
+          await ensureCounterTables(pool);
+          const existing = await pool.query(
+            `SELECT seq, document_id FROM document_id_reservations WHERE document_id = $1 LIMIT 1;`,
+            [trimmed]
+          );
+          if (existing?.rows?.length > 0) {
+            return {
+              seq: Number(existing.rows[0].seq),
+              documentId: existing.rows[0].document_id,
+              alreadyReserved: true
+            };
+          }
+        } catch (err: any) {
+          const host = getSafeDbHostLabel(getDatabaseConnectionString());
+          console.warn(
+            `[Document Counter] Postgres commit lookup failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
+          );
+          if (isNetworkOrDnsDbError(err)) {
+            resetSupabasePool(30_000);
+          }
         }
       }
       return {
@@ -408,7 +614,65 @@ export async function processWebsiteBRelay(
   if (existingConsentProof) {
     canonicalLegalData.consentProof = existingConsentProof;
     incoming.consentProof = existingConsentProof;
-    if (
+    const enrichProofFields = (fields: any[], proof: Record<string, any>) =>
+      fields.map((f: any) => {
+        if (!f || typeof f !== 'object') return f;
+        const lbl = String(f.rawLabel || f.label || '');
+        if (lbl === 'Consent Notice Version' || lbl === 'Notice Version') {
+          return { ...f, value: proof.noticeVersion, displayValue: proof.noticeVersion, filled: true };
+        }
+        if (lbl === 'Server Timestamp (UTC)') {
+          const val = proof.serverTimestampUTC || '';
+          return { ...f, value: val, displayValue: val || 'Not Recorded', filled: Boolean(val) };
+        }
+        if (lbl === 'Server Timestamp (IST)') {
+          const val = proof.serverTimestampIST || '';
+          return { ...f, value: val, displayValue: val || 'Not Recorded', filled: Boolean(val) };
+        }
+        if (lbl === 'Client IP Address') {
+          const val = proof.ipAddress || '';
+          return { ...f, value: val, displayValue: val || 'unknown', filled: Boolean(val) };
+        }
+        return f;
+      });
+
+    if (Array.isArray(canonicalLegalData.documentSections)) {
+      canonicalLegalData.documentSections = canonicalLegalData.documentSections.map((sec: any) => {
+        if (!sec || typeof sec !== 'object') return sec;
+        const isProof =
+          sec.sectionNumber === 2 ||
+          sec.sectionName === 'Proof of Document' ||
+          sec.sectionTitle === 'Proof of Document';
+        if (!isProof) return sec;
+        const updatedProofSummary =
+          sec.proofSummary && typeof sec.proofSummary === 'object'
+            ? {
+                ...sec.proofSummary,
+                noticeVersion:
+                  sec.proofSummary.noticeVersion || existingConsentProof.noticeVersion,
+                serverTimestampUTC:
+                  sec.proofSummary.serverTimestampUTC ||
+                  existingConsentProof.serverTimestampUTC ||
+                  '',
+                serverTimestampIST:
+                  sec.proofSummary.serverTimestampIST ||
+                  existingConsentProof.serverTimestampIST ||
+                  '',
+                ipAddress:
+                  sec.proofSummary.ipAddress && sec.proofSummary.ipAddress !== 'unknown'
+                    ? sec.proofSummary.ipAddress
+                    : existingConsentProof.ipAddress || 'unknown'
+              }
+            : sec.proofSummary;
+        return {
+          ...sec,
+          ...(updatedProofSummary ? { proofSummary: updatedProofSummary } : {}),
+          ...(Array.isArray(sec.fields)
+            ? { fields: enrichProofFields(sec.fields, existingConsentProof) }
+            : {})
+        };
+      });
+    } else if (
       canonicalLegalData.documentSections &&
       typeof canonicalLegalData.documentSections === 'object' &&
       canonicalLegalData.documentSections.proofOfDocument &&
@@ -422,26 +686,7 @@ export async function processWebsiteBRelay(
         ipAddress: existingConsentProof.ipAddress || 'unknown'
       };
       if (Array.isArray(pod.fields)) {
-        pod.fields = pod.fields.map((f: any) => {
-          if (!f || typeof f !== 'object') return f;
-          const lbl = String(f.rawLabel || f.label || '');
-          if (lbl === 'Consent Notice Version') {
-            return { ...f, value: pod.noticeVersion, displayValue: pod.noticeVersion, filled: true };
-          }
-          if (lbl === 'Server Timestamp (UTC)') {
-            const val = pod.serverTimestampUTC || '';
-            return { ...f, value: val, displayValue: val || 'Not Recorded', filled: Boolean(val) };
-          }
-          if (lbl === 'Server Timestamp (IST)') {
-            const val = pod.serverTimestampIST || '';
-            return { ...f, value: val, displayValue: val || 'Not Recorded', filled: Boolean(val) };
-          }
-          if (lbl === 'Client IP Address') {
-            const val = pod.ipAddress || '';
-            return { ...f, value: val, displayValue: val || 'unknown', filled: Boolean(val) };
-          }
-          return f;
-        });
+        pod.fields = enrichProofFields(pod.fields, pod);
       }
       canonicalLegalData.documentSections = {
         ...canonicalLegalData.documentSections,
@@ -495,7 +740,8 @@ export async function processWebsiteBRelay(
         'x-hmac-signature': signature,
         'x-submission-signature': signature
       },
-      body: JSON.stringify(finalRelayBody)
+      body: JSON.stringify(finalRelayBody),
+      signal: AbortSignal.timeout(12000)
     });
 
     const upstreamData = await upstreamRes.json().catch(() => null);
@@ -557,8 +803,14 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
         [cleanFirstParty, cleanFormName, cleanTimestamp, cleanTotalPrice, cleanOrderId]
       );
       storedInSupabase = true;
-    } catch (dbError) {
-      console.warn('[Supabase DB Error] Could not insert metadata into table:', dbError);
+    } catch (dbError: any) {
+      const host = getSafeDbHostLabel(getDatabaseConnectionString());
+      console.warn(
+        `[Supabase DB Error] Could not insert metadata (${dbError?.code || 'ERR'} on ${host}): ${dbError?.message || dbError}`
+      );
+      if (isNetworkOrDnsDbError(dbError)) {
+        resetSupabasePool(30_000);
+      }
     }
   }
 

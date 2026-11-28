@@ -69,7 +69,8 @@ async function synthesizeGoogleTtsBuffer(trimmedText: string, tl: string): Promi
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             Referer: 'https://translate.google.com/'
-          }
+          },
+          signal: AbortSignal.timeout(7000)
         });
         lastStatus = upstream.status;
         if (upstream.ok) {

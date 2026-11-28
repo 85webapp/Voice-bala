@@ -1714,6 +1714,23 @@ function playChunkSequence(
   });
 }
 
+function isSilentAudioBuffer(buffer: AudioBuffer): boolean {
+  try {
+    const channel = buffer.getChannelData(0);
+    if (!channel || channel.length === 0) return true;
+    const step = Math.max(1, Math.floor(channel.length / 400));
+    let peak = 0;
+    for (let i = 0; i < channel.length; i += step) {
+      const v = Math.abs(channel[i]);
+      if (v > peak) peak = v;
+      if (peak >= 0.002) return false;
+    }
+    return peak < 0.002;
+  } catch {
+    return false;
+  }
+}
+
 async function decodeStudioAudioBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
   const cachedDecoded = decodedAudioBufferCache.get(url);
   if (cachedDecoded) {
@@ -1723,6 +1740,9 @@ async function decodeStudioAudioBuffer(ctx: AudioContext, url: string): Promise<
   if (!ab) return null;
   try {
     const decoded = await ctx.decodeAudioData(ab.slice(0));
+    if (isSilentAudioBuffer(decoded)) {
+      return null;
+    }
     decodedAudioBufferCache.set(url, decoded);
     return decoded;
   } catch {
@@ -1789,7 +1809,7 @@ function playStudioMp3ChainElement(
 
   audio.onerror = () => {
     if (thisSession !== currentPlaySessionId) return;
-    if (index === 0) {
+    if (index <= 1) {
       onFallback();
     } else {
       stopServiceVoice();
@@ -1810,7 +1830,7 @@ function playStudioMp3ChainElement(
       })
       .catch(() => {
         if (thisSession !== currentPlaySessionId) return;
-        if (index === 0) {
+        if (index <= 1) {
           onFallback();
         } else {
           stopServiceVoice();
@@ -1868,7 +1888,7 @@ async function playLumiDocumentPlan(
 
     if (thisSession !== currentPlaySessionId) return;
     if (!buf0 || !buf1) {
-      playStudioMp3ChainElement(urls, 0, plan.canonicalKey, thisSession, onFallbackToTts);
+      onFallbackToTts();
       return;
     }
 

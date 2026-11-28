@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { UploadCloud, FileCheck2 } from 'lucide-react';
 import { TopicHeader } from './TopicHeader';
 import { WhiteSelect } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
@@ -10,6 +11,10 @@ import {
   SUBQUESTION_DIVIDER_CLASS
 } from './OptionControl';
 import { useExampleDetails } from '../hooks/useExampleDetails';
+import {
+  readFileAsUploadPayload,
+  UploadedDocumentPayload
+} from '../services/encryptionService';
 
 export const NAME_CHANGE_REASON_OPTIONS = [
   'Personal Preference / Spelling Correction',
@@ -45,7 +50,11 @@ export interface NameChangeDetails {
   newLastName: string;
   reasonForChange: '' | (typeof NAME_CHANGE_REASON_OPTIONS)[number];
   reasonOtherDetail: string;
+  proofDocumentName: string;
   existingIdTypeAndNumber: string;
+  showProofDetails: boolean;
+  proofDetails: string;
+  showProofUpload: boolean;
   whereNameWillBeUpdated: string;
   purposeOfAffidavit: '' | (typeof NAME_CHANGE_PURPOSE_OPTIONS)[number];
   purposeSpecificDetail: string;
@@ -65,7 +74,11 @@ export const DEFAULT_NAME_CHANGE_DETAILS: NameChangeDetails = {
   newLastName: '',
   reasonForChange: '',
   reasonOtherDetail: '',
+  proofDocumentName: '',
   existingIdTypeAndNumber: '',
+  showProofDetails: false,
+  proofDetails: '',
+  showProofUpload: false,
   whereNameWillBeUpdated: '',
   purposeOfAffidavit: '',
   purposeSpecificDetail: '',
@@ -89,15 +102,33 @@ export function formatAdoptedFullName(details: NameChangeDetails): string {
     .join(' ');
 }
 
-export function validateNameChangePage4(details: NameChangeDetails): string | null {
+export function validateNameChangePage4(
+  details: NameChangeDetails,
+  proofFile?: UploadedDocumentPayload | null
+): string | null {
   if (!details.newFirstName.trim()) {
     return 'Please enter First Name under New Name Being Adopted.';
   }
   if (!details.reasonForChange) {
     return 'Please select a Reason for Name Change.';
   }
+  if (!details.proofDocumentName.trim()) {
+    return 'Please enter Document Name under Existing ID and Record Details.';
+  }
   if (!details.existingIdTypeAndNumber.trim()) {
     return 'Please enter ID / Document Type and Number under Existing ID and Record Details.';
+  }
+  if (!details.showProofDetails && !details.showProofUpload) {
+    return 'Please select Document Details or Upload Document under Existing ID and Record Details.';
+  }
+  if (details.showProofDetails) {
+    const cleaned = details.proofDetails.replace(/^[•\-\s]+/gm, '').trim();
+    if (!cleaned) {
+      return 'Please enter your details inside the Document Details box.';
+    }
+  }
+  if (details.showProofUpload && !proofFile) {
+    return 'Please choose and upload a file under Upload Document.';
   }
   if (!details.purposeOfAffidavit) {
     return 'Please select an option under Purpose of Affidavit.';
@@ -125,6 +156,8 @@ export function validateNameChangePage4(details: NameChangeDetails): string | nu
 interface NameChangeAffidavitPage4Props {
   value: NameChangeDetails;
   onChange: (next: NameChangeDetails) => void;
+  proofFile?: UploadedDocumentPayload | null;
+  onProofFileChange?: (file: UploadedDocumentPayload | null) => void;
   onVerificationStateManualEdit?: () => void;
   onVerificationCityManualEdit?: () => void;
 }
@@ -132,16 +165,66 @@ interface NameChangeAffidavitPage4Props {
 export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> = ({
   value,
   onChange,
+  proofFile = null,
+  onProofFileChange,
   onVerificationStateManualEdit,
   onVerificationCityManualEdit
 }) => {
   const { getPlaceholder } = useExampleDetails();
+  const [isReadingProofFile, setIsReadingProofFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const update = <K extends keyof NameChangeDetails>(
     key: K,
     val: NameChangeDetails[K]
   ) => {
     onChange({ ...value, [key]: val });
+  };
+
+  const handleDetailsChange = (nextRaw: string) => {
+    if (!value.proofDetails && nextRaw && !nextRaw.startsWith('•')) {
+      update('proofDetails', `• ${nextRaw}`);
+      return;
+    }
+    update('proofDetails', nextRaw);
+  };
+
+  const handleDetailsKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? value.proofDetails.length;
+    const end = el.selectionEnd ?? value.proofDetails.length;
+    const before = value.proofDetails.slice(0, start);
+    const after = value.proofDetails.slice(end);
+    const prefix = before.length === 0 ? '• ' : `${before}\n• `;
+    const nextValue = `${prefix}${after}`;
+    update('proofDetails', nextValue);
+    const nextCaret = prefix.length;
+    requestAnimationFrame(() => {
+      try {
+        el.selectionStart = nextCaret;
+        el.selectionEnd = nextCaret;
+      } catch {}
+    });
+  };
+
+  const handleProofFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsReadingProofFile(true);
+    try {
+      const label = value.proofDocumentName.trim()
+        ? `Existing Name Proof (${value.proofDocumentName.trim()})`
+        : 'Existing Name Proof Document';
+      const payload = await readFileAsUploadPayload(file, label);
+      if (payload) {
+        onProofFileChange?.(payload);
+      }
+    } finally {
+      setIsReadingProofFile(false);
+    }
   };
 
   return (
@@ -254,30 +337,176 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              ID / Document Type and Number <span className="text-red-500 font-bold">*</span>
+              Document Name <span className="text-red-500 font-bold">*</span>
             </label>
             <input
               type="text"
-              value={value.existingIdTypeAndNumber}
-              onChange={(e) => update('existingIdTypeAndNumber', e.target.value)}
-              placeholder={getPlaceholder('e.g. Passport No. Z1234567 / Voter ID / Birth Certificate')}
+              value={value.proofDocumentName}
+              onChange={(e) => update('proofDocumentName', e.target.value)}
+              placeholder={getPlaceholder('e.g. 10th Marksheet, Passport, PAN Card, Voter ID')}
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Where Name Will Be Updated{' '}
-              <span className="text-slate-400 font-normal">(Optional)</span>
+              ID / Document Type and Number <span className="text-red-500 font-bold">*</span>
             </label>
             <input
               type="text"
-              value={value.whereNameWillBeUpdated}
-              onChange={(e) => update('whereNameWillBeUpdated', e.target.value)}
-              placeholder={getPlaceholder('e.g. Passport, Bank Account, School Marksheet')}
+              value={value.existingIdTypeAndNumber}
+              onChange={(e) => update('existingIdTypeAndNumber', e.target.value)}
+              placeholder={getPlaceholder('e.g. Roll No. 1234567 / Passport No. Z1234567')}
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
+        </div>
+
+        {/* Two Proof Options: Document Details | Upload Document */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-700">
+              Provide Supporting Details or Document <span className="text-red-500 font-bold">*</span>
+            </span>
+            <span className="text-[11px] text-slate-500 font-medium">
+              Select either or both
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label className={optionCardClass(value.showProofDetails, '', true)}>
+              <input
+                type="checkbox"
+                checked={value.showProofDetails}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  onChange({
+                    ...value,
+                    showProofDetails: checked,
+                    proofDetails: checked && !value.proofDetails ? '• ' : value.proofDetails
+                  });
+                }}
+                className="sr-only"
+              />
+              <CircleIndicator checked={value.showProofDetails} />
+              <span>Document Details</span>
+            </label>
+
+            <label className={optionCardClass(value.showProofUpload, '', true)}>
+              <input
+                type="checkbox"
+                checked={value.showProofUpload}
+                onChange={(e) => update('showProofUpload', e.target.checked)}
+                className="sr-only"
+              />
+              <CircleIndicator checked={value.showProofUpload} />
+              <span>Upload Document</span>
+            </label>
+          </div>
+
+          {value.showProofDetails && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 animate-fadeIn">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="block text-xs font-bold text-slate-800">
+                  Document Details <span className="text-red-500 font-bold">*</span>
+                </label>
+                <span className="text-[11px] text-blue-700 font-semibold">
+                  Press Enter for next bullet point (•)
+                </span>
+              </div>
+              <AutoExpandTextarea
+                minRows={3}
+                value={value.proofDetails}
+                onFocus={() => {
+                  if (!value.proofDetails.trim()) {
+                    update('proofDetails', '• ');
+                  }
+                }}
+                onChange={(e) => handleDetailsChange(e.target.value)}
+                onKeyDown={handleDetailsKeyDown}
+                placeholder={getPlaceholder(
+                  "• 10th Roll Number: 1234567\n• Father's Name: Ramesh Kumar\n• Board / Issuing Authority: CBSE (2018)"
+                )}
+                className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          )}
+
+          {value.showProofUpload && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn">
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-slate-800">
+                  {proofFile ? (
+                    <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                      <FileCheck2 className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {proofFile.fileName} ({Math.max(1, Math.round(proofFile.sizeBytes / 1024))} KB)
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      Upload Proof Document <span className="text-red-500 font-bold">*</span>
+                    </>
+                  )}
+                </span>
+                <span className="block text-[11px] text-slate-500 mt-0.5">
+                  Attach photo or PDF copy (Max 1.8 MB — forwarded securely with your form)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleProofFileSelect}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={isReadingProofFile}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                    proofFile
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                  }`}
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>
+                    {isReadingProofFile
+                      ? 'Reading...'
+                      : proofFile
+                      ? 'Change File'
+                      : 'Choose File'}
+                  </span>
+                </button>
+                {proofFile && (
+                  <button
+                    type="button"
+                    onClick={() => onProofFileChange?.(null)}
+                    className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-rose-600 text-xs font-semibold cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            Where Name Will Be Updated{' '}
+            <span className="text-slate-400 font-normal">(Optional)</span>
+          </label>
+          <input
+            type="text"
+            value={value.whereNameWillBeUpdated}
+            onChange={(e) => update('whereNameWillBeUpdated', e.target.value)}
+            placeholder={getPlaceholder('e.g. Passport, Bank Account, School Marksheet')}
+            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
         </div>
       </div>
 

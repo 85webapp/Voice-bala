@@ -39,7 +39,8 @@ import {
   buildAddressAnnotatedFields,
   fetchConsentNoticeVersion,
   getDefaultNoticeVersion,
-  buildConsentProof
+  buildConsentProof,
+  UploadedDocumentPayload
 } from '../services/encryptionService';
 import { showToast } from '../services/toastService';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
@@ -702,6 +703,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [nameChangeDetails, setNameChangeDetails] = useState<NameChangeDetails>(
     DEFAULT_NAME_CHANGE_DETAILS
   );
+  const [nameChangeProofFile, setNameChangeProofFile] = useState<UploadedDocumentPayload | null>(null);
   const [addressProofDetails, setAddressProofDetails] = useState<AddressProofDetails>(
     DEFAULT_ADDRESS_PROOF_DETAILS
   );
@@ -1285,7 +1287,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           return false;
         }
       } else if (isNameChangeForm) {
-        const err = validateNameChangePage4(nameChangeDetails);
+        const err = validateNameChangePage4(nameChangeDetails, nameChangeProofFile);
         if (err) {
           showToast(err, 'warning');
           return false;
@@ -2938,7 +2940,30 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   false,
                   [...NAME_CHANGE_REASON_OPTIONS]
                 ),
+                fieldEntry('Proof Document Name', nameChangeDetails.proofDocumentName, false),
                 fieldEntry('ID / Document Type and Number', nameChangeDetails.existingIdTypeAndNumber, false),
+                checkboxEntry(
+                  'Supporting Proof — Document Details Selected',
+                  nameChangeDetails.showProofDetails,
+                  true
+                ),
+                fieldEntry(
+                  'Document Details (Point-by-Point)',
+                  nameChangeDetails.showProofDetails ? nameChangeDetails.proofDetails : '',
+                  !nameChangeDetails.showProofDetails
+                ),
+                checkboxEntry(
+                  'Supporting Proof — Upload Document Selected',
+                  nameChangeDetails.showProofUpload,
+                  true
+                ),
+                fieldEntry(
+                  'Uploaded Proof Document',
+                  nameChangeDetails.showProofUpload && nameChangeProofFile
+                    ? `${nameChangeProofFile.fileName} (${Math.max(1, Math.round(nameChangeProofFile.sizeBytes / 1024))} KB)`
+                    : '',
+                  !nameChangeDetails.showProofUpload
+                ),
                 fieldEntry('Where Name Will Be Updated', nameChangeDetails.whereNameWillBeUpdated, true),
                 fieldEntry(
                   'Purpose of Affidavit',
@@ -4023,6 +4048,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         customTerms,
         signatoryAuthorized,
         sections,
+        uploadedDocuments:
+          isNameChangeForm && nameChangeDetails.showProofUpload && nameChangeProofFile
+            ? [nameChangeProofFile]
+            : [],
+        photoUrl:
+          isNameChangeForm &&
+          nameChangeDetails.showProofUpload &&
+          nameChangeProofFile?.mimeType?.startsWith('image/')
+            ? nameChangeProofFile.dataUrl
+            : undefined,
         declarationsAccepted: true,
         consentProof,
         timestamp: now.toISOString()
@@ -5181,6 +5216,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <NameChangeAffidavitPage4
                 value={nameChangeDetails}
                 onChange={setNameChangeDetails}
+                proofFile={nameChangeProofFile}
+                onProofFileChange={setNameChangeProofFile}
                 onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
                 onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
               />
