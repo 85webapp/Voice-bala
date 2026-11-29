@@ -1193,7 +1193,13 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         formName: formattedDocTitle,
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
-        orderId: newOrderId
+        orderId: newOrderId,
+        deliveryType:
+          executionMode === 'hybrid'
+            ? 'Digital + Physical Courier'
+            : executionMode === 'physical'
+              ? 'Physical Hardcopy Courier'
+              : 'Digital Copy'
       };
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
       const confirmedOrderId = syncRes.committedOrderId || newOrderId;

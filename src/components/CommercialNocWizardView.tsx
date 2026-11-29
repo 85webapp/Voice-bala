@@ -1049,7 +1049,13 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         formName: 'Commercial No-Objection Certificate (NOC)',
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
-        orderId: newOrderId
+        orderId: newOrderId,
+        deliveryType:
+          deliveryPreference === 'hybrid'
+            ? 'Digital + Physical Courier'
+            : deliveryPreference === 'physical'
+              ? 'Physical Hardcopy Courier'
+              : 'Digital Copy'
       };
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
       const confirmedOrderId = syncRes.committedOrderId || newOrderId;

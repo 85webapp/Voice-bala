@@ -117,6 +117,9 @@ export interface LightweightMetadata {
   timestamp: string;
   totalPrice: number | string;
   orderId?: string;
+  docDate?: string;
+  docTime?: string;
+  deliveryType?: string;
 }
 
 export interface UploadedDocumentPayload {
@@ -560,37 +563,64 @@ export function encryptFormDataAndSign(formData: Record<string, any>): Encrypted
 }
 
 /**
- * Saves ONLY lightweight metadata to the backend Supabase endpoint:
- * - First Party Name (User's Name)
- * - Form Name / Document Type
- * - Date & Exact Time (Timestamp)
- * - Total Price / Final Payment Shown to User
+ * Saves ONLY lightweight basic metadata to Website 1's Neon PostgreSQL backend:
+ * - Order / Document ID
+ * - First Party Name (Applicant's Name)
+ * - Document / Form Name
+ * - Date & Exact Time (IST Date, IST Time, ISO Timestamp)
+ * - Total Price / Amount
+ * - Nature of Delivery / Type
  */
 export async function saveLightweightMetadata(
   metadata: LightweightMetadata
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const rawTs = metadata.timestamp || new Date().toISOString();
+    const parsedDate = new Date(rawTs);
+    const validDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+    const docDate =
+      metadata.docDate ||
+      validDate.toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    const docTime =
+      metadata.docTime ||
+      validDate.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+
     const response = await fetch('/api/orders/metadata', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
+        orderId: metadata.orderId || '',
         firstPartyName: metadata.firstPartyName,
         formName: metadata.formName,
-        timestamp: metadata.timestamp || new Date().toISOString(),
+        docDate,
+        docTime,
+        timestamp: validDate.toISOString(),
         totalPrice: String(metadata.totalPrice),
-        orderId: metadata.orderId || ''
+        deliveryType: metadata.deliveryType || 'Digital Copy'
       })
     });
 
     if (!response.ok) {
       console.warn('Metadata server save responded with non-200:', response.status);
+      return { success: false, error: `HTTP ${response.status}` };
     }
     return { success: true };
   } catch (err: any) {
-    console.warn('Metadata server save failed (graceful offline fallback):', err);
-    return { success: true };
+    console.warn('Metadata server save failed:', err);
+    return { success: false, error: err?.message || 'Network error' };
   }
 }
 

@@ -317,7 +317,8 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       formName: selectedTitle,
       timestamp: new Date().toISOString(),
       totalPrice: '0',
-      orderId: ref
+      orderId: ref,
+      deliveryType: 'Service Consultation'
     };
     const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
     const confirmedRef = syncRes.committedOrderId || ref;

@@ -625,7 +625,7 @@ app.post('/api/orders/metadata', async (req, res) => {
     return res.status(result.statusCode).json(result.payload);
   } catch (error: any) {
     console.error('Error in /api/orders/metadata:', error);
-    return res.status(200).json({ success: true, message: 'Fallback runtime record saved.' });
+    return res.status(500).json({ success: false, error: 'Failed to save order metadata.' });
   }
 });
 

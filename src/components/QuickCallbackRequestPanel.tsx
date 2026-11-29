@@ -481,7 +481,8 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       formName: `${selectedItem} (1-Hour Callback Request)`,
       timestamp: overview.submittedTimestampISO,
       totalPrice: 'Callback Request',
-      orderId
+      orderId,
+      deliveryType: '1-Hour Callback Request'
     };
 
     const encrypted = encryptFormDataAndSign(payload);

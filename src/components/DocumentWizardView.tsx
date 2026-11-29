@@ -4074,7 +4074,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         formName: selectedDocTitle,
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
-        orderId: newOrderId
+        orderId: newOrderId,
+        deliveryType:
+          deliveryType === 'hybrid'
+            ? 'Digital + Physical Courier'
+            : deliveryType === 'physical'
+              ? 'Physical Hardcopy Courier'
+              : 'Digital Copy'
       };
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
       const confirmedOrderId = syncRes.committedOrderId || newOrderId;

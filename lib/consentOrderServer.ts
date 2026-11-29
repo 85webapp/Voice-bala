@@ -13,6 +13,7 @@ const COUNTER_FILE_PATH = path.join(DATA_DIR, 'document-counter.json');
 
 let pgPool: any = null;
 let pgBackoffUntil = 0;
+let schemaInitPromise: Promise<void> | null = null;
 let inMemoryGlobalDocCount: number | null = null;
 let counterLock: Promise<void> = Promise.resolve();
 
@@ -118,9 +119,10 @@ function isNetworkOrDnsDbError(err: any): boolean {
   );
 }
 
-function resetSupabasePool(backoffMs = 30_000): void {
+function resetPostgresPool(backoffMs = 15_000): void {
   const oldPool = pgPool;
   pgPool = null;
+  schemaInitPromise = null;
   if (backoffMs > 0) {
     pgBackoffUntil = Date.now() + backoffMs;
   }
@@ -130,20 +132,10 @@ function resetSupabasePool(backoffMs = 30_000): void {
 }
 
 export function getDatabaseConnectionString(): string {
-  return readFirstEnv([
-    'SUPABASE_POOLER_URL',
-    'POSTGRES_PRISMA_URL',
-    'SUPABASE_CONNECTION_STRING',
-    'DATABASE_URL',
-    'POSTGRES_URL',
-    'POSTGRES_URL_NON_POOLING',
-    'SUPABASE_DB_URL',
-    'POSTGRESQL_URL',
-    'DB_URL'
-  ]);
+  return readFirstEnv(['DATABASE_URL']);
 }
 
-export async function getSupabasePool(): Promise<any | null> {
+export async function getPostgresPool(): Promise<any | null> {
   const connectionString = getDatabaseConnectionString();
   if (!connectionString) return null;
   if (Date.now() < pgBackoffUntil) return null;
@@ -155,128 +147,29 @@ export async function getSupabasePool(): Promise<any | null> {
       const createdPool = new pg.Pool({
         connectionString,
         max: 5,
-        connectionTimeoutMillis: 2500,
-        idleTimeoutMillis: 10000,
-        query_timeout: 3000,
-        statement_timeout: 3000,
+        connectionTimeoutMillis: 8000,
+        idleTimeoutMillis: 20000,
+        query_timeout: 8000,
+        statement_timeout: 8000,
         ssl: isLocal ? false : { rejectUnauthorized: false }
       });
       createdPool.on('error', (poolErr: any) => {
         const code = poolErr?.code || 'POOL_ERROR';
         console.warn(
-          `[Document Counter] Idle Postgres pool error (${code} on ${getSafeDbHostLabel(connectionString)})`
+          `[Neon Postgres] Idle pool error (${code} on ${getSafeDbHostLabel(connectionString)})`
         );
-        resetSupabasePool(isNetworkOrDnsDbError(poolErr) ? 30_000 : 5_000);
+        resetPostgresPool(isNetworkOrDnsDbError(poolErr) ? 15_000 : 5_000);
       });
       pgPool = createdPool;
     } catch (err: any) {
       console.warn(
-        `[Document Counter] Failed to initialize Postgres pool (${err?.code || 'INIT_ERR'} on ${getSafeDbHostLabel(connectionString)}): ${err?.message || err}`
+        `[Neon Postgres] Failed to initialize pool (${err?.code || 'INIT_ERR'} on ${getSafeDbHostLabel(connectionString)}): ${err?.message || err}`
       );
-      pgBackoffUntil = Date.now() + 30_000;
+      pgBackoffUntil = Date.now() + 15_000;
       return null;
     }
   }
   return pgPool;
-}
-
-function getSupabaseRestConfig(): { url: string; serviceKey: string } | null {
-  const url = readFirstEnv([
-    'SUPABASE_URL',
-    'NEXT_PUBLIC_SUPABASE_URL',
-    'VITE_SUPABASE_URL',
-    'SECOND_SUPABASE_URL'
-  ]).replace(/\/+$/, '');
-  const serviceKey = readFirstEnv([
-    'SUPABASE_SERVICE_ROLE_KEY',
-    'SUPABASE_SERVICE_KEY',
-    'SECOND_SUPABASE_SERVICE_ROLE_KEY'
-  ]);
-  if (!url || !serviceKey || !isAllowedRemoteEndpoint(url)) {
-    return null;
-  }
-  return { url, serviceKey };
-}
-
-async function trySupabaseRestReadCount(): Promise<number | null> {
-  const cfg = getSupabaseRestConfig();
-  if (!cfg) return null;
-  try {
-    const res = await fetch(
-      `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&select=current_count`,
-      {
-        method: 'GET',
-        headers: buildByteStringSafeHeaders({
-          apikey: cfg.serviceKey,
-          Authorization: `Bearer ${cfg.serviceKey}`,
-          Accept: 'application/json'
-        }),
-        signal: AbortSignal.timeout(2500)
-      }
-    );
-    if (!res.ok) return null;
-    const rows = (await res.json().catch(() => null)) as any[] | null;
-    const val = Number(rows?.[0]?.current_count);
-    return Number.isFinite(val) && val >= 0 ? Math.floor(val) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function trySupabaseRestReserveDocId(): Promise<{
-  seq: number;
-  documentId: string;
-  source: 'supabase-rest';
-} | null> {
-  const cfg = getSupabaseRestConfig();
-  if (!cfg) return null;
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await trySupabaseRestReadCount();
-      if (current === null) return null;
-      const next = current + 1;
-      const patchRes = await fetch(
-        `${cfg.url}/rest/v1/app_document_counter?counter_key=eq.global_cot_har&current_count=eq.${current}`,
-        {
-          method: 'PATCH',
-          headers: buildByteStringSafeHeaders({
-            'Content-Type': 'application/json',
-            apikey: cfg.serviceKey,
-            Authorization: `Bearer ${cfg.serviceKey}`,
-            Prefer: 'return=representation'
-          }),
-          body: JSON.stringify({
-            current_count: next,
-            updated_at: new Date().toISOString()
-          }),
-          signal: AbortSignal.timeout(2500)
-        }
-      );
-      if (!patchRes.ok) return null;
-      const updatedRows = (await patchRes.json().catch(() => null)) as any[] | null;
-      const seq = Number(updatedRows?.[0]?.current_count);
-      if (Number.isFinite(seq) && seq >= 1) {
-        const floorSeq = Math.floor(seq);
-        const documentId = `cot_har_${floorSeq}`;
-        void fetch(`${cfg.url}/rest/v1/document_id_reservations`, {
-          method: 'POST',
-          headers: buildByteStringSafeHeaders({
-            'Content-Type': 'application/json',
-            apikey: cfg.serviceKey,
-            Authorization: `Bearer ${cfg.serviceKey}`,
-            Prefer: 'resolution=ignore-duplicates'
-          }),
-          body: JSON.stringify({ seq: floorSeq, document_id: documentId }),
-          signal: AbortSignal.timeout(2500)
-        }).catch(() => {});
-        writeLocalFileCount(floorSeq);
-        return { seq: floorSeq, documentId, source: 'supabase-rest' };
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 export function isAllowedRemoteEndpoint(rawUrl: string): boolean {
@@ -476,36 +369,69 @@ function writeLocalFileCount(nextCount: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Atomic Sequential Document Counter (cot_har_<N>) — Race-Safe Across Lambdas
+// Neon PostgreSQL Schema & Atomic Sequential Document Counter (cot_har_<N>)
 // ---------------------------------------------------------------------------
-async function ensureCounterTables(pool: any): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS app_document_counter (
-      counter_key TEXT PRIMARY KEY,
-      current_count BIGINT NOT NULL DEFAULT 0,
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `);
-  await pool.query(`
-    INSERT INTO app_document_counter (counter_key, current_count)
-    VALUES ('global_cot_har', 0)
-    ON CONFLICT (counter_key) DO NOTHING;
-  `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS document_id_reservations (
-      id BIGSERIAL PRIMARY KEY,
-      seq BIGINT NOT NULL UNIQUE,
-      document_id TEXT NOT NULL UNIQUE,
-      reserved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
+async function ensureNeonTables(pool: any): Promise<void> {
+  if (!schemaInitPromise) {
+    schemaInitPromise = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS app_document_counter (
+          counter_key TEXT PRIMARY KEY,
+          current_count BIGINT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        INSERT INTO app_document_counter (counter_key, current_count)
+        VALUES ('global_cot_har', 0)
+        ON CONFLICT (counter_key) DO NOTHING;
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS document_id_reservations (
+          id BIGSERIAL PRIMARY KEY,
+          seq BIGINT NOT NULL UNIQUE,
+          document_id TEXT NOT NULL UNIQUE,
+          reserved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS form_metadata (
+          id SERIAL PRIMARY KEY,
+          order_id TEXT,
+          first_party_name TEXT,
+          form_name TEXT,
+          doc_date TEXT,
+          doc_time TEXT,
+          timestamp TEXT,
+          total_price TEXT,
+          delivery_type TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        ALTER TABLE form_metadata
+          ADD COLUMN IF NOT EXISTS order_id TEXT,
+          ADD COLUMN IF NOT EXISTS first_party_name TEXT,
+          ADD COLUMN IF NOT EXISTS form_name TEXT,
+          ADD COLUMN IF NOT EXISTS doc_date TEXT,
+          ADD COLUMN IF NOT EXISTS doc_time TEXT,
+          ADD COLUMN IF NOT EXISTS timestamp TEXT,
+          ADD COLUMN IF NOT EXISTS total_price TEXT,
+          ADD COLUMN IF NOT EXISTS delivery_type TEXT;
+      `);
+    })().catch((err) => {
+      schemaInitPromise = null;
+      throw err;
+    });
+  }
+  await schemaInitPromise;
 }
 
 export async function getCurrentGlobalDocCount(): Promise<number> {
-  const pool = await getSupabasePool();
+  const pool = await getPostgresPool();
   if (pool) {
     try {
-      await ensureCounterTables(pool);
+      await ensureNeonTables(pool);
       const result = await pool.query(
         `SELECT current_count FROM app_document_counter WHERE counter_key = 'global_cot_har';`
       );
@@ -518,18 +444,12 @@ export async function getCurrentGlobalDocCount(): Promise<number> {
     } catch (err: any) {
       const host = getSafeDbHostLabel(getDatabaseConnectionString());
       console.warn(
-        `[Document Counter] DB read failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
+        `[Document Counter] Neon DB read failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
       );
       if (isNetworkOrDnsDbError(err)) {
-        resetSupabasePool(30_000);
+        resetPostgresPool(15_000);
       }
     }
-  }
-
-  const restCount = await trySupabaseRestReadCount();
-  if (restCount !== null) {
-    writeLocalFileCount(restCount);
-    return restCount;
   }
 
   return await withCounterLock(async () => readLocalFileCount());
@@ -538,13 +458,13 @@ export async function getCurrentGlobalDocCount(): Promise<number> {
 export async function reserveAtomicGlobalDocId(): Promise<{
   seq: number;
   documentId: string;
-  source: 'postgres' | 'supabase-rest' | 'local';
+  source: 'postgres' | 'local';
 }> {
-  const pool = await getSupabasePool();
+  const pool = await getPostgresPool();
   if (pool) {
     let client: any = null;
     try {
-      await ensureCounterTables(pool);
+      await ensureNeonTables(pool);
       client = await pool.connect();
       await client.query('BEGIN');
       const updateRes = await client.query(
@@ -560,7 +480,8 @@ export async function reserveAtomicGlobalDocId(): Promise<{
       const documentId = `cot_har_${seq}`;
       await client.query(
         `INSERT INTO document_id_reservations (seq, document_id)
-         VALUES ($1, $2);`,
+         VALUES ($1, $2)
+         ON CONFLICT (seq) DO NOTHING;`,
         [seq, documentId]
       );
       await client.query('COMMIT');
@@ -576,10 +497,10 @@ export async function reserveAtomicGlobalDocId(): Promise<{
       }
       const host = getSafeDbHostLabel(getDatabaseConnectionString());
       console.warn(
-        `[Document Counter] Postgres reserve failed (${err?.code || 'ERR'} on ${host}), switching to fallback: ${err?.message || err}`
+        `[Document Counter] Neon Postgres reserve failed (${err?.code || 'ERR'} on ${host}), switching to local fallback: ${err?.message || err}`
       );
       if (isNetworkOrDnsDbError(err)) {
-        resetSupabasePool(30_000);
+        resetPostgresPool(15_000);
       }
     } finally {
       if (client) {
@@ -590,11 +511,6 @@ export async function reserveAtomicGlobalDocId(): Promise<{
         }
       }
     }
-  }
-
-  const restReserved = await trySupabaseRestReserveDocId();
-  if (restReserved) {
-    return restReserved;
   }
 
   return await withCounterLock(async () => {
@@ -615,10 +531,10 @@ export async function commitOrConfirmGlobalDocId(reservedOrderId?: string): Prom
   if (match) {
     const seq = Number(match[1]);
     if (Number.isFinite(seq) && seq >= 1) {
-      const pool = await getSupabasePool();
+      const pool = await getPostgresPool();
       if (pool) {
         try {
-          await ensureCounterTables(pool);
+          await ensureNeonTables(pool);
           const existing = await pool.query(
             `SELECT seq, document_id FROM document_id_reservations WHERE document_id = $1 LIMIT 1;`,
             [trimmed]
@@ -630,13 +546,25 @@ export async function commitOrConfirmGlobalDocId(reservedOrderId?: string): Prom
               alreadyReserved: true
             };
           }
+          await pool.query(
+            `INSERT INTO document_id_reservations (seq, document_id)
+             VALUES ($1, $2)
+             ON CONFLICT DO NOTHING;`,
+            [seq, trimmed]
+          );
+          await pool.query(
+            `UPDATE app_document_counter
+             SET current_count = GREATEST(current_count, $1), updated_at = NOW()
+             WHERE counter_key = 'global_cot_har';`,
+            [seq]
+          );
         } catch (err: any) {
           const host = getSafeDbHostLabel(getDatabaseConnectionString());
           console.warn(
-            `[Document Counter] Postgres commit lookup failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
+            `[Document Counter] Neon Postgres commit lookup failed (${err?.code || 'ERR'} on ${host}): ${err?.message || err}`
           );
           if (isNetworkOrDnsDbError(err)) {
-            resetSupabasePool(30_000);
+            resetPostgresPool(15_000);
           }
         }
       }
@@ -1053,43 +981,73 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
   statusCode: number;
   payload: Record<string, any>;
 }> {
-  const { firstPartyName, formName, timestamp, totalPrice, orderId } = body || {};
-  const cleanFirstParty = cleanText(firstPartyName, 150) || 'Anonymous Citizen';
-  const cleanFormName = cleanText(formName, 200) || 'Legal Agreement';
-  const cleanTimestamp = cleanText(timestamp, 60) || new Date().toISOString();
-  const cleanTotalPrice = cleanText(String(totalPrice || '0'), 30);
-  const cleanOrderId = cleanText(orderId, 50);
+  // Strictly extract ONLY lightweight basic metadata fields (no sensitive legal payloads or consent dumps)
+  const rawTimestamp = cleanText(body?.timestamp, 60);
+  const parsedDate = rawTimestamp ? new Date(rawTimestamp) : new Date();
+  const validDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
-  const pool = await getSupabasePool();
-  let storedInSupabase = false;
+  const cleanTimestamp = validDate.toISOString();
+  const cleanDocDate =
+    cleanText(body?.docDate, 40) ||
+    validDate.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  const cleanDocTime =
+    cleanText(body?.docTime, 40) ||
+    validDate.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+  const cleanFirstParty = cleanText(body?.firstPartyName, 150) || 'Applicant';
+  const cleanFormName = cleanText(body?.formName, 200) || 'Legal Agreement';
+  const cleanTotalPrice = cleanText(String(body?.totalPrice ?? '0'), 40);
+  const cleanOrderId = cleanText(body?.orderId, 60);
+  const cleanDeliveryType =
+    cleanText(body?.deliveryType || body?.natureOfDelivery, 80) || 'Digital Copy';
+
+  const pool = await getPostgresPool();
+  let storedInDatabase = false;
 
   if (pool) {
     try {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS form_metadata (
-          id SERIAL PRIMARY KEY,
-          first_party_name TEXT,
-          form_name TEXT,
-          timestamp TEXT,
-          total_price TEXT,
-          order_id TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        );
-      `);
+      await ensureNeonTables(pool);
       await pool.query(
-        `INSERT INTO form_metadata (first_party_name, form_name, timestamp, total_price, order_id)
-         VALUES ($1, $2, $3, $4, $5);`,
-        [cleanFirstParty, cleanFormName, cleanTimestamp, cleanTotalPrice, cleanOrderId]
+        `INSERT INTO form_metadata (order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`,
+        [
+          cleanOrderId,
+          cleanFirstParty,
+          cleanFormName,
+          cleanDocDate,
+          cleanDocTime,
+          cleanTimestamp,
+          cleanTotalPrice,
+          cleanDeliveryType
+        ]
       );
-      storedInSupabase = true;
+      storedInDatabase = true;
     } catch (dbError: any) {
       const host = getSafeDbHostLabel(getDatabaseConnectionString());
       console.warn(
-        `[Supabase DB Error] Could not insert metadata (${dbError?.code || 'ERR'} on ${host}): ${dbError?.message || dbError}`
+        `[Neon DB Error] Could not insert metadata (${dbError?.code || 'ERR'} on ${host}): ${dbError?.message || dbError}`
       );
       if (isNetworkOrDnsDbError(dbError)) {
-        resetSupabasePool(30_000);
+        resetPostgresPool(15_000);
       }
+      return {
+        statusCode: 500,
+        payload: {
+          success: false,
+          storedInDatabase: false,
+          error: 'Failed to store basic order metadata in Neon PostgreSQL.'
+        }
+      };
     }
   }
 
@@ -1097,12 +1055,16 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
     statusCode: 200,
     payload: {
       success: true,
-      storedInSupabase,
+      storedInDatabase,
       metadata: {
+        orderId: cleanOrderId,
         firstPartyName: cleanFirstParty,
         formName: cleanFormName,
+        docDate: cleanDocDate,
+        docTime: cleanDocTime,
         timestamp: cleanTimestamp,
-        totalPrice: cleanTotalPrice
+        totalPrice: cleanTotalPrice,
+        deliveryType: cleanDeliveryType
       }
     }
   };

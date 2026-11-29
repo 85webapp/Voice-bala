@@ -133,7 +133,8 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         formName: document.title,
         timestamp: new Date().toISOString(),
         totalPrice: totalFee,
-        orderId: newOrderId
+        orderId: newOrderId,
+        deliveryType: deliveryHours <= 4 ? 'Express Digital Delivery' : 'Standard Digital Delivery'
       };
       const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
       const confirmedOrderId = syncRes.committedOrderId || newOrderId;

@@ -17,6 +17,6 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     sendVercelJson(res, result.statusCode, result.payload);
   } catch (err) {
     console.error('[Vercel Metadata Error]:', err);
-    sendVercelJson(res, 200, { success: true, message: 'Fallback runtime record saved.' });
+    sendVercelJson(res, 500, { success: false, error: 'Failed to save order metadata.' });
   }
 }
