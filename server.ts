@@ -1,5 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
@@ -646,6 +647,26 @@ app.get('/api/consent/config', (req, res) => {
     success: true,
     ...serverMeta
   });
+});
+
+app.get('/robots.txt', (_req, res) => {
+  const publicRobotsPath = path.join(__dirname, 'public', 'robots.txt');
+  const distRobotsPath = path.join(__dirname, 'dist', 'robots.txt');
+  const robotsPath = fs.existsSync(publicRobotsPath)
+    ? publicRobotsPath
+    : fs.existsSync(distRobotsPath)
+      ? distRobotsPath
+      : null;
+
+  res.status(200);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+
+  if (robotsPath) {
+    return res.send(fs.readFileSync(robotsPath, 'utf8'));
+  }
+
+  return res.send('User-agent: Google-Extended\nAllow: /\n\nUser-agent: *\nAllow: /\n');
 });
 
 app.use('/api', (_req, res) => {
