@@ -391,6 +391,35 @@ import {
   OLD_VEHICLE_CONDITION_OPTIONS,
   OLD_VEHICLE_DECLARATION_CHECKBOXES
 } from './OldVehicleDeclarationPage4';
+import {
+  UsedElectronicsSalesPage4,
+  UsedElectronicsSalesDetails,
+  createDefaultUsedElectronicsSalesDetails,
+  validateUsedElectronicsPage4,
+  validateUsedElectronicsDeclarations,
+  isPhoneOrTabletCategory,
+  needsTransactionReference,
+  getEffectiveGadgetName,
+  getEffectiveBrandName,
+  getEffectiveDeviceColor,
+  computeRemainingBalanceAmount,
+  formatUsedElectronicsWarrantyText,
+  formatUsedElectronicsPaymentSummary,
+  getAdaptiveDeviceChecks,
+  getAdaptiveAccessories,
+  USED_ELECTRONICS_GADGET_CATEGORIES,
+  USED_ELECTRONICS_BRANDS,
+  USED_ELECTRONICS_CONDITION_OPTIONS,
+  USED_ELECTRONICS_ORIGIN_OPTIONS,
+  USED_ELECTRONICS_INVOICE_STATUS_OPTIONS,
+  USED_ELECTRONICS_LOAN_STATUS_OPTIONS,
+  USED_ELECTRONICS_ACCOUNT_LOCK_OPTIONS,
+  USED_ELECTRONICS_PAYMENT_STATUS_OPTIONS,
+  USED_ELECTRONICS_PAYMENT_METHODS,
+  USED_ELECTRONICS_WARRANTY_OPTIONS,
+  USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL,
+  USED_ELECTRONICS_DECLARATION_CHECKBOXES
+} from './UsedElectronicsSalesPage4';
 
 interface DocumentWizardViewProps {
   document: LegalDocument;
@@ -514,6 +543,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   const isOldVehicleDeclarationForm = useMemo(() => {
     return selectedDocTitle === 'Old Vehicle Sales and Purchase Declaration';
+  }, [selectedDocTitle]);
+
+  const isUsedElectronicsForm = useMemo(() => {
+    const lower = selectedDocTitle.toLowerCase();
+    return (
+      selectedDocTitle === 'Used Electronics/Gadget Sales and Purchase Agreement' ||
+      (lower.includes('used electronic') && lower.includes('sales and purchase'))
+    );
   }, [selectedDocTitle]);
 
   const isRentOrLeaseDoc = useMemo(() => {
@@ -749,6 +786,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   );
   const [oldVehicleDeclarationDetails, setOldVehicleDeclarationDetails] =
     useState<OldVehicleDeclarationDetails>(DEFAULT_OLD_VEHICLE_DECLARATION_DETAILS);
+  const [usedElectronicsDetails, setUsedElectronicsDetails] =
+    useState<UsedElectronicsSalesDetails>(createDefaultUsedElectronicsSalesDetails);
   const [verificationStateTouched, setVerificationStateTouched] = useState(false);
   const [verificationCityTouched, setVerificationCityTouched] = useState(false);
 
@@ -914,6 +953,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       return {
         ...prev,
         cityWhereSigned: nextCity
+      };
+    });
+    setUsedElectronicsDetails((prev) => {
+      const nextCity = verificationCityTouched ? prev.handoverCity : defaultCity;
+      if (nextCity === prev.handoverCity) {
+        return prev;
+      }
+      return {
+        ...prev,
+        handoverCity: nextCity
       };
     });
   }, [firstPartyAddressDetails, selectedState, verificationStateTouched, verificationCityTouched]);
@@ -1366,6 +1415,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
+      } else if (isUsedElectronicsForm) {
+        const err = validateUsedElectronicsPage4(usedElectronicsDetails, {
+          skipDeclarations: true
+        });
+        if (err) {
+          showToast(err, 'warning');
+          return false;
+        }
       } else {
         if (!scopeOfWork.trim()) {
           showToast('Please fill in Deliverables & Scope of Work.', 'warning');
@@ -1417,6 +1474,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
       if (isOldVehicleDeclarationForm) {
         const declErr = validateOldVehicleDeclarationDeclarations(oldVehicleDeclarationDetails);
+        if (declErr) {
+          showToast(declErr, 'warning');
+          return false;
+        }
+      }
+
+      if (isUsedElectronicsForm) {
+        const declErr = validateUsedElectronicsDeclarations(usedElectronicsDetails);
         if (declErr) {
           showToast(declErr, 'warning');
           return false;
@@ -2925,6 +2990,188 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   false
                 )
               ]
+            : isUsedElectronicsForm
+            ? (() => {
+                const remBalance = computeRemainingBalanceAmount(usedElectronicsDetails);
+                const isPartial =
+                  usedElectronicsDetails.paymentStatus ===
+                  'Partial advance paid, balance pending';
+                return [
+                  fieldEntry(
+                    'Gadget Category',
+                    getEffectiveGadgetName(usedElectronicsDetails),
+                    false,
+                    [...USED_ELECTRONICS_GADGET_CATEGORIES]
+                  ),
+                  fieldEntry(
+                    'Brand Name',
+                    getEffectiveBrandName(usedElectronicsDetails),
+                    false,
+                    [...USED_ELECTRONICS_BRANDS]
+                  ),
+                  fieldEntry(
+                    'Model Name & Variant',
+                    usedElectronicsDetails.modelNameAndVariant,
+                    false
+                  ),
+                  fieldEntry(
+                    'Verified Functional Checkpoints',
+                    usedElectronicsDetails.deviceCheckpoints.join(', '),
+                    true,
+                    getAdaptiveDeviceChecks(usedElectronicsDetails.gadgetCategory)
+                  ),
+                  fieldEntry(
+                    isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
+                      ? 'Primary IMEI 1 / Serial Number'
+                      : 'Serial Number / Service Tag',
+                    usedElectronicsDetails.serialOrImei1,
+                    false
+                  ),
+                  ...(isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
+                    ? [
+                        fieldEntry(
+                          'Secondary IMEI (IMEI 2)',
+                          usedElectronicsDetails.secondaryImei,
+                          true
+                        )
+                      ]
+                    : []),
+                  fieldEntry(
+                    'Device Color',
+                    getEffectiveDeviceColor(usedElectronicsDetails),
+                    false
+                  ),
+                  fieldEntry(
+                    'Physical & Working Condition',
+                    usedElectronicsDetails.conditionDefectDetails.trim()
+                      ? `${usedElectronicsDetails.physicalCondition} (${usedElectronicsDetails.conditionDefectDetails.trim()})`
+                      : usedElectronicsDetails.physicalCondition,
+                    false,
+                    [...USED_ELECTRONICS_CONDITION_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Accessories Included',
+                    usedElectronicsDetails.accessoriesIncluded.join(', '),
+                    false,
+                    getAdaptiveAccessories(usedElectronicsDetails.gadgetCategory)
+                  ),
+                  fieldEntry(
+                    'Device Ownership Origin',
+                    usedElectronicsDetails.ownershipOrigin,
+                    false,
+                    [...USED_ELECTRONICS_ORIGIN_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Original Purchase Invoice Status',
+                    usedElectronicsDetails.invoiceStatus,
+                    false,
+                    [...USED_ELECTRONICS_INVOICE_STATUS_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Active Loan / EMI / Finance Status',
+                    usedElectronicsDetails.loanEmiStatus,
+                    false,
+                    [...USED_ELECTRONICS_LOAN_STATUS_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Account & Lock Removal Status',
+                    usedElectronicsDetails.accountLockStatus,
+                    false,
+                    [...USED_ELECTRONICS_ACCOUNT_LOCK_OPTIONS]
+                  ),
+                  fieldEntry(
+                    'Total Sale Amount (INR)',
+                    `₹${usedElectronicsDetails.totalSaleAmount}`,
+                    false
+                  ),
+                  fieldEntry(
+                    'Payment Status',
+                    usedElectronicsDetails.paymentStatus,
+                    false,
+                    [...USED_ELECTRONICS_PAYMENT_STATUS_OPTIONS]
+                  ),
+                  ...(isPartial
+                    ? [
+                        fieldEntry(
+                          'Advance Amount Paid (INR)',
+                          `₹${usedElectronicsDetails.advanceAmountPaid}`,
+                          false
+                        ),
+                        fieldEntry(
+                          'Remaining Balance Due (INR)',
+                          remBalance !== null ? `₹${remBalance}` : 'Pending',
+                          false
+                        ),
+                        fieldEntry(
+                          'Due Date of Remaining Balance',
+                          usedElectronicsDetails.remainingBalanceDueDate,
+                          false
+                        )
+                      ]
+                    : []),
+                  fieldEntry(
+                    'Payment Method',
+                    usedElectronicsDetails.paymentMethod,
+                    false,
+                    [...USED_ELECTRONICS_PAYMENT_METHODS]
+                  ),
+                  ...(needsTransactionReference(usedElectronicsDetails.paymentMethod)
+                    ? [
+                        fieldEntry(
+                          'Transaction ID / UTR Number',
+                          usedElectronicsDetails.transactionOrUtrId,
+                          true
+                        )
+                      ]
+                    : []),
+                  fieldEntry(
+                    'Handover & Agreement Date',
+                    usedElectronicsDetails.handoverDate,
+                    false
+                  ),
+                  fieldEntry(
+                    'Handover City / Location',
+                    usedElectronicsDetails.handoverCity,
+                    false
+                  ),
+                  fieldEntry(
+                    'Warranty & Return Policy',
+                    formatUsedElectronicsWarrantyText(usedElectronicsDetails),
+                    false,
+                    [...USED_ELECTRONICS_WARRANTY_OPTIONS]
+                  ),
+                  checkboxEntry(
+                    USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL,
+                    usedElectronicsDetails.responsibilityAfterHandoverConfirmed,
+                    false
+                  ),
+                  checkboxEntry(
+                    `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
+                    signatoryAuthorized,
+                    false
+                  ),
+                  checkboxEntry(
+                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.ownershipNonStolen,
+                    usedElectronicsDetails.confirmOwnershipNonStolen,
+                    false
+                  ),
+                  checkboxEntry(
+                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.buyerInspection,
+                    usedElectronicsDetails.confirmBuyerInspection,
+                    false
+                  ),
+                  checkboxEntry(
+                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.dataPrivacyClearance,
+                    usedElectronicsDetails.confirmDataPrivacyClearance,
+                    false
+                  ),
+                  checkboxEntry(
+                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.platformNeutrality,
+                    usedElectronicsDetails.confirmPlatformNeutrality,
+                    false
+                  )
+                ];
+              })()
             : isNameChangeForm
             ? [
                 fieldEntry('New First Name', nameChangeDetails.newFirstName, false),
@@ -3928,6 +4175,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               oldVehicleDeclarationDetails,
               signatoryAuthorized
             }
+          : isUsedElectronicsForm
+          ? {
+              scopeOfWork: `${getEffectiveBrandName(usedElectronicsDetails)} ${usedElectronicsDetails.modelNameAndVariant} (${getEffectiveGadgetName(usedElectronicsDetails)} | Color: ${getEffectiveDeviceColor(usedElectronicsDetails)} | IMEI/SN: ${usedElectronicsDetails.serialOrImei1})`,
+              considerationAmount: formatUsedElectronicsPaymentSummary(usedElectronicsDetails),
+              durationMonths: formatUsedElectronicsWarrantyText(usedElectronicsDetails),
+              exclusivityTerritory: `${usedElectronicsDetails.handoverCity} (Handover Date: ${usedElectronicsDetails.handoverDate})`,
+              noticePeriod: `${usedElectronicsDetails.accountLockStatus} | ${usedElectronicsDetails.loanEmiStatus}`,
+              usedElectronicsDetails,
+              signatoryAuthorized
+            }
           : isNameChangeForm
           ? {
               scopeOfWork: `Present Name: ${firstPartyName} -> Adopted New Name: ${formatAdoptedFullName(nameChangeDetails)} (${nameChangeDetails.reasonForChange})`,
@@ -4307,10 +4564,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       /* Main Wizard Form Container */
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-7">
         {/* ================= PAGE 1 ================= */}
-        {currentPage === 1 && (
-          <div className="space-y-6 animate-fadeIn">
-
-            {/* Document Type Dropdown (Auto-selected, selectable) */}
+        {currentPage === 1 && (() => {
+          const docTypeSection = (
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
                 Type of Document <span className="text-red-500 font-bold">*</span>
@@ -4328,8 +4583,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 Auto-selected from your previous click. You can switch to any agreement or affidavit.
               </span>
             </div>
+          );
 
-            {/* State Selection Dropdown: Exactly 3 categorized tiers */}
+          const stateSelectionSection = (
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
                 State / Union Territory Selection <span className="text-red-500 font-bold">*</span>
@@ -4360,17 +4616,35 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 Covers all 36 States &amp; UTs with state-specific automated e-stamp procurement.
               </span>
             </div>
+          );
+
+          return (
+          <div className="space-y-6 animate-fadeIn">
+            {isUsedElectronicsForm ? (
+              <>
+                {stateSelectionSection}
+                {docTypeSection}
+              </>
+            ) : (
+              <>
+                {docTypeSection}
+                {stateSelectionSection}
+              </>
+            )}
 
             {/* Stamp Paper Value (Hidden in Step 1 for Copyright Transfer Agreement when UP is selected — calculated dynamically in Step 2 / Page 4) */}
             {!isCopyrightTransferUP && (
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-slate-700 block">
-                      Stamp Paper Value (Official Minimum)
+                      Stamp Paper Value
+                    </span>
+                    <span className="text-[11px] font-semibold text-blue-600 block mt-0.5">
+                      Recommended ₹{autoStampValue} e-Stamp for {selectedDocTitle}
                     </span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span className="text-xl font-black text-blue-600">
                       ₹{activeStampValue}
                     </span>
@@ -4421,7 +4695,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               />
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ================= PAGE 2: FIRST PARTY ================= */}
         {currentPage === 2 && (
@@ -5218,6 +5493,24 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   />
                 }
               />
+            ) : isUsedElectronicsForm ? (
+              <UsedElectronicsSalesPage4
+                value={usedElectronicsDetails}
+                onChange={setUsedElectronicsDetails}
+                onHandoverCityManualEdit={() => setVerificationCityTouched(true)}
+                renderSignatorySection={(topicNumber) => (
+                  <SignatoryAuthoritySection
+                    topicNumber={topicNumber}
+                    checked={signatoryAuthorized}
+                    onChange={(checked) => {
+                      setSignatoryAuthorized(checked);
+                      if (checked) setShowSignatoryError(false);
+                    }}
+                    showError={showSignatoryError}
+                    isEntity={firstPartyEntityType === 'Company'}
+                  />
+                )}
+              />
             ) : isNameChangeForm ? (
               <NameChangeAffidavitPage4
                 value={nameChangeDetails}
@@ -5439,7 +5732,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             )}
 
             {/* Custom Terms / Policies: Key-Value Pair format */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isGeneralConsentForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isGeneralConsentForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isUsedElectronicsForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>

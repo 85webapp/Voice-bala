@@ -263,11 +263,22 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
     coreSectionTitle: 'Core Factual Narrative & Affirmation',
     defaultCustomTermTitle: 'Subsidiary Clarification',
     defaultCustomTermDesc: 'The declarant clarifies that the statements made here extend structurally to their wholly-owned branch office.'
+  },
+  'used-electronics-gadget-sales-purchase': {
+    id: 'used-electronics-gadget-sales-purchase',
+    title: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    isUnilateral: false,
+    firstPartyRole: 'First Party (The Seller)',
+    secondPartyRole: 'Second Party (The Buyer)',
+    coreSectionTitle: 'Core Used Electronics / Gadget Sale & Handover Details'
   }
 };
 
 export function getDocumentConfig(title: string): DocumentFormConfig {
   const clean = title.toLowerCase().trim();
+  if (clean.includes('used electronic') && clean.includes('sales and purchase')) {
+    return DOCUMENT_CONFIGS['used-electronics-gadget-sales-purchase'];
+  }
   for (const key of Object.keys(DOCUMENT_CONFIGS)) {
     const config = DOCUMENT_CONFIGS[key];
     if (config.title.toLowerCase() === clean) {

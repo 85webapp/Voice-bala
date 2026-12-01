@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, Headphones, Phone, MessageCircle, Clock, ShieldCheck, CheckCircle2, ListChecks } from 'lucide-react';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
-import { stopServiceVoice } from '../services/googleVoiceGuidance';
+import { playServiceVoice, prefetchServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 
 interface SupportPageViewProps {
   onBack: () => void;
@@ -9,9 +9,14 @@ interface SupportPageViewProps {
 }
 
 export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpenCheckSteps }) => {
+  const skipUnmountVoiceStopRef = useRef(false);
+
   useEffect(() => {
+    prefetchServiceVoice('Check Steps', true);
     return () => {
-      stopServiceVoice();
+      if (!skipUnmountVoiceStopRef.current) {
+        stopServiceVoice();
+      }
     };
   }, []);
 
@@ -155,7 +160,8 @@ export const SupportPageView: React.FC<SupportPageViewProps> = ({ onBack, onOpen
             <button
               type="button"
               onClick={() => {
-                stopServiceVoice();
+                skipUnmountVoiceStopRef.current = true;
+                playServiceVoice('Check Steps', true);
                 onOpenCheckSteps();
               }}
               className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer shrink-0"

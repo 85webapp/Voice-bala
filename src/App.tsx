@@ -81,6 +81,7 @@ export default function App() {
   const [isAgentWelcomeOpen, setIsAgentWelcomeOpen] = useState(false);
   const [isSupportPageOpen, setIsSupportPageOpen] = useState(false);
   const [isCheckStepsOpen, setIsCheckStepsOpen] = useState(false);
+  const [checkStepsAutoPlay, setCheckStepsAutoPlay] = useState(false);
 
   // User Profile
   const [profile, setProfile] = useState<UserProfile>(() => {
@@ -161,7 +162,7 @@ export default function App() {
     try {
       localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
     } catch {}
-    setStoredVoiceAiPersona(nextProfile.gender === 'female' ? 'lumi' : 'leo');
+    setStoredVoiceAiPersona(nextProfile.gender === 'male' ? 'leo' : 'lumi');
     setIsAgentWelcomeOpen(true);
   };
 
@@ -199,6 +200,7 @@ export default function App() {
         prefetchBatchVoices(filteredHomeDocs.slice(0, 11).map((d) => d.title));
       } else if (homeCategory === 'support') {
         prefetchServiceVoice('Call Support', true);
+        prefetchServiceVoice('Check Steps', true);
       } else {
         const cat = SERVICE_CATEGORIES.find((c) => c.id === homeCategory);
         if (cat) prefetchBatchVoices(cat.services);
@@ -284,6 +286,7 @@ export default function App() {
           <SupportPageView
             onBack={() => setIsSupportPageOpen(false)}
             onOpenCheckSteps={() => {
+              setCheckStepsAutoPlay(true);
               setIsSupportPageOpen(false);
               setIsCheckStepsOpen(true);
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -292,8 +295,15 @@ export default function App() {
         ) : isCheckStepsOpen ? (
           /* Check Steps (Cotrix Tcg) Dedicated View */
           <CheckStepsView
-            onBack={() => setIsCheckStepsOpen(false)}
+            autoPlayVoice={checkStepsAutoPlay}
+            onBack={() => {
+              stopServiceVoice();
+              setCheckStepsAutoPlay(false);
+              setIsCheckStepsOpen(false);
+            }}
             onSelectAgreements={() => {
+              stopServiceVoice();
+              setCheckStepsAutoPlay(false);
               setIsCheckStepsOpen(false);
               setHomeCategory('agreements');
               setActiveTab('home');
@@ -473,7 +483,11 @@ export default function App() {
 
                   {/* 2. Check Steps Row right below Contact Support per user request */}
                   <div
+                    onMouseEnter={() => prefetchServiceVoice('Check Steps', true)}
+                    onPointerDown={() => prefetchServiceVoice('Check Steps', true)}
                     onClick={() => {
+                      playServiceVoice('Check Steps', true);
+                      setCheckStepsAutoPlay(true);
                       setIsCheckStepsOpen(true);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
@@ -482,6 +496,8 @@ export default function App() {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
+                        playServiceVoice('Check Steps', true);
+                        setCheckStepsAutoPlay(true);
                         setIsCheckStepsOpen(true);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }
@@ -505,6 +521,8 @@ export default function App() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
+                          playServiceVoice('Check Steps', true);
+                          setCheckStepsAutoPlay(true);
                           setIsCheckStepsOpen(true);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
@@ -619,6 +637,8 @@ export default function App() {
               <PoliciesSection
                 onSelectPolicy={(policy) => {
                   if (policy.id === 'check-steps') {
+                    stopServiceVoice();
+                    setCheckStepsAutoPlay(false);
                     setActiveWizardDoc(null);
                     setActivePolicyPage(null);
                     setIsCheckStepsOpen(true);
@@ -668,7 +688,7 @@ export default function App() {
               localStorage.setItem('ctc_user_profile_v2', JSON.stringify(updated));
             } catch {}
             if (updated.gender !== profile.gender) {
-              setStoredVoiceAiPersona(updated.gender === 'female' ? 'lumi' : 'leo');
+              setStoredVoiceAiPersona(updated.gender === 'male' ? 'leo' : 'lumi');
             }
           }}
           onClose={() => setIsProfileOpen(false)}
@@ -687,6 +707,8 @@ export default function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onOpenCheckSteps={() => {
+            stopServiceVoice();
+            setCheckStepsAutoPlay(false);
             setActiveWizardDoc(null);
             setActivePolicyPage(null);
             setIsCheckStepsOpen(true);

@@ -14,7 +14,8 @@ import {
   Car,
   FileQuestion,
   GraduationCap,
-  Sparkles
+  Sparkles,
+  Smartphone
 } from 'lucide-react';
 import { LegalDocument } from '../types';
 import { prefetchServiceVoice } from '../services/googleVoiceGuidance';
@@ -64,6 +65,9 @@ const getDocumentIcon = (title: string) => {
   }
   if (lower.includes('ragging') || lower.includes('gap year') || lower.includes('child')) {
     return GraduationCap;
+  }
+  if (lower.includes('electronic') || lower.includes('gadget')) {
+    return Smartphone;
   }
   return FileText;
 };

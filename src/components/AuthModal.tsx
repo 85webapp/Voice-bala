@@ -149,7 +149,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     }
 
     const resolvedName = existingUser?.name || 'Verified Member';
-    const resolvedGender: UserGender = existingUser?.gender || 'male';
+    const resolvedGender: UserGender = existingUser?.gender || 'female';
 
     // Unlock audio context & pre-warm welcome TTS inside the login click gesture
     unlockAudioForPlayback();

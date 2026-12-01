@@ -73,20 +73,20 @@ class TextToSpeechService {
   }
 
   private getUserContext(): { name: string; gender: 'male' | 'female' | 'other'; isLoggedIn: boolean } {
-    if (typeof window === 'undefined') return { name: '', gender: 'male', isLoggedIn: false };
+    if (typeof window === 'undefined') return { name: '', gender: 'female', isLoggedIn: false };
     try {
       const raw = localStorage.getItem('ctc_user_profile_v2');
-      if (!raw) return { name: '', gender: 'male', isLoggedIn: false };
+      if (!raw) return { name: '', gender: 'female', isLoggedIn: false };
       const parsed = JSON.parse(raw);
       const isLoggedIn = Boolean(parsed?.isLoggedIn);
       const rawName = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
       const name = rawName && rawName !== 'Verified Member' ? rawName : '';
       const gender = parsed?.gender === 'male' || parsed?.gender === 'female' || parsed?.gender === 'other'
         ? parsed.gender
-        : 'male';
+        : 'female';
       return { name, gender, isLoggedIn };
     } catch {
-      return { name: '', gender: 'male', isLoggedIn: false };
+      return { name: '', gender: 'female', isLoggedIn: false };
     }
   }
 

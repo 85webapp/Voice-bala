@@ -12,7 +12,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|robots\\.txt$).*)",
+      "source": "/((?!api/|assets/|robots\\.txt$).*)",
       "destination": "/index.html"
     }
   ]

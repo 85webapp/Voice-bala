@@ -37,6 +37,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 // Master Permitted Legal Documents
 const ALLOWED_DOCUMENTS = [
+  { id: 'used-electronics-gadget-sales-purchase', title: 'Used Electronics/Gadget Sales and Purchase Agreement', category: 'Used Electronics/Gadget Sales and Purchase Agreement' },
   { id: 'rent-11-month', title: '11th Month Rent Agreement', category: 'Rent & Property' },
   { id: 'landlord-noc-business', title: 'Landlord NOC for Business', category: 'Rent & Property' },
   { id: 'landlord-noc-gst', title: 'Landlord NOC for GST', category: 'Rent & Property' },

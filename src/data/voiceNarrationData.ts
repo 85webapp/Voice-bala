@@ -359,6 +359,23 @@ const DOCUMENT_INTENT_TERMS: Record<string, string[]> = {
     'bike sale',
     'vehicle purchase',
     'वाहन बिक्री'
+  ],
+  'used-electronics-gadget-sales-purchase': [
+    'used electronics',
+    'used gadget',
+    'second hand phone',
+    'used mobile',
+    'used laptop',
+    'iphone sale',
+    'laptop sale',
+    'camera sale',
+    'gaming console',
+    'playstation',
+    'smartwatch',
+    'electronics sale',
+    'gadget sale',
+    'पुराना मोबाइल',
+    'लैपटॉप बिक्री'
   ]
 };
 

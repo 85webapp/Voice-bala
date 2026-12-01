@@ -19,7 +19,7 @@ interface AgentWelcomeModalProps {
 
 export const AgentWelcomeModal: React.FC<AgentWelcomeModalProps> = ({
   userName,
-  gender = 'male',
+  gender = 'female',
   onContinueSelf,
   onContinueWithAgent
 }) => {

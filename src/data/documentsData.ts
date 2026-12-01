@@ -1,6 +1,18 @@
 import { DocumentCategory, LegalDocument } from '../types';
 
 export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
+  // 0. Used Electronics/Gadget Sales and Purchase Agreement (Always Topmost Standalone Category)
+  {
+    id: 'used-electronics-gadget-sales-purchase',
+    title: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    category: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    description: 'Pre-owned phone, laptop, tablet, camera, gaming console, or electronics sale agreement capturing IMEI/serial, condition, lock removal, payment, and warranty.',
+    standardHours: 24,
+    basePrice: 249,
+    requiredFields: ['Seller Name', 'Buyer Name', 'Device Category, Brand & Model', 'IMEI / Serial Number & Price'],
+    stampDutyRecommended: '₹100'
+  },
+
   // 1. Rent & Property (3)
   {
     id: 'rent-11-month',
@@ -288,6 +300,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
 
 // Master Featured Documents on Home
 export const FEATURED_11_AGREEMENTS_ORDER = [
+  'Used Electronics/Gadget Sales and Purchase Agreement',
   '11th Month Rent Agreement',
   'Landlord NOC for Business',
   'Brand Sponsorship & Promotion Agreement',
@@ -304,6 +317,15 @@ export const FEATURED_11_AGREEMENTS_ORDER = [
 ];
 
 export const MASTER_CATEGORIES: DocumentCategory[] = [
+  {
+    id: 'used-electronics-gadget-sales-purchase',
+    name: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    iconName: 'Smartphone',
+    description: 'Used mobile, laptop, desktop, tablet, console, camera, and gadget sale & purchase agreements.',
+    items: [
+      'Used Electronics/Gadget Sales and Purchase Agreement'
+    ]
+  },
   {
     id: 'rent-property',
     name: 'Rent & Property',

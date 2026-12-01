@@ -5,6 +5,7 @@ export interface WhiteSelectOption {
   value: string;
   label: string;
   group?: string;
+  swatchColor?: string;
 }
 
 export type WhiteSelectOptionInput = string | number | WhiteSelectOption;
@@ -110,7 +111,16 @@ export const WhiteSelect: React.FC<WhiteSelectProps> = ({
         }}
         className={`${triggerClasses} ${disabled ? 'opacity-60 cursor-not-allowed' : ''}`}
       >
-        <span className="truncate text-left">{displayLabel}</span>
+        <span className="truncate text-left flex items-center gap-2 min-w-0">
+          {selectedOption?.swatchColor && (
+            <span
+              className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0 shadow-2xs"
+              style={{ backgroundColor: selectedOption.swatchColor }}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">{displayLabel}</span>
+        </span>
         <ChevronDown
           className={`${variant === 'inline' ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-slate-500 shrink-0 transition-transform ${
             open ? 'rotate-180' : ''
@@ -148,7 +158,16 @@ export const WhiteSelect: React.FC<WhiteSelectProps> = ({
                     isSelected ? 'font-bold text-blue-700' : 'font-medium text-slate-900'
                   }`}
                 >
-                  <span className="truncate">{option.label}</span>
+                  <span className="truncate flex items-center gap-2 min-w-0">
+                    {option.swatchColor && (
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0 shadow-2xs"
+                        style={{ backgroundColor: option.swatchColor }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="truncate">{option.label}</span>
+                  </span>
                   {isSelected && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
                 </button>
               </React.Fragment>

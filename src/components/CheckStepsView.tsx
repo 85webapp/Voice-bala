@@ -1,12 +1,35 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowLeft, CheckCircle2, PhoneCall, FileText, Clock, ShieldCheck, ArrowRight } from 'lucide-react';
+import { VoiceGuidanceButton } from './VoiceGuidanceButton';
+import { stopServiceVoice } from '../services/googleVoiceGuidance';
 
 interface CheckStepsViewProps {
   onBack: () => void;
   onSelectAgreements: () => void;
+  autoPlayVoice?: boolean;
 }
 
-export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelectAgreements }) => {
+export const CheckStepsView: React.FC<CheckStepsViewProps> = ({
+  onBack,
+  onSelectAgreements,
+  autoPlayVoice = false
+}) => {
+  useEffect(() => {
+    return () => {
+      stopServiceVoice();
+    };
+  }, []);
+
+  const handleBack = () => {
+    stopServiceVoice();
+    onBack();
+  };
+
+  const handleSelectAgreements = () => {
+    stopServiceVoice();
+    onSelectAgreements();
+  };
+
   const steps = [
     {
       stepNumber: '01',
@@ -44,12 +67,12 @@ export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelect
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-24 font-['Plus_Jakarta_Sans',sans-serif] animate-fadeIn">
-      {/* Sticky Header with Back Button and Cotrix Tcg branding */}
+      {/* Sticky Header with Back Button, Cotrix Tcg branding & Right Speaker Control */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 shadow-2xs">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
+        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBack}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-bold text-xs sm:text-sm transition-all cursor-pointer"
             aria-label="Back to home"
           >
@@ -66,12 +89,12 @@ export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelect
             </h1>
           </div>
 
-          <div className="w-16 flex justify-end">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#15803d] bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#15803d] animate-pulse"></span>
-              Verified
-            </span>
-          </div>
+          <VoiceGuidanceButton
+            serviceTitle="Check Steps"
+            autoPlay={autoPlayVoice}
+            autoPlayDelayMs={0}
+            variant="compact"
+          />
         </div>
       </header>
 
@@ -158,7 +181,7 @@ export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelect
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"
-              onClick={onSelectAgreements}
+              onClick={handleSelectAgreements}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-sm sm:text-base shadow-md transition-all cursor-pointer group"
             >
               <span>Make Agreement or Affidavit</span>
@@ -167,7 +190,7 @@ export const CheckStepsView: React.FC<CheckStepsViewProps> = ({ onBack, onSelect
 
             <button
               type="button"
-              onClick={onBack}
+              onClick={handleBack}
               className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold text-sm transition-all cursor-pointer"
             >
               Back to Home

@@ -5,7 +5,17 @@ import { SUPPORTED_LANGUAGES, SupportedLanguage, getStoredAudioLanguage, setStor
 import { useDisplayLanguage } from '../hooks/useDisplayLanguage';
 import { WhiteSelect } from './WhiteSelect';
 import { CircleIndicator } from './OptionControl';
-import { getActiveVoiceAiPersona, setStoredVoiceAiPersona, VoiceAiPersona } from '../services/googleVoiceGuidance';
+import {
+  getActiveVoiceAiPersona,
+  setStoredVoiceAiPersona,
+  VoiceAiPersona,
+  playVoiceAiSwitcherPreview,
+  prefetchVoiceAiSwitcherPreview,
+  stopServiceVoice,
+  subscribeVoiceState,
+  isServiceVoicePlaying,
+  VOICE_AI_SWITCHER_KEY
+} from '../services/googleVoiceGuidance';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -27,6 +37,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { language: displayLanguage, setLanguage: setDisplayLanguage, t } = useDisplayLanguage();
   const [audioLang, setAudioLang] = useState<SupportedLanguage>(getStoredAudioLanguage);
   const [voiceAi, setVoiceAi] = useState<VoiceAiPersona>(getActiveVoiceAiPersona);
+  const [isSwitcherPlaying, setIsSwitcherPlaying] = useState<boolean>(() =>
+    isServiceVoicePlaying(VOICE_AI_SWITCHER_KEY)
+  );
   const [showExampleDetails, setShowExampleDetails] = useState<boolean>(() => {
     try {
       return localStorage.getItem('ctc_show_example_details') === 'true';
@@ -36,11 +49,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   });
 
   useEffect(() => {
+    prefetchVoiceAiSwitcherPreview();
     const syncVoiceAi = () => {
       setVoiceAi(getActiveVoiceAiPersona());
     };
     window.addEventListener('ctc_voice_ai_changed', syncVoiceAi);
-    return () => window.removeEventListener('ctc_voice_ai_changed', syncVoiceAi);
+    const unsubVoice = subscribeVoiceState((speaking, serviceKey) => {
+      setIsSwitcherPlaying(speaking && serviceKey === VOICE_AI_SWITCHER_KEY);
+    });
+    return () => {
+      window.removeEventListener('ctc_voice_ai_changed', syncVoiceAi);
+      unsubVoice();
+      if (isServiceVoicePlaying(VOICE_AI_SWITCHER_KEY)) {
+        stopServiceVoice();
+      }
+    };
   }, []);
 
   const handleSelectVoiceAi = (nextPersona: VoiceAiPersona) => {
@@ -193,9 +216,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* Standalone Box: Voice AI Switcher (Leo / Lumi) */}
             <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <AudioLines className="w-4 h-4 text-blue-600" />
-                <div className="font-bold text-slate-900 text-xs">Voice AI Switcher</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AudioLines className="w-4 h-4 text-blue-600" />
+                  <div className="font-bold text-slate-900 text-xs">Voice AI Switcher</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isSwitcherPlaying) {
+                      stopServiceVoice();
+                    } else {
+                      playVoiceAiSwitcherPreview();
+                    }
+                  }}
+                  aria-label={isSwitcherPlaying ? 'Stop Lumi and Leo voice preview' : 'Listen to Lumi and Leo voices'}
+                  aria-pressed={isSwitcherPlaying}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                    isSwitcherPlaying
+                      ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border-emerald-400 shadow-2xs'
+                      : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200 hover:border-blue-300'
+                  }`}
+                >
+                  {isSwitcherPlaying ? (
+                    <>
+                      <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+                        <span className="w-0.5 rounded-full animate-[bounce_0.8s_infinite] h-2 bg-emerald-700" />
+                        <span className="w-0.5 rounded-full animate-[bounce_0.6s_infinite_0.2s] h-3 bg-emerald-700" />
+                        <span className="w-0.5 rounded-full animate-[bounce_0.7s_infinite_0.1s] h-2 bg-emerald-700" />
+                      </span>
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Listen</span>
+                    </>
+                  )}
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Voice AI Switcher">
                 <button

@@ -1582,7 +1582,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   Stamp Paper Value Selection <span className="text-red-500 font-bold">*</span>
                 </label>
                 <span className="text-[11px] font-bold text-blue-600">
-                  Recommended for {selectedState}: ₹{recommendedMinStamp}
+                  Recommended ₹{recommendedMinStamp} e-Stamp for {initialDoc.title}
                 </span>
               </div>
 

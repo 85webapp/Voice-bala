@@ -285,6 +285,16 @@ export const DOCUMENT_ID_RULES: Record<string, DocumentIdRule> = {
     secondPartyPan: 'mandatory',
     requireWitnesses: true,
     rationale: 'मशीनरी लीज अनुबंध के लिए दोनों पक्षों का पैन व गवाह अनिवार्य हैं।'
+  },
+
+  // 32. Used Electronics/Gadget Sales and Purchase Agreement
+  'used-electronics-gadget-sales-purchase': {
+    id: 'used-electronics-gadget-sales-purchase',
+    title: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    pan: 'mandatory',
+    secondPartyPan: 'mandatory',
+    requireWitnesses: true,
+    rationale: 'उपयोग किए गए इलेक्ट्रॉनिक्स/गैजेट बिक्री और खरीद अनुबंध के लिए विक्रेता व क्रेता दोनों का पैन व गवाह अनिवार्य हैं।'
   }
 };
 
@@ -348,6 +358,9 @@ export function getDocumentIdRule(documentTitleOrId: string): DocumentIdRule {
   }
   if (clean.includes('vehicle') || clean.includes('car sale')) {
     return DOCUMENT_ID_RULES['old-vehicle-sales-declaration'];
+  }
+  if (clean.includes('electronic') || clean.includes('gadget')) {
+    return DOCUMENT_ID_RULES['used-electronics-gadget-sales-purchase'];
   }
   if (clean.includes('unemployment')) {
     return DOCUMENT_ID_RULES['unemployment-affidavit'];
