@@ -47,9 +47,10 @@ import { STATE_CATEGORIES, getSafeStampDuty } from '../data/stampDutyMatrix';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import {
   encryptFormDataAndSign,
-  saveLightweightMetadata,
-  postEncryptedPayloadToWebsiteB,
-  reserveGlobalDocumentId,
+  submitOrderInBackground,
+  getInstantCandidateOrderId,
+  getCachedConsentNoticeConfig,
+  prefetchWizardNetworking,
   UploadedDocumentPayload,
   fieldEntry,
   checkboxEntry,
@@ -284,6 +285,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
+    prefetchWizardNetworking();
     fetchConsentNoticeVersion().then((ver) => {
       if (mounted && ver) setConsentNoticeVersion(ver);
     });
@@ -511,7 +513,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (deliveryPreference !== 'digital') {
@@ -538,20 +540,20 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const reserved = await reserveGlobalDocumentId();
-      const newOrderId = reserved.orderId;
+      const cachedConfig = getCachedConsentNoticeConfig();
+      const newOrderId = getInstantCandidateOrderId();
       const consentProof = buildConsentProof(
         declarations,
-        reserved.noticeVersion || consentNoticeVersion,
+        cachedConfig.noticeVersion || consentNoticeVersion,
         {
           documentId: newOrderId,
           draftReferenceId: newOrderId,
           documentType: 'Landlord NOC for GST Registration'
         },
         {
-          serverTimestampUTC: reserved.serverTimestampUTC,
-          serverTimestampIST: reserved.serverTimestampIST,
-          ipAddress: reserved.ipAddress
+          serverTimestampUTC: cachedConfig.serverTimestampUTC,
+          serverTimestampIST: cachedConfig.serverTimestampIST,
+          ipAddress: cachedConfig.ipAddress
         }
       );
 
@@ -850,21 +852,17 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               ? 'Physical Hardcopy Courier'
               : 'Digital Copy'
       };
-      const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
-      if (!syncRes.success) {
-        const orderErr = syncRes.error || syncRes.message || 'Document delivery to compliance server failed.';
-        const retryMsg = `Order delivery failed (${orderErr}). Please click I Agree & Submit to retry. (Ref: ${newOrderId})`;
-        setConsentError(retryMsg);
-        showToast(retryMsg, 'error');
-        setIsSubmitting(false);
-        return;
-      }
 
-      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
+      submitOrderInBackground({
+        result: encResult,
+        metadata,
+        onOrderIdResolved: (confirmedId) => {
+          setSubmittedOrder((prev) => (prev ? { ...prev, orderId: confirmedId } : prev));
+        }
+      });
 
       const newOrder: OrderItem = {
-        orderId: confirmedOrderId,
+        orderId: newOrderId,
         docTitle: 'Landlord NOC for GST Registration',
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,

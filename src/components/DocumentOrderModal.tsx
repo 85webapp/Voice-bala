@@ -11,10 +11,9 @@ import { STAMP_PAPER_VALUES, MASTER_CATEGORIES } from '../data/documentsData';
 import { INDIAN_STATES_LIST } from '../data/indianCities';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import {
-  reserveGlobalDocumentId,
+  getInstantCandidateOrderId,
   encryptFormDataAndSign,
-  saveLightweightMetadata,
-  postEncryptedPayloadToWebsiteB,
+  submitOrderInBackground,
   buildSubmissionOverview,
   fieldEntry,
   DossierSection
@@ -54,7 +53,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
   const baseFee = document.basePrice;
   const totalFee = baseFee + fastTrackFee;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!party1Name.trim() || !phone.trim()) {
       showToast('Please enter Primary Party Name & Mobile Number.', 'warning');
@@ -70,7 +69,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const { orderId: newOrderId } = await reserveGlobalDocumentId();
+      const newOrderId = getInstantCandidateOrderId();
       const stampNumeric = Number(stampValue.replace(/[^0-9]/g, '')) || 100;
       const isAffidavit = document.title.toLowerCase().includes('affidavit');
 
@@ -136,14 +135,17 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         orderId: newOrderId,
         deliveryType: deliveryHours <= 4 ? 'Express Digital Delivery' : 'Standard Digital Delivery'
       };
-      const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
-      if (syncRes.success) {
-        await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
-      }
+
+      submitOrderInBackground({
+        result: encResult,
+        metadata,
+        onOrderIdResolved: (confirmedId) => {
+          setSubmittedOrder((prev) => (prev ? { ...prev, orderId: confirmedId } : prev));
+        }
+      });
 
       const newOrder: OrderItem = {
-        orderId: confirmedOrderId,
+        orderId: newOrderId,
         docTitle: document.title,
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, FileText, Search, Mic, MicOff, X } from 'luc
 import { MASTER_CATEGORIES, INITIAL_FRONT_DOCUMENTS } from '../data/documentsData';
 import { LegalDocument } from '../types';
 import { prefetchBatchVoices, prefetchServiceVoice } from '../services/googleVoiceGuidance';
+import { preloadDocumentWizard } from '../utils/wizardPreload';
 
 interface AgreementsViewProps {
   onSelectDocument: (doc: LegalDocument) => void;
@@ -189,8 +190,14 @@ export const AgreementsView: React.FC<AgreementsViewProps> = ({ onSelectDocument
                   {cat.items.map((item, idx) => (
                     <div
                       key={idx}
-                      onMouseEnter={() => prefetchServiceVoice(item)}
-                      onPointerDown={() => prefetchServiceVoice(item, true)}
+                      onMouseEnter={() => {
+                        prefetchServiceVoice(item);
+                        preloadDocumentWizard(item);
+                      }}
+                      onPointerDown={() => {
+                        prefetchServiceVoice(item, true);
+                        preloadDocumentWizard(item);
+                      }}
                       onClick={() => handleItemClick(item, cat.name)}
                       role="button"
                       tabIndex={0}

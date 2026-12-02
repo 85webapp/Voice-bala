@@ -11,6 +11,20 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/scheduler/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('/node_modules/lucide-react/') || id.includes('/node_modules/canvas-confetti/')) {
+              return 'ui-icons';
+            }
+          }
+        }
+      }
+    },
     server: {
       host: '0.0.0.0',
       port: 3000,

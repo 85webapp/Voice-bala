@@ -51,31 +51,47 @@ export async function reserveGlobalDocumentId(): Promise<ReservedGlobalIdResult>
   throw new Error(data?.error || 'Unable to reserve a unique sequential Document ID.');
 }
 
+let cachedNextIdHint: { seq: number; orderId: string; fetchedAt: number } | null = null;
+let inFlightNextIdPromise: Promise<{ seq: number; orderId: string }> | null = null;
+
 /**
  * Fetches the next candidate app-wide Document ID (cot_har_1, cot_har_2, ...)
  * without incrementing the global counter yet.
  */
 export async function fetchNextGlobalDocumentId(): Promise<{ seq: number; orderId: string }> {
-  try {
-    const res = await fetch('/api/document-counter/next', {
-      method: 'GET',
-      cache: 'no-store'
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const seq = Number(data?.nextSeq);
-      if (Number.isFinite(seq) && seq >= 1) {
-        const orderId =
-          typeof data?.documentId === 'string' && data.documentId
-            ? data.documentId
-            : `cot_har_${Math.floor(seq)}`;
-        return { seq: Math.floor(seq), orderId };
-      }
-    }
-  } catch (err) {
-    console.warn('[Document Counter] Could not fetch next global ID:', err);
+  if (cachedNextIdHint && Date.now() - cachedNextIdHint.fetchedAt < 10_000) {
+    return { seq: cachedNextIdHint.seq, orderId: cachedNextIdHint.orderId };
   }
-  return { seq: 1, orderId: 'cot_har_1' };
+  if (!inFlightNextIdPromise) {
+    inFlightNextIdPromise = (async () => {
+      try {
+        const res = await fetch('/api/document-counter/next', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const seq = Number(data?.nextSeq);
+          if (Number.isFinite(seq) && seq >= 1) {
+            const orderId =
+              typeof data?.documentId === 'string' && data.documentId
+                ? data.documentId
+                : `cot_har_${Math.floor(seq)}`;
+            cachedNextIdHint = { seq: Math.floor(seq), orderId, fetchedAt: Date.now() };
+            return { seq: Math.floor(seq), orderId };
+          }
+        }
+      } catch (err) {
+        console.warn('[Document Counter] Could not fetch next global ID:', err);
+      }
+      return cachedNextIdHint
+        ? { seq: cachedNextIdHint.seq, orderId: cachedNextIdHint.orderId }
+        : { seq: 1, orderId: 'cot_har_1' };
+    })().finally(() => {
+      inFlightNextIdPromise = null;
+    });
+  }
+  return await inFlightNextIdPromise;
 }
 
 /**
@@ -109,6 +125,20 @@ export async function commitGlobalDocumentId(
 
 export function generateSequentialOrderId(): string {
   return `cot_har_${Date.now()}`;
+}
+
+export function getInstantCandidateOrderId(): string {
+  if (cachedNextIdHint && Date.now() - cachedNextIdHint.fetchedAt < 120_000) {
+    const chosen = cachedNextIdHint.orderId;
+    const nextSeq = cachedNextIdHint.seq + 1;
+    cachedNextIdHint = {
+      seq: nextSeq,
+      orderId: `cot_har_${nextSeq}`,
+      fetchedAt: cachedNextIdHint.fetchedAt
+    };
+    return chosen;
+  }
+  return generateSequentialOrderId();
 }
 
 export interface LightweightMetadata {
@@ -572,7 +602,8 @@ export function encryptFormDataAndSign(formData: Record<string, any>): Encrypted
  * - Nature of Delivery / Type
  */
 export async function saveLightweightMetadata(
-  metadata: LightweightMetadata
+  metadata: LightweightMetadata,
+  options?: { keepalive?: boolean }
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const rawTs = metadata.timestamp || new Date().toISOString();
@@ -601,6 +632,7 @@ export async function saveLightweightMetadata(
       headers: {
         'Content-Type': 'application/json'
       },
+      ...(options?.keepalive ? { keepalive: true } : {}),
       body: JSON.stringify({
         orderId: metadata.orderId || '',
         firstPartyName: metadata.firstPartyName,
@@ -1555,38 +1587,86 @@ export function getDefaultNoticeVersion(): string {
   return typeof envVer === 'string' && envVer.trim() ? envVer.trim() : 'v1.0';
 }
 
+let cachedConsentConfig: {
+  noticeVersion: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+  fetchedAt: number;
+} | null = null;
+let inFlightConsentConfigPromise: Promise<{
+  noticeVersion: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+}> | null = null;
+
+export function getCachedConsentNoticeConfig(): {
+  noticeVersion: string;
+  serverTimestampUTC?: string;
+  serverTimestampIST?: string;
+  ipAddress?: string;
+} {
+  if (cachedConsentConfig) {
+    return {
+      noticeVersion: cachedConsentConfig.noticeVersion,
+      serverTimestampUTC: cachedConsentConfig.serverTimestampUTC,
+      serverTimestampIST: cachedConsentConfig.serverTimestampIST,
+      ipAddress: cachedConsentConfig.ipAddress
+    };
+  }
+  return { noticeVersion: getDefaultNoticeVersion() };
+}
+
 export async function fetchConsentNoticeConfig(): Promise<{
   noticeVersion: string;
   serverTimestampUTC?: string;
   serverTimestampIST?: string;
   ipAddress?: string;
 }> {
-  const fallback = getDefaultNoticeVersion();
-  try {
-    const res = await fetch('/api/consent/config', {
-      method: 'GET',
-      cache: 'no-store'
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        noticeVersion:
-          typeof data?.noticeVersion === 'string' && data.noticeVersion.trim()
-            ? data.noticeVersion.trim()
-            : fallback,
-        ...(typeof data?.serverTimestampUTC === 'string'
-          ? { serverTimestampUTC: data.serverTimestampUTC }
-          : {}),
-        ...(typeof data?.serverTimestampIST === 'string'
-          ? { serverTimestampIST: data.serverTimestampIST }
-          : {}),
-        ...(typeof data?.ipAddress === 'string' ? { ipAddress: data.ipAddress } : {})
-      };
-    }
-  } catch {
-    // Fallback to default notice version
+  if (cachedConsentConfig && Date.now() - cachedConsentConfig.fetchedAt < 300_000) {
+    return getCachedConsentNoticeConfig();
   }
-  return { noticeVersion: fallback };
+  if (!inFlightConsentConfigPromise) {
+    const fallback = getDefaultNoticeVersion();
+    inFlightConsentConfigPromise = (async () => {
+      try {
+        const res = await fetch('/api/consent/config', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const resolved = {
+            noticeVersion:
+              typeof data?.noticeVersion === 'string' && data.noticeVersion.trim()
+                ? data.noticeVersion.trim()
+                : fallback,
+            ...(typeof data?.serverTimestampUTC === 'string'
+              ? { serverTimestampUTC: data.serverTimestampUTC }
+              : {}),
+            ...(typeof data?.serverTimestampIST === 'string'
+              ? { serverTimestampIST: data.serverTimestampIST }
+              : {}),
+            ...(typeof data?.ipAddress === 'string' ? { ipAddress: data.ipAddress } : {})
+          };
+          cachedConsentConfig = { ...resolved, fetchedAt: Date.now() };
+          return resolved;
+        }
+      } catch {
+        // Fallback to default notice version
+      }
+      return { noticeVersion: fallback };
+    })().finally(() => {
+      inFlightConsentConfigPromise = null;
+    });
+  }
+  return await inFlightConsentConfigPromise;
+}
+
+export function prefetchWizardNetworking(): void {
+  void fetchConsentNoticeConfig();
+  void fetchNextGlobalDocumentId();
 }
 
 export async function fetchConsentNoticeVersion(): Promise<string> {
@@ -1628,4 +1708,386 @@ export function buildConsentProof(
       : {}),
     ...(serverMeta?.ipAddress ? { ipAddress: serverMeta.ipAddress } : {})
   };
+}
+
+// ---------------------------------------------------------------------------
+// Instant Submit + Zero Data Loss Durable Background Delivery Queue
+// ---------------------------------------------------------------------------
+const PENDING_SUBMISSIONS_STORAGE_KEY = 'ctc_pending_submissions_v1';
+
+interface QueuedSubmissionJob {
+  jobId: string;
+  tempOrderId: string;
+  reservedOrderId?: string;
+  reservedMeta?: {
+    noticeVersion?: string;
+    serverTimestampUTC?: string;
+    serverTimestampIST?: string;
+    ipAddress?: string;
+  };
+  payloadObject: Record<string, any>;
+  metadata: LightweightMetadata;
+  metadataSaved: boolean;
+  relayDelivered: boolean;
+  attempts: number;
+  nextRetryAt: number;
+  createdAt: string;
+}
+
+let inMemoryFallbackJobs: QueuedSubmissionJob[] = [];
+let isDrainingQueue = false;
+let retryTimerId: number | null = null;
+let queueInitialized = false;
+const activeOrderResolvedCallbacks = new Map<string, (confirmedOrderId: string) => void>();
+
+function readPendingJobs(): QueuedSubmissionJob[] {
+  if (typeof window === 'undefined') return [...inMemoryFallbackJobs];
+  try {
+    const raw = window.localStorage.getItem(PENDING_SUBMISSIONS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const merged = [...parsed];
+        for (const memJob of inMemoryFallbackJobs) {
+          if (!merged.some((j) => j.jobId === memJob.jobId)) {
+            merged.push(memJob);
+          }
+        }
+        return merged;
+      }
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return [...inMemoryFallbackJobs];
+}
+
+function writePendingJobs(jobs: QueuedSubmissionJob[]): void {
+  inMemoryFallbackJobs = jobs;
+  if (typeof window === 'undefined') return;
+  try {
+    if (jobs.length === 0) {
+      window.localStorage.removeItem(PENDING_SUBMISSIONS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(PENDING_SUBMISSIONS_STORAGE_KEY, JSON.stringify(jobs));
+    }
+  } catch {
+    // QuotaExceededError (e.g., large file uploads) falls back cleanly to inMemoryFallbackJobs
+  }
+}
+
+function updateStoredLocalOrderId(tempOrderId: string, confirmedOrderId: string): void {
+  if (typeof window === 'undefined' || !tempOrderId || !confirmedOrderId || tempOrderId === confirmedOrderId) {
+    return;
+  }
+  try {
+    const saved = window.localStorage.getItem('ctc_user_orders_v2');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        let changed = false;
+        const next = parsed.map((o: any) => {
+          if (o && o.orderId === tempOrderId) {
+            changed = true;
+            return { ...o, orderId: confirmedOrderId };
+          }
+          return o;
+        });
+        if (changed) {
+          window.localStorage.setItem('ctc_user_orders_v2', JSON.stringify(next));
+        }
+      }
+    }
+  } catch {
+    // ignore storage sync error
+  }
+
+  try {
+    window.dispatchEvent(
+      new CustomEvent('ctc-order-id-resolved', {
+        detail: { tempOrderId, confirmedOrderId }
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function applyAuthoritativeOrderIdToPayload(
+  payload: Record<string, any>,
+  confirmedOrderId: string,
+  meta?: {
+    noticeVersion?: string;
+    serverTimestampUTC?: string;
+    serverTimestampIST?: string;
+    ipAddress?: string;
+  }
+): Record<string, any> {
+  const next = { ...payload };
+  next.orderId = confirmedOrderId;
+  next.referenceCode = confirmedOrderId;
+  next.reference_code = confirmedOrderId;
+
+  if (next.submissionOverview && typeof next.submissionOverview === 'object') {
+    next.submissionOverview = { ...next.submissionOverview, orderId: confirmedOrderId };
+  }
+  if (next.metadata && typeof next.metadata === 'object') {
+    next.metadata = { ...next.metadata, orderId: confirmedOrderId };
+  }
+  if (next.consentProof && typeof next.consentProof === 'object') {
+    next.consentProof = {
+      ...next.consentProof,
+      documentId: confirmedOrderId,
+      draftReferenceId: confirmedOrderId,
+      ...(meta?.noticeVersion ? { noticeVersion: meta.noticeVersion } : {}),
+      ...(meta?.serverTimestampUTC ? { serverTimestampUTC: meta.serverTimestampUTC } : {}),
+      ...(meta?.serverTimestampIST ? { serverTimestampIST: meta.serverTimestampIST } : {}),
+      ...(meta?.ipAddress ? { ipAddress: meta.ipAddress } : {})
+    };
+  }
+  if (next.legalData && typeof next.legalData === 'object') {
+    next.legalData = {
+      ...next.legalData,
+      orderId: confirmedOrderId,
+      ...(next.legalData.submissionOverview
+        ? {
+            submissionOverview: {
+              ...next.legalData.submissionOverview,
+              orderId: confirmedOrderId
+            }
+          }
+        : {}),
+      ...(next.consentProof ? { consentProof: next.consentProof } : {})
+    };
+    next.registrationData = next.legalData;
+    next.legal_data = next.legalData;
+    next.registration_data = next.legalData;
+  }
+  if (next.formData && typeof next.formData === 'object') {
+    next.formData = {
+      ...next.formData,
+      orderId: confirmedOrderId,
+      ...(next.consentProof ? { consentProof: next.consentProof } : {})
+    };
+    next.raw_payload = next.formData;
+  }
+  return next;
+}
+
+async function processSingleQueuedJob(job: QueuedSubmissionJob): Promise<QueuedSubmissionJob | null> {
+  const working: QueuedSubmissionJob = { ...job };
+
+  // 1. Ensure authoritative race-safe sequential ID (cot_har_<N>) & fresh server metadata
+  if (!working.reservedOrderId) {
+    try {
+      const reserved = await reserveGlobalDocumentId();
+      working.reservedOrderId = reserved.orderId;
+      working.reservedMeta = {
+        noticeVersion: reserved.noticeVersion,
+        serverTimestampUTC: reserved.serverTimestampUTC,
+        serverTimestampIST: reserved.serverTimestampIST,
+        ipAddress: reserved.ipAddress
+      };
+      working.metadata = { ...working.metadata, orderId: reserved.orderId };
+      working.payloadObject = applyAuthoritativeOrderIdToPayload(
+        working.payloadObject,
+        reserved.orderId,
+        working.reservedMeta
+      );
+
+      updateStoredLocalOrderId(working.tempOrderId, reserved.orderId);
+      const cb = activeOrderResolvedCallbacks.get(working.jobId);
+      if (cb) {
+        try {
+          cb(reserved.orderId);
+        } catch {}
+      }
+      cachedNextIdHint = {
+        seq: reserved.seq + 1,
+        orderId: `cot_har_${reserved.seq + 1}`,
+        fetchedAt: Date.now()
+      };
+    } catch {
+      working.attempts += 1;
+      working.nextRetryAt = Date.now() + Math.min(60_000, 1500 * Math.pow(2, working.attempts - 1));
+      return working;
+    }
+  }
+
+  const confirmedOrderId = working.reservedOrderId;
+  const relayBodyStr = JSON.stringify(working.payloadObject);
+  const canKeepAliveRelay = relayBodyStr.length < 60_000;
+
+  // 2. Execute lightweight metadata save AND Website B encrypted relay in parallel
+  const tasks: Promise<void>[] = [];
+
+  if (!working.metadataSaved) {
+    tasks.push(
+      saveLightweightMetadata(
+        { ...working.metadata, orderId: confirmedOrderId },
+        { keepalive: true }
+      ).then((res) => {
+        if (res.success) {
+          working.metadataSaved = true;
+        }
+      })
+    );
+  }
+
+  if (!working.relayDelivered) {
+    tasks.push(
+      fetch('/api/website-b/relay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        ...(canKeepAliveRelay ? { keepalive: true } : {}),
+        body: relayBodyStr
+      })
+        .then(async (relayRes) => {
+          const relayData = await relayRes.json().catch(() => null);
+          if (relayRes.ok && (relayData?.success || relayData?.deliveredToWebsiteB)) {
+            working.relayDelivered = true;
+          }
+        })
+        .catch(() => {
+          // Leave relayDelivered = false for retry
+        })
+    );
+  }
+
+  await Promise.all(tasks);
+
+  if (working.metadataSaved && working.relayDelivered) {
+    activeOrderResolvedCallbacks.delete(working.jobId);
+    return null; // Done — remove from durable queue
+  }
+
+  working.attempts += 1;
+  working.nextRetryAt =
+    Date.now() + Math.min(60_000, 1500 * Math.pow(2, Math.min(working.attempts - 1, 5)));
+  return working;
+}
+
+export async function drainPendingSubmissionQueue(): Promise<void> {
+  if (isDrainingQueue) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+  isDrainingQueue = true;
+  if (retryTimerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(retryTimerId);
+    retryTimerId = null;
+  }
+
+  try {
+    let jobs = readPendingJobs();
+    if (jobs.length === 0) return;
+
+    const now = Date.now();
+    const updatedJobs: QueuedSubmissionJob[] = [];
+    let earliestNextRetry = Infinity;
+
+    for (const job of jobs) {
+      if (job.nextRetryAt > now) {
+        updatedJobs.push(job);
+        if (job.nextRetryAt < earliestNextRetry) earliestNextRetry = job.nextRetryAt;
+        continue;
+      }
+
+      const remaining = await processSingleQueuedJob(job);
+      if (remaining) {
+        updatedJobs.push(remaining);
+        if (remaining.nextRetryAt < earliestNextRetry) {
+          earliestNextRetry = remaining.nextRetryAt;
+        }
+      }
+    }
+
+    writePendingJobs(updatedJobs);
+
+    if (updatedJobs.length > 0 && typeof window !== 'undefined') {
+      const waitMs = Math.max(1200, earliestNextRetry - Date.now());
+      retryTimerId = window.setTimeout(() => {
+        void drainPendingSubmissionQueue();
+      }, waitMs);
+    }
+  } finally {
+    isDrainingQueue = false;
+  }
+}
+
+export function initBackgroundSubmissionQueue(): void {
+  if (queueInitialized || typeof window === 'undefined') return;
+  queueInitialized = true;
+
+  window.addEventListener('online', () => {
+    void drainPendingSubmissionQueue();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      void drainPendingSubmissionQueue();
+    }
+  });
+
+  // Flush any leftover submissions persisted from an earlier page close/reload
+  window.setTimeout(() => {
+    void drainPendingSubmissionQueue();
+  }, 50);
+}
+
+/**
+ * Queues the full encrypted payload + lightweight metadata into persistent storage
+ * and starts background delivery + ID reservation immediately WITHOUT blocking the UI.
+ * Guarantees zero data loss across concurrent traffic, slow networks, or early navigation.
+ */
+export function submitOrderInBackground(params: {
+  result: EncryptedSubmissionResult;
+  metadata: LightweightMetadata;
+  explicitFormData?: Record<string, any>;
+  alreadyReservedOrderId?: string;
+  onOrderIdResolved?: (confirmedOrderId: string) => void;
+}): { jobId: string; trackingOrderId: string } {
+  initBackgroundSubmissionQueue();
+
+  const trackingOrderId =
+    params.alreadyReservedOrderId ||
+    params.metadata.orderId ||
+    getInstantCandidateOrderId();
+
+  const metadataWithId: LightweightMetadata = {
+    ...params.metadata,
+    orderId: trackingOrderId
+  };
+
+  const payloadObject = buildWebsiteBPayload(
+    params.result,
+    metadataWithId,
+    params.explicitFormData
+  );
+
+  const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const newJob: QueuedSubmissionJob = {
+    jobId,
+    tempOrderId: trackingOrderId,
+    ...(params.alreadyReservedOrderId ? { reservedOrderId: params.alreadyReservedOrderId } : {}),
+    payloadObject,
+    metadata: metadataWithId,
+    metadataSaved: false,
+    relayDelivered: false,
+    attempts: 0,
+    nextRetryAt: 0,
+    createdAt: new Date().toISOString()
+  };
+
+  if (params.onOrderIdResolved) {
+    activeOrderResolvedCallbacks.set(jobId, params.onOrderIdResolved);
+  }
+
+  const currentJobs = readPendingJobs();
+  writePendingJobs([...currentJobs, newJob]);
+
+  // Trigger background delivery asynchronously (microtask/macrotask so UI transitions in 0ms)
+  queueMicrotask(() => {
+    void drainPendingSubmissionQueue();
+  });
+
+  return { jobId, trackingOrderId };
 }

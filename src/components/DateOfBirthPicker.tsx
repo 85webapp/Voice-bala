@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { useExampleDetails } from '../hooks/useExampleDetails';
+import { OptionalWord } from './TopicHeader';
 
 export interface DateOfBirthPickerProps {
   label: string;
@@ -10,6 +11,7 @@ export interface DateOfBirthPickerProps {
   placeholder?: string;
   helperText?: string;
   allowAgeMode?: boolean;
+  highlightOptionalWord?: boolean;
 }
 
 /**
@@ -34,7 +36,8 @@ export const DateOfBirthPicker: React.FC<DateOfBirthPickerProps> = ({
   required = false,
   placeholder,
   helperText,
-  allowAgeMode = false
+  allowAgeMode = false,
+  highlightOptionalWord = false
 }) => {
   const hiddenDateRef = useRef<HTMLInputElement>(null);
   const { showExampleDetails, getPlaceholder } = useExampleDetails();
@@ -116,7 +119,12 @@ export const DateOfBirthPicker: React.FC<DateOfBirthPickerProps> = ({
     <div>
       <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
         <label className="block text-xs font-bold text-slate-700">
-          {label} {required ? <span className="text-red-500 font-bold">*</span> : <span className="text-slate-400 font-normal">(Optional)</span>}
+          {label}{' '}
+          {required ? (
+            <span className="text-red-500 font-bold">*</span>
+          ) : (
+            <OptionalWord highlight={highlightOptionalWord} />
+          )}
         </label>
 
         <div className="flex items-center gap-1.5">
@@ -233,6 +241,7 @@ interface SmartDatePickerProps {
   minDate?: string;
   maxDate?: string;
   compact?: boolean;
+  highlightOptionalWord?: boolean;
 }
 
 export const SmartDatePicker: React.FC<SmartDatePickerProps> = ({
@@ -245,7 +254,8 @@ export const SmartDatePicker: React.FC<SmartDatePickerProps> = ({
   helperText,
   minDate = '1920-01-01',
   maxDate = '2050-12-31',
-  compact = false
+  compact = false,
+  highlightOptionalWord = false
 }) => {
   const hiddenDateRef = useRef<HTMLInputElement>(null);
   const { getPlaceholder } = useExampleDetails();
@@ -286,7 +296,7 @@ export const SmartDatePicker: React.FC<SmartDatePickerProps> = ({
           {required ? (
             <span className="text-red-500 font-bold">*</span>
           ) : optionalLabel ? (
-            <span className="text-slate-400 font-normal">(Optional)</span>
+            <OptionalWord highlight={highlightOptionalWord} />
           ) : null}
         </label>
       )}

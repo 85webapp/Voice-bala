@@ -4,6 +4,7 @@ import { AddressFieldGroup } from './AddressFieldGroup';
 import { DateOfBirthPicker, SmartDatePicker } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
+import { OptionalWord } from './TopicHeader';
 
 export const COMPANY_SUBTYPE_OPTIONS = [
   'Private Limited Company (Pvt Ltd)',
@@ -295,6 +296,7 @@ interface CompanyEntityFieldsProps {
   entityAuthConfirmed: boolean;
   onEntityAuthConfirmedChange: (val: boolean) => void;
   showEntityAuthError?: boolean;
+  highlightOptionalWord?: boolean;
 }
 
 export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
@@ -321,7 +323,8 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
   onCompanyPanChange,
   entityAuthConfirmed,
   onEntityAuthConfirmedChange,
-  showEntityAuthError = false
+  showEntityAuthError = false,
+  highlightOptionalWord = false
 }) => {
   const { showExampleDetails, getPlaceholder } = useExampleDetails();
   const regMeta = getCompanyRegFieldMeta(companyDetails.subType);
@@ -408,7 +411,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                GSTIN Number <span className="text-slate-400 font-normal">(Optional)</span>
+                GSTIN Number <OptionalWord highlight={highlightOptionalWord} />
               </label>
               <input
                 type="text"
@@ -430,7 +433,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                {regMeta.label} <span className="text-slate-400 font-normal">(Optional)</span>
+                {regMeta.label} <OptionalWord highlight={highlightOptionalWord} />
               </label>
               <input
                 type="text"
@@ -447,6 +450,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
                 value={incorporationDate}
                 onChange={onIncorporationDateChange}
                 required={false}
+                highlightOptionalWord={highlightOptionalWord}
                 placeholder="DD/MM/YYYY"
                 helperText={showExampleDetails ? 'Format: DD/MM/YYYY' : undefined}
               />
@@ -492,6 +496,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
             value={registeredAddress}
             onChangeAddress={onRegisteredAddressChange}
             required
+            highlightOptionalWord={highlightOptionalWord}
           />
         </>
       ) : (
@@ -518,7 +523,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
                 {regMeta.required ? (
                   <span className="text-red-500 font-bold">*</span>
                 ) : (
-                  <span className="text-slate-400 font-normal">(Optional)</span>
+                  <OptionalWord highlight={highlightOptionalWord} />
                 )}
               </label>
               <input
@@ -548,7 +553,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
                 {gstinRequired ? (
                   <span className="text-red-500 font-bold">*</span>
                 ) : (
-                  <span className="text-slate-400 font-normal">(Optional)</span>
+                  <OptionalWord highlight={highlightOptionalWord} />
                 )}
               </label>
               <input
@@ -595,6 +600,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
                 value={incorporationDate}
                 onChange={onIncorporationDateChange}
                 required={false}
+                highlightOptionalWord={highlightOptionalWord}
                 placeholder="DD/MM/YYYY"
                 helperText={showExampleDetails ? 'Format: DD/MM/YYYY' : undefined}
               />
@@ -621,6 +627,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
             value={registeredAddress}
             onChangeAddress={onRegisteredAddressChange}
             required
+            highlightOptionalWord={highlightOptionalWord}
           />
 
           {/* Authorized Signatory Section (No Aadhaar, No Date of Incorporation) */}
@@ -691,6 +698,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
                   onChange={(val) => updateDetail('authLetterDate', val)}
                   required={authDateMandatory}
                   optionalLabel={!authDateMandatory}
+                  highlightOptionalWord={highlightOptionalWord}
                   compact
                   placeholder="DD/MM/YYYY"
                 />
@@ -698,7 +706,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Authorization Ref No. <span className="text-slate-400 font-normal">(Optional)</span>
+                  Authorization Ref No. <OptionalWord highlight={highlightOptionalWord} />
                 </label>
                 <input
                   type="text"

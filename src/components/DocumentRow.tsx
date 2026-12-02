@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { LegalDocument } from '../types';
 import { prefetchServiceVoice } from '../services/googleVoiceGuidance';
+import { preloadDocumentWizard } from '../utils/wizardPreload';
 
 interface DocumentRowProps {
   document: LegalDocument;
@@ -77,8 +78,14 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({ document, onClick }) =
 
   return (
     <div
-      onMouseEnter={() => prefetchServiceVoice(document.title)}
-      onPointerDown={() => prefetchServiceVoice(document.title, true)}
+      onMouseEnter={() => {
+        prefetchServiceVoice(document.title);
+        preloadDocumentWizard(document.title);
+      }}
+      onPointerDown={() => {
+        prefetchServiceVoice(document.title, true);
+        preloadDocumentWizard(document.title);
+      }}
       onClick={() => onClick(document)}
       role="button"
       tabIndex={0}

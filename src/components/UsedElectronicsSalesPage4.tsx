@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Plus } from 'lucide-react';
-import { TopicHeader } from './TopicHeader';
+import { OptionalWord, TopicHeader } from './TopicHeader';
 import { WhiteSelect, WhiteSelectOption } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import {
@@ -46,7 +46,7 @@ export const USED_ELECTRONICS_BRANDS = [
 export interface ColorOptionDef {
   value: string;
   label: string;
-  swatchColor: string;
+  swatchColor?: string;
 }
 
 export const USED_ELECTRONICS_BASE_COLORS: ColorOptionDef[] = [
@@ -68,6 +68,8 @@ export const USED_ELECTRONICS_BASE_COLORS: ColorOptionDef[] = [
 
 const EXTRA_KNOWN_COLOR_HEX: Record<string, string> = {
   gold: '#D4AF37',
+  golden: '#D4AF37',
+  sunahra: '#D4AF37',
   'rose gold': '#B76E79',
   rosegold: '#B76E79',
   champagne: '#F7E7CE',
@@ -79,43 +81,236 @@ const EXTRA_KNOWN_COLOR_HEX: Record<string, string> = {
   'white titanium': '#EAE8E3',
   graphite: '#383B3E',
   midnight: '#192231',
+  'midnight blue': '#191970',
+  'midnight green': '#004953',
+  'midnight black': '#141619',
   starlight: '#F0ECE3',
   'sierra blue': '#698FA8',
   'pacific blue': '#2B4C59',
   'alpine green': '#4C6444',
-  mint: '#98FF98',
+  'emerald green': '#10B981',
+  emerald: '#10B981',
+  'mint green': '#86EFAC',
+  mint: '#6EE7B7',
+  'forest green': '#166534',
+  'sage green': '#84A98C',
+  sage: '#84A98C',
+  'bottle green': '#064E3B',
+  'olive green': '#556B2F',
+  olive: '#65A30D',
+  lime: '#84CC16',
   coral: '#FF7F50',
   lavender: '#C4B5FD',
+  lilac: '#C8A2C8',
+  plum: '#6D28D9',
+  wine: '#722F37',
   burgundy: '#800020',
   maroon: '#7F1D1D',
+  cherry: '#991B1B',
+  ruby: '#B91C1C',
+  crimson: '#B91C1C',
   teal: '#0D9488',
   cyan: '#06B6D4',
+  aqua: '#00FFFF',
+  turquoise: '#14B8A6',
+  peacock: '#0E7490',
   pink: '#EC4899',
+  gulabi: '#EC4899',
+  'baby pink': '#FBCFE8',
+  'hot pink': '#DB2777',
+  blush: '#FDA4AF',
+  rose: '#F43F5E',
   yellow: '#EAB308',
+  peela: '#EAB308',
+  pila: '#EAB308',
+  mustard: '#CA8A04',
+  amber: '#F59E0B',
+  saffron: '#FF9933',
   cream: '#FFFDD0',
+  ivory: '#FFFFF0',
+  'off white': '#FAF9F6',
+  offwhite: '#FAF9F6',
   beige: '#D6C7AE',
+  sand: '#E2D4B7',
+  khaki: '#C3B091',
+  taupe: '#8B7D7B',
   bronze: '#CD7F32',
   copper: '#B87333',
+  rust: '#B7410E',
+  terracotta: '#E2725B',
+  coffee: '#6F4E37',
+  mocha: '#7B3F00',
+  chocolate: '#5C3317',
+  camel: '#C19A6B',
+  tan: '#D2B48C',
   magenta: '#D946EF',
+  fuchsia: '#E879F9',
   violet: '#8B5CF6',
   indigo: '#4F46E5',
-  olive: '#65A30D',
-  turquoise: '#14B8A6',
   peach: '#FDBA74',
   charcoal: '#27272A',
+  obsidian: '#18181B',
+  'jet black': '#0A0A0A',
+  'space black': '#171717',
   'matte black': '#18181B',
   'pearl white': '#F5F5F4',
-  crimson: '#B91C1C'
+  pearl: '#F5F5F4',
+  'ice blue': '#BAE6FD',
+  'baby blue': '#93C5FD',
+  'powder blue': '#B0E0E6',
+  'royal blue': '#2563EB',
+  'cobalt blue': '#0047AB',
+  cobalt: '#0047AB',
+  'electric blue': '#2563EB',
+  sapphire: '#0F52BA',
+  'cosmic orange': '#F97316',
+  // Common single-word & Hindi/Hinglish colors
+  blue: '#2563EB',
+  neela: '#2563EB',
+  nila: '#2563EB',
+  sky: '#38BDF8',
+  navy: '#1E3A8A',
+  red: '#DC2626',
+  lal: '#DC2626',
+  laal: '#DC2626',
+  green: '#16A34A',
+  hara: '#16A34A',
+  black: '#111827',
+  kala: '#111827',
+  kaala: '#111827',
+  white: '#F8FAFC',
+  safed: '#F8FAFC',
+  silver: '#CBD5E1',
+  chandi: '#CBD5E1',
+  gray: '#6B7280',
+  grey: '#6B7280',
+  'dark grey': '#374151',
+  'light gray': '#D1D5DB',
+  'light grey': '#D1D5DB',
+  'space grey': '#4B5563',
+  slate: '#64748B',
+  brown: '#78350F',
+  bhura: '#78350F',
+  orange: '#EA580C',
+  narangi: '#EA580C',
+  purple: '#7C3AED',
+  jamuni: '#7C3AED',
+  baingani: '#6D28D9'
 };
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
+  if (!m) return null;
+  const int = parseInt(m[1], 16);
+  return [(int >> 16) & 255, (int >> 8) & 255, int & 255];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return (
+    '#' +
+    [clamp(r), clamp(g), clamp(b)]
+      .map((x) => x.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+
+function mixHexColor(baseHex: string, targetHex: string, weight: number): string {
+  const base = hexToRgb(baseHex);
+  const target = hexToRgb(targetHex);
+  if (!base || !target) return baseHex;
+  return rgbToHex(
+    base[0] * (1 - weight) + target[0] * weight,
+    base[1] * (1 - weight) + target[1] * weight,
+    base[2] * (1 - weight) + target[2] * weight
+  );
+}
+
+function resolveCssColorToHex(colorInput: string): string | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && !CSS.supports('color', colorInput)) {
+      return null;
+    }
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#010203';
+    ctx.fillStyle = colorInput;
+    const computed = ctx.fillStyle;
+    if (typeof computed === 'string' && /^#[0-9a-fA-F]{6}$/.test(computed)) {
+      return computed.toUpperCase();
+    }
+    const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(String(computed));
+    if (rgbMatch) {
+      return rgbToHex(Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3]));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function resolveBaseOrModifierHex(lower: string): string | null {
+  if (EXTRA_KNOWN_COLOR_HEX[lower]) return EXTRA_KNOWN_COLOR_HEX[lower];
+  const baseDirect = USED_ELECTRONICS_BASE_COLORS.find(
+    (c) => c.value.toLowerCase() === lower
+  );
+  if (baseDirect?.swatchColor) return baseDirect.swatchColor;
+
+  const nativeHex = resolveCssColorToHex(lower);
+  if (nativeHex) return nativeHex;
+  const compactHex = resolveCssColorToHex(lower.replace(/\s+/g, ''));
+  if (compactHex) return compactHex;
+
+  // Handle "<modifier> <color>" combinations such as "light red", "baby pink", "deep purple"
+  const tokens = lower.split(/[\s-]+/).filter(Boolean);
+  if (tokens.length >= 2) {
+    const mod = tokens[0];
+    const rest = tokens.slice(1).join(' ');
+    const restHex =
+      EXTRA_KNOWN_COLOR_HEX[rest] ||
+      USED_ELECTRONICS_BASE_COLORS.find((c) => c.value.toLowerCase() === rest)?.swatchColor ||
+      resolveCssColorToHex(rest) ||
+      resolveCssColorToHex(rest.replace(/\s+/g, ''));
+
+    if (restHex) {
+      if (mod === 'light' || mod === 'pale' || mod === 'soft' || mod === 'pastel' || mod === 'baby' || mod === 'ice' || mod === 'icy') {
+        return mixHexColor(restHex, '#FFFFFF', 0.45);
+      }
+      if (mod === 'dark' || mod === 'deep' || mod === 'midnight' || mod === 'burnt') {
+        return mixHexColor(restHex, '#000000', 0.42);
+      }
+      if (mod === 'bright' || mod === 'vivid' || mod === 'neon' || mod === 'electric' || mod === 'hot') {
+        return mixHexColor(restHex, '#FFFFFF', 0.12);
+      }
+      if (mod === 'matte' || mod === 'metallic' || mod === 'titanium' || mod === 'slate' || mod === 'dusty' || mod === 'satin') {
+        return mixHexColor(restHex, '#64748B', 0.18);
+      }
+      return restHex;
+    }
+
+    // Fallback: try matching last word as color name
+    const lastWord = tokens[tokens.length - 1];
+    const lastHex =
+      EXTRA_KNOWN_COLOR_HEX[lastWord] ||
+      resolveCssColorToHex(lastWord);
+    if (lastHex) return lastHex;
+  }
+
+  return null;
+}
 
 export function resolveCustomColorSpec(rawInput: string): {
   valid: boolean;
   label: string;
-  swatchColor: string;
+  swatchColor: string | null;
+  hasResolvedSwatch: boolean;
 } {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { valid: false, label: '', swatchColor: '#94A3B8' };
+    return { valid: false, label: '', swatchColor: null, hasResolvedSwatch: false };
   }
 
   // Match #RGB or #RRGGBB or bare 6-char hex
@@ -132,22 +327,16 @@ export function resolveCustomColorSpec(rawInput: string): {
     return {
       valid: true,
       label: normalizedHex,
-      swatchColor: normalizedHex
+      swatchColor: normalizedHex,
+      hasResolvedSwatch: true
     };
   }
 
   const lower = trimmed.toLowerCase();
-  if (EXTRA_KNOWN_COLOR_HEX[lower]) {
-    const titleCase = trimmed
-      .split(/\s+/)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
-    return {
-      valid: true,
-      label: titleCase,
-      swatchColor: EXTRA_KNOWN_COLOR_HEX[lower]
-    };
-  }
+  const formattedLabel = trimmed
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 
   const baseMatch = USED_ELECTRONICS_BASE_COLORS.find(
     (c) => c.value.toLowerCase() === lower
@@ -156,30 +345,26 @@ export function resolveCustomColorSpec(rawInput: string): {
     return {
       valid: true,
       label: baseMatch.label,
-      swatchColor: baseMatch.swatchColor
+      swatchColor: baseMatch.swatchColor || null,
+      hasResolvedSwatch: Boolean(baseMatch.swatchColor)
     };
   }
 
-  // Test native CSS color name support (strip spaces for CSS names like "lightblue")
-  const compactCss = lower.replace(/\s+/g, '');
-  let cssSwatch = '#94A3B8';
-  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
-    if (CSS.supports('color', lower)) {
-      cssSwatch = lower;
-    } else if (CSS.supports('color', compactCss)) {
-      cssSwatch = compactCss;
-    }
+  const exactSwatch = resolveBaseOrModifierHex(lower);
+  if (exactSwatch) {
+    return {
+      valid: true,
+      label: formattedLabel,
+      swatchColor: exactSwatch,
+      hasResolvedSwatch: true
+    };
   }
-
-  const formattedLabel = trimmed
-    .split(/\s+/)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
 
   return {
     valid: true,
     label: formattedLabel,
-    swatchColor: cssSwatch
+    swatchColor: null,
+    hasResolvedSwatch: false
   };
 }
 
@@ -258,6 +443,8 @@ export interface UsedElectronicsSalesDetails {
   customBrandName: string;
   modelNameAndVariant: string;
   deviceCheckpoints: string[];
+  serialNumber: string;
+  imeiNumber: string;
   serialOrImei1: string;
   secondaryImei: string;
   deviceColor: string;
@@ -313,6 +500,8 @@ export function createDefaultUsedElectronicsSalesDetails(): UsedElectronicsSales
     customBrandName: '',
     modelNameAndVariant: '',
     deviceCheckpoints: [],
+    serialNumber: '',
+    imeiNumber: '',
     serialOrImei1: '',
     secondaryImei: '',
     deviceColor: '',
@@ -596,10 +785,14 @@ export function validateUsedElectronicsPage4(
   if (!d.modelNameAndVariant.trim()) {
     return 'Please enter the Model Name and Variant.';
   }
-  if (!d.serialOrImei1.trim()) {
-    return isPhoneOrTabletCategory(d.gadgetCategory)
-      ? 'Please enter the Primary IMEI 1 or Serial Number.'
-      : 'Please enter the Serial Number / Service Tag.';
+  if (isPhoneOrTabletCategory(d.gadgetCategory)) {
+    if (!d.imeiNumber.trim() && !d.serialOrImei1.trim()) {
+      return 'Please enter the Primary IMEI Number (IMEI 1).';
+    }
+  } else {
+    if (!d.serialNumber.trim() && !d.serialOrImei1.trim()) {
+      return 'Please enter the Serial Number / Service Tag.';
+    }
   }
   if (!getEffectiveDeviceColor(d)) {
     return 'Please select or enter the Device Color.';
@@ -799,13 +992,21 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
       (c) => c.value.toLowerCase() === resolved.label.toLowerCase()
     );
     const nextCustomEntries = existingCustom
-      ? value.customColorEntries
+      ? value.customColorEntries.map((c) =>
+          c.value.toLowerCase() === resolved.label.toLowerCase()
+            ? {
+                value: resolved.label,
+                label: resolved.label,
+                ...(resolved.swatchColor ? { swatchColor: resolved.swatchColor } : {})
+              }
+            : c
+        )
       : [
           ...value.customColorEntries,
           {
             value: resolved.label,
             label: resolved.label,
-            swatchColor: resolved.swatchColor
+            ...(resolved.swatchColor ? { swatchColor: resolved.swatchColor } : {})
           }
         ];
 
@@ -967,7 +1168,8 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
 
         <div className="space-y-1.5">
           <span className="block text-xs font-bold text-slate-700">
-            Verified Functional Checkpoints{value.gadgetCategory ? ` (${value.gadgetCategory})` : ''} (Tick all checked &amp; working)
+            Verified Functional Checkpoints{value.gadgetCategory ? ` (${value.gadgetCategory})` : ''} (Tick all checked &amp; working){' '}
+            <OptionalWord highlight={true} />
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {adaptiveChecks.map((checkLabel) => {
@@ -989,35 +1191,74 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
         </div>
       </div>
 
-      {/* 4. Primary Serial Number / IMEI 1 */}
-      <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
+      {/* 4. Serial Number & IMEI Number (Two Separate Input Boxes) */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
           number={tPrimarySerial}
-          title={showSecondaryImei ? 'Primary IMEI 1 or Serial Number' : 'Serial Number / Service Tag'}
+          title="Serial Number & IMEI Number"
           question={
             showSecondaryImei
-              ? 'Enter the primary 15-digit IMEI 1 or official Serial Number shown on the device or box.'
-              : 'Enter the exact manufacturer Serial Number or Service Tag for unique legal identification.'
+              ? 'Enter the Primary IMEI Number and official Serial Number in their separate boxes below.'
+              : 'Enter the exact manufacturer Serial Number / Service Tag and IMEI Number (if applicable) separately.'
           }
           required
         />
 
-        <input
-          type="text"
-          value={value.serialOrImei1}
-          onChange={(e) =>
-            update(
-              'serialOrImei1',
-              e.target.value.toUpperCase().replace(/[^A-Z0-9\-/]/g, '')
-            )
-          }
-          placeholder={getPlaceholder(
-            showSecondaryImei
-              ? 'e.g., 356789101234567 or F2LXX123ABCD'
-              : 'e.g., C02ZK123MD6R or SN-987654321'
-          )}
-          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-800 mb-1">
+              {showSecondaryImei ? 'Serial Number' : 'Serial Number / Service Tag'}{' '}
+              {!showSecondaryImei ? (
+                <span className="text-red-500 font-bold">*</span>
+              ) : (
+                <OptionalWord highlight={true} />
+              )}
+            </label>
+            <input
+              type="text"
+              value={value.serialNumber}
+              onChange={(e) => {
+                const nextSerial = e.target.value.toUpperCase().replace(/[^A-Z0-9\-/]/g, '');
+                const combined = [value.imeiNumber.trim(), nextSerial.trim()].filter(Boolean).join(' / ');
+                onChange({
+                  ...value,
+                  serialNumber: nextSerial,
+                  serialOrImei1: combined
+                });
+              }}
+              placeholder={getPlaceholder(
+                showSecondaryImei ? 'e.g., F2LXX123ABCD' : 'e.g., C02ZK123MD6R or SN-987654321'
+              )}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-800 mb-1">
+              {showSecondaryImei ? 'IMEI Number (Primary IMEI 1)' : 'IMEI Number'}{' '}
+              {showSecondaryImei ? (
+                <span className="text-red-500 font-bold">*</span>
+              ) : (
+                <OptionalWord highlight={true} />
+              )}
+            </label>
+            <input
+              type="text"
+              value={value.imeiNumber}
+              onChange={(e) => {
+                const nextImei = e.target.value.toUpperCase().replace(/[^A-Z0-9\-/]/g, '');
+                const combined = [nextImei.trim(), value.serialNumber.trim()].filter(Boolean).join(' / ');
+                onChange({
+                  ...value,
+                  imeiNumber: nextImei,
+                  serialOrImei1: combined
+                });
+              }}
+              placeholder={getPlaceholder('e.g., 356789101234567')}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Conditional 5. Secondary IMEI (Only for Mobile Phone / Tablet / iPad) */}
@@ -1025,8 +1266,11 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
         <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5 animate-fadeIn`}>
           <TopicHeader
             number={tSecondaryImei}
-            title="Secondary IMEI (Optional)"
+            title="Secondary IMEI"
             question="If this phone or cellular tablet supports dual SIM / eSIM, enter IMEI 2."
+            required={false}
+            optionalTag={true}
+            highlightOptionalWord={true}
           />
 
           <input
@@ -1038,7 +1282,7 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
                 e.target.value.toUpperCase().replace(/[^A-Z0-9\-/]/g, '')
               )
             }
-            placeholder={getPlaceholder('Optional — e.g., 356789109876543')}
+            placeholder={getPlaceholder('e.g., 356789109876543')}
             className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
@@ -1072,9 +1316,17 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
             <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
               <div className="relative flex-1 flex items-center">
                 <span
-                  className="w-5 h-5 rounded-full border border-slate-300 absolute left-3 shadow-2xs shrink-0"
-                  style={{ backgroundColor: liveResolvedCustomColor.swatchColor }}
-                  title={liveResolvedCustomColor.label || 'Color preview'}
+                  className={`w-5 h-5 rounded-full absolute left-3 shrink-0 transition-colors ${
+                    liveResolvedCustomColor.swatchColor
+                      ? 'border border-slate-300 shadow-2xs'
+                      : 'border border-dashed border-slate-300 bg-transparent'
+                  }`}
+                  style={
+                    liveResolvedCustomColor.swatchColor
+                      ? { backgroundColor: liveResolvedCustomColor.swatchColor }
+                      : undefined
+                  }
+                  title={liveResolvedCustomColor.label || 'Type a color to preview'}
                 />
                 <input
                   type="text"
@@ -1094,7 +1346,7 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
                       handleApplyCustomColor(false);
                     }
                   }}
-                  placeholder={getPlaceholder('e.g., Rose Gold, Natural Titanium, or #B76E79')}
+                  placeholder={getPlaceholder('e.g., Dark Blue, Baby Pink, Rose Gold, or #B76E79')}
                   className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1448,15 +1700,18 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
         <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5 animate-fadeIn`}>
           <TopicHeader
             number={tTransactionId}
-            title="Transaction ID / UTR Number (Optional)"
+            title="Transaction ID / UTR Number"
             question="Enter the UPI Reference ID, IMPS/NEFT UTR, or online payment reference if available."
+            required={false}
+            optionalTag={true}
+            highlightOptionalWord={true}
           />
 
           <input
             type="text"
             value={value.transactionOrUtrId}
             onChange={(e) => update('transactionOrUtrId', e.target.value.toUpperCase())}
-            placeholder={getPlaceholder('Optional — e.g., 432198765432 / UTR123456')}
+            placeholder={getPlaceholder('e.g., 432198765432 / UTR123456')}
             className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>

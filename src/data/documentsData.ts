@@ -5,7 +5,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
   {
     id: 'used-electronics-gadget-sales-purchase',
     title: 'Used Electronics/Gadget Sales and Purchase Agreement',
-    category: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    category: 'Used Gadget Agreement',
     description: 'Pre-owned phone, laptop, tablet, camera, gaming console, or electronics sale agreement capturing IMEI/serial, condition, lock removal, payment, and warranty.',
     standardHours: 24,
     basePrice: 249,
@@ -319,7 +319,7 @@ export const FEATURED_11_AGREEMENTS_ORDER = [
 export const MASTER_CATEGORIES: DocumentCategory[] = [
   {
     id: 'used-electronics-gadget-sales-purchase',
-    name: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    name: 'Used Gadget Agreement',
     iconName: 'Smartphone',
     description: 'Used mobile, laptop, desktop, tablet, console, camera, and gadget sale & purchase agreements.',
     items: [

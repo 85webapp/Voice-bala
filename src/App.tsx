@@ -28,11 +28,19 @@ import { useDisplayLanguage } from './hooks/useDisplayLanguage';
 import { playServiceVoice, stopServiceVoice, initVoiceAndMicPermissions, prefetchServiceVoice, prefetchBatchVoices, setStoredVoiceAiPersona, isServiceVoicePlaying } from './services/googleVoiceGuidance';
 import { CategoryBanner } from './components/CategoryBanner';
 import { ToastContainer } from './components/ToastContainer';
+import { initBackgroundSubmissionQueue, prefetchWizardNetworking } from './services/encryptionService';
+import {
+  loadDocumentWizardModule,
+  loadRentLeaseWizardModule,
+  loadCommercialNocWizardModule,
+  loadGstNocWizardModule,
+  preloadAllWizardChunks
+} from './utils/wizardPreload';
 
-const DocumentWizardView = lazy(() => import('./components/DocumentWizardView').then((module) => ({ default: module.DocumentWizardView })));
-const RentLeaseWizardView = lazy(() => import('./components/RentLeaseWizardView').then((module) => ({ default: module.RentLeaseWizardView })));
-const CommercialNocWizardView = lazy(() => import('./components/CommercialNocWizardView').then((module) => ({ default: module.CommercialNocWizardView })));
-const GstNocWizardView = lazy(() => import('./components/GstNocWizardView').then((module) => ({ default: module.GstNocWizardView })));
+const DocumentWizardView = lazy(() => loadDocumentWizardModule().then((module) => ({ default: module.DocumentWizardView })));
+const RentLeaseWizardView = lazy(() => loadRentLeaseWizardModule().then((module) => ({ default: module.RentLeaseWizardView })));
+const CommercialNocWizardView = lazy(() => loadCommercialNocWizardModule().then((module) => ({ default: module.CommercialNocWizardView })));
+const GstNocWizardView = lazy(() => loadGstNocWizardModule().then((module) => ({ default: module.GstNocWizardView })));
 
 type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | 'notices' | 'website' | 'bank-loans' | 'support';
 
@@ -126,6 +134,41 @@ export default function App() {
 
   useEffect(() => {
     initVoiceAndMicPermissions();
+    initBackgroundSubmissionQueue();
+    prefetchWizardNetworking();
+
+    const handleOrderIdResolved = (event: Event) => {
+      const detail = (event as CustomEvent<{ tempOrderId?: string; confirmedOrderId?: string }>).detail;
+      const tempId = detail?.tempOrderId;
+      const confirmedId = detail?.confirmedOrderId;
+      if (!tempId || !confirmedId || tempId === confirmedId) return;
+      setOrders((prev) =>
+        prev.map((o) => (o.orderId === tempId ? { ...o, orderId: confirmedId } : o))
+      );
+    };
+    window.addEventListener('ctc-order-id-resolved', handleOrderIdResolved);
+
+    let idleHandle: number | undefined;
+    let timerHandle: number | undefined;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      idleHandle = win.requestIdleCallback(() => preloadAllWizardChunks(), { timeout: 1200 });
+    } else {
+      timerHandle = window.setTimeout(() => preloadAllWizardChunks(), 400);
+    }
+
+    return () => {
+      window.removeEventListener('ctc-order-id-resolved', handleOrderIdResolved);
+      if (idleHandle !== undefined && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleHandle);
+      }
+      if (timerHandle !== undefined) {
+        window.clearTimeout(timerHandle);
+      }
+    };
   }, []);
 
   useEffect(() => {

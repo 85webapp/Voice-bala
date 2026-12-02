@@ -37,7 +37,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 // Master Permitted Legal Documents
 const ALLOWED_DOCUMENTS = [
-  { id: 'used-electronics-gadget-sales-purchase', title: 'Used Electronics/Gadget Sales and Purchase Agreement', category: 'Used Electronics/Gadget Sales and Purchase Agreement' },
+  { id: 'used-electronics-gadget-sales-purchase', title: 'Used Electronics/Gadget Sales and Purchase Agreement', category: 'Used Gadget Agreement' },
   { id: 'rent-11-month', title: '11th Month Rent Agreement', category: 'Rent & Property' },
   { id: 'landlord-noc-business', title: 'Landlord NOC for Business', category: 'Rent & Property' },
   { id: 'landlord-noc-gst', title: 'Landlord NOC for GST', category: 'Rent & Property' },
@@ -676,13 +676,20 @@ app.use('/api', (_req, res) => {
 
 // Setup Vite middleware in dev or static files in production
 async function startServer() {
+  const staticAssetsPath = path.join(__dirname, 'public', 'assets');
+  if (fs.existsSync(staticAssetsPath)) {
+    app.use('/assets', express.static(staticAssetsPath, { maxAge: '365d', immutable: true }));
+  }
+
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.join(__dirname, 'dist')));
+    app.use('/assets', express.static(path.join(__dirname, 'dist', 'assets'), { maxAge: '365d', immutable: true }));
+    app.use(express.static(path.join(__dirname, 'dist'), { maxAge: '1h' }));
     app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(__dirname, 'dist', 'index.html'));
     });
   } else {
-    app.use(express.static(path.join(__dirname, 'public')));
+    app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

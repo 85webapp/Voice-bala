@@ -14,6 +14,7 @@ const COUNTER_FILE_PATH = path.join(DATA_DIR, 'document-counter.json');
 let pgPool: any = null;
 let pgBackoffUntil = 0;
 let schemaInitPromise: Promise<void> | null = null;
+let schemaEnsuredForPool = false;
 let inMemoryGlobalDocCount: number | null = null;
 let counterLock: Promise<void> = Promise.resolve();
 
@@ -123,6 +124,7 @@ function resetPostgresPool(backoffMs = 15_000): void {
   const oldPool = pgPool;
   pgPool = null;
   schemaInitPromise = null;
+  schemaEnsuredForPool = false;
   if (backoffMs > 0) {
     pgBackoffUntil = Date.now() + backoffMs;
   }
@@ -146,9 +148,10 @@ export async function getPostgresPool(): Promise<any | null> {
         connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
       const createdPool = new pg.Pool({
         connectionString,
-        max: 5,
+        max: 10,
         connectionTimeoutMillis: 8000,
-        idleTimeoutMillis: 20000,
+        idleTimeoutMillis: 15000,
+        allowExitOnIdle: true,
         query_timeout: 8000,
         statement_timeout: 8000,
         ssl: isLocal ? false : { rejectUnauthorized: false }
@@ -372,29 +375,24 @@ function writeLocalFileCount(nextCount: number): boolean {
 // Neon PostgreSQL Schema & Atomic Sequential Document Counter (cot_har_<N>)
 // ---------------------------------------------------------------------------
 async function ensureNeonTables(pool: any): Promise<void> {
+  if (schemaEnsuredForPool) return;
   if (!schemaInitPromise) {
-    schemaInitPromise = (async () => {
-      await pool.query(`
+    schemaInitPromise = pool
+      .query(`
         CREATE TABLE IF NOT EXISTS app_document_counter (
           counter_key TEXT PRIMARY KEY,
           current_count BIGINT NOT NULL DEFAULT 0,
           updated_at TIMESTAMPTZ DEFAULT NOW()
         );
-      `);
-      await pool.query(`
         INSERT INTO app_document_counter (counter_key, current_count)
         VALUES ('global_cot_har', 0)
         ON CONFLICT (counter_key) DO NOTHING;
-      `);
-      await pool.query(`
         CREATE TABLE IF NOT EXISTS document_id_reservations (
           id BIGSERIAL PRIMARY KEY,
           seq BIGINT NOT NULL UNIQUE,
           document_id TEXT NOT NULL UNIQUE,
           reserved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-      `);
-      await pool.query(`
         CREATE TABLE IF NOT EXISTS form_metadata (
           id SERIAL PRIMARY KEY,
           order_id TEXT,
@@ -407,8 +405,6 @@ async function ensureNeonTables(pool: any): Promise<void> {
           delivery_type TEXT,
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
-      `);
-      await pool.query(`
         ALTER TABLE form_metadata
           ADD COLUMN IF NOT EXISTS order_id TEXT,
           ADD COLUMN IF NOT EXISTS first_party_name TEXT,
@@ -418,11 +414,15 @@ async function ensureNeonTables(pool: any): Promise<void> {
           ADD COLUMN IF NOT EXISTS timestamp TEXT,
           ADD COLUMN IF NOT EXISTS total_price TEXT,
           ADD COLUMN IF NOT EXISTS delivery_type TEXT;
-      `);
-    })().catch((err) => {
-      schemaInitPromise = null;
-      throw err;
-    });
+      `)
+      .then(() => {
+        schemaEnsuredForPool = true;
+      })
+      .catch((err: any) => {
+        schemaInitPromise = null;
+        schemaEnsuredForPool = false;
+        throw err;
+      });
   }
   await schemaInitPromise;
 }
@@ -438,7 +438,7 @@ export async function getCurrentGlobalDocCount(): Promise<number> {
       const dbCount = Number(result?.rows?.[0]?.current_count);
       if (Number.isFinite(dbCount) && dbCount >= 0) {
         const floorCount = Math.floor(dbCount);
-        writeLocalFileCount(floorCount);
+        inMemoryGlobalDocCount = floorCount;
         return floorCount;
       }
     } catch (err: any) {
@@ -485,7 +485,7 @@ export async function reserveAtomicGlobalDocId(): Promise<{
         [seq, documentId]
       );
       await client.query('COMMIT');
-      writeLocalFileCount(seq);
+      inMemoryGlobalDocCount = seq;
       return { seq, documentId, source: 'postgres' };
     } catch (err: any) {
       if (client) {

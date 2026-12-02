@@ -30,9 +30,10 @@ import { WitnessDetailsCard } from './WitnessDetailsCard';
 import { CircleIndicator, optionCardClass, TOPIC_DIVIDER_CLASS } from './OptionControl';
 import {
   encryptFormDataAndSign,
-  saveLightweightMetadata,
-  postEncryptedPayloadToWebsiteB,
-  reserveGlobalDocumentId,
+  submitOrderInBackground,
+  getInstantCandidateOrderId,
+  getCachedConsentNoticeConfig,
+  prefetchWizardNetworking,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
@@ -236,7 +237,7 @@ import {
 } from './EquipmentLeasePage4';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
-import { TopicHeader } from './TopicHeader';
+import { OptionalWord, TopicHeader } from './TopicHeader';
 import {
   NameChangeAffidavitPage4,
   NameChangeDetails,
@@ -1053,6 +1054,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
+    prefetchWizardNetworking();
     fetchConsentNoticeVersion().then((ver) => {
       if (mounted && ver) setConsentNoticeVersion(ver);
     });
@@ -1525,7 +1527,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1590,20 +1592,20 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     try {
       const now = new Date();
       const todayISO = now.toISOString().split('T')[0];
-      const reserved = await reserveGlobalDocumentId();
-      const newOrderId = reserved.orderId;
+      const cachedConfig = getCachedConsentNoticeConfig();
+      const newOrderId = getInstantCandidateOrderId();
       const consentProof = buildConsentProof(
         declarations,
-        reserved.noticeVersion || consentNoticeVersion,
+        cachedConfig.noticeVersion || consentNoticeVersion,
         {
           documentId: newOrderId,
           draftReferenceId: newOrderId,
           documentType: selectedDocTitle
         },
         {
-          serverTimestampUTC: reserved.serverTimestampUTC,
-          serverTimestampIST: reserved.serverTimestampIST,
-          ipAddress: reserved.ipAddress
+          serverTimestampUTC: cachedConfig.serverTimestampUTC,
+          serverTimestampIST: cachedConfig.serverTimestampIST,
+          ipAddress: cachedConfig.ipAddress
         }
       );
 
@@ -3021,11 +3023,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     getAdaptiveDeviceChecks(usedElectronicsDetails.gadgetCategory)
                   ),
                   fieldEntry(
+                    'Serial Number',
+                    usedElectronicsDetails.serialNumber,
                     isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
-                      ? 'Primary IMEI 1 / Serial Number'
-                      : 'Serial Number / Service Tag',
-                    usedElectronicsDetails.serialOrImei1,
-                    false
+                  ),
+                  fieldEntry(
+                    'IMEI Number',
+                    usedElectronicsDetails.imeiNumber,
+                    !isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
                   ),
                   ...(isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
                     ? [
@@ -4177,7 +4182,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             }
           : isUsedElectronicsForm
           ? {
-              scopeOfWork: `${getEffectiveBrandName(usedElectronicsDetails)} ${usedElectronicsDetails.modelNameAndVariant} (${getEffectiveGadgetName(usedElectronicsDetails)} | Color: ${getEffectiveDeviceColor(usedElectronicsDetails)} | IMEI/SN: ${usedElectronicsDetails.serialOrImei1})`,
+              scopeOfWork: `${getEffectiveBrandName(usedElectronicsDetails)} ${usedElectronicsDetails.modelNameAndVariant} (${getEffectiveGadgetName(usedElectronicsDetails)} | Color: ${getEffectiveDeviceColor(usedElectronicsDetails)}${usedElectronicsDetails.serialNumber.trim() ? ` | SN: ${usedElectronicsDetails.serialNumber.trim()}` : ''}${usedElectronicsDetails.imeiNumber.trim() ? ` | IMEI: ${usedElectronicsDetails.imeiNumber.trim()}` : ''})`,
               considerationAmount: formatUsedElectronicsPaymentSummary(usedElectronicsDetails),
               durationMonths: formatUsedElectronicsWarrantyText(usedElectronicsDetails),
               exclusivityTerritory: `${usedElectronicsDetails.handoverCity} (Handover Date: ${usedElectronicsDetails.handoverDate})`,
@@ -4339,21 +4344,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               ? 'Physical Hardcopy Courier'
               : 'Digital Copy'
       };
-      const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-      const confirmedOrderId = syncRes.committedOrderId || newOrderId;
-      if (!syncRes.success) {
-        const orderErr = syncRes.error || syncRes.message || 'Document delivery to compliance server failed.';
-        const retryMsg = `Order delivery failed (${orderErr}). Please click I Agree & Submit to retry. (Ref: ${newOrderId})`;
-        setConsentError(retryMsg);
-        showToast(retryMsg, 'error');
-        setIsSubmitting(false);
-        return;
-      }
 
-      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
+      submitOrderInBackground({
+        result: encResult,
+        metadata,
+        onOrderIdResolved: (confirmedId) => {
+          setSubmittedOrder((prev) => (prev ? { ...prev, orderId: confirmedId } : prev));
+        }
+      });
 
       const newOrder: OrderItem = {
-        orderId: confirmedOrderId,
+        orderId: newOrderId,
         docTitle: selectedDocTitle,
         createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         date: todayISO,
@@ -4872,6 +4873,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   if (val) setShowFirstPartyEntityAuthError(false);
                 }}
                 showEntityAuthError={showFirstPartyEntityAuthError}
+                highlightOptionalWord={isUsedElectronicsForm}
               />
             ) : (
               <>
@@ -4915,6 +4917,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       allowAgeMode={isAntiRaggingForm}
                       placeholder="DD/MM/YYYY"
                       helperText={showExampleDetails ? 'Format: DD/MM/YYYY' : undefined}
+                      highlightOptionalWord={isUsedElectronicsForm}
                     />
                   </div>
                 </div>
@@ -4928,6 +4931,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     if (details) setFirstPartyAddressDetails(details);
                   }}
                   required
+                  highlightOptionalWord={isUsedElectronicsForm}
                 />
 
                 {/* Email, Mobile, PAN (No Aadhaar; PAN hidden when minor applicant < 18 opens Guardian Page) */}
@@ -4977,7 +4981,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         </>
                       ) : (
                         <span className="text-slate-400 font-normal">
-                          {docIdRule.panMandatoryMinAge !== undefined ? `(Optional if Age < ${docIdRule.panMandatoryMinAge})` : '(Optional)'}
+                          {docIdRule.panMandatoryMinAge !== undefined ? (
+                            <>
+                              (<OptionalWord highlight={isUsedElectronicsForm} /> if Age &lt; {docIdRule.panMandatoryMinAge})
+                            </>
+                          ) : (
+                            <>
+                              (<OptionalWord highlight={isUsedElectronicsForm} />)
+                            </>
+                          )}
                         </span>
                       )}
                     </label>
@@ -5112,6 +5124,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   if (val) setShowSecondPartyEntityAuthError(false);
                 }}
                 showEntityAuthError={showSecondPartyEntityAuthError}
+                highlightOptionalWord={isUsedElectronicsForm}
               />
             ) : (
               <>
@@ -5153,6 +5166,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       required={true}
                       placeholder="DD/MM/YYYY"
                       helperText={showExampleDetails ? 'Format: DD/MM/YYYY' : undefined}
+                      highlightOptionalWord={isUsedElectronicsForm}
                     />
                   </div>
                 </div>
@@ -5166,6 +5180,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     if (details) setSecondPartyAddressDetails(details);
                   }}
                   required
+                  highlightOptionalWord={isUsedElectronicsForm}
                 />
 
                 {/* Email, Mobile, PAN (No Aadhaar) */}
@@ -5202,7 +5217,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      PAN Number {effectiveSecondPartyPan === 'mandatory' ? <span className="text-red-500 font-bold">*</span> : effectiveSecondPartyPan === 'optional' ? <span className="text-slate-400 font-normal">(Optional)</span> : <span className="text-slate-400 font-normal">(N/A)</span>}
+                      PAN Number {effectiveSecondPartyPan === 'mandatory' ? <span className="text-red-500 font-bold">*</span> : effectiveSecondPartyPan === 'optional' ? <span className="text-slate-400 font-normal">(<OptionalWord highlight={isUsedElectronicsForm} />)</span> : <span className="text-slate-400 font-normal">(N/A)</span>}
                     </label>
                     <input
                       type="text"
@@ -5833,6 +5848,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onMobileChange={setW1Mobile}
                   address={w1Address}
                   onAddressChange={setW1Address}
+                  highlightOptionalWord={isUsedElectronicsForm}
                 />
 
                 <WitnessDetailsCard
@@ -5851,6 +5867,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onMobileChange={setW2Mobile}
                   address={w2Address}
                   onAddressChange={setW2Address}
+                  highlightOptionalWord={isUsedElectronicsForm}
                 />
               </div>
             )}
@@ -6026,6 +6043,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       }}
                       required
                       className="bg-white"
+                      highlightOptionalWord={isUsedElectronicsForm}
                     />
                   </div>
                 </div>

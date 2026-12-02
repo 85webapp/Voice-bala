@@ -3,6 +3,7 @@ import { MapPin, Loader2 } from 'lucide-react';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { lookupPincodeAsync, lookupPincodeSync } from '../utils/pincodeLookup';
 import { WhiteSelect } from './WhiteSelect';
+import { OptionalWord } from './TopicHeader';
 
 // 28 States of India (Uttar Pradesh first / default)
 export const INDIAN_28_STATES = [
@@ -68,6 +69,7 @@ interface AddressFieldGroupProps {
   externalDetails?: AddressData | null;
   onChangeAddress: (fullAddress: string, details?: AddressData) => void;
   required?: boolean;
+  highlightOptionalWord?: boolean;
   className?: string;
 }
 
@@ -79,6 +81,7 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
   externalDetails = null,
   onChangeAddress,
   required = true,
+  highlightOptionalWord = false,
   className = ''
 }) => {
   const { getPlaceholder } = useExampleDetails();
@@ -304,7 +307,7 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
       {variant === 'standard' && (
         <div>
           <label className="block text-[11px] font-bold text-slate-700 mb-1">
-            Landmark <span className="text-slate-400 font-normal">(Optional)</span>
+            Landmark <OptionalWord highlight={highlightOptionalWord} />
           </label>
           <input
             type="text"

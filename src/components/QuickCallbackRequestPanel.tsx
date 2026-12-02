@@ -20,10 +20,9 @@ import {
   buildSubmissionOverview,
   encryptFormDataAndSign,
   fieldEntry,
-  fetchNextGlobalDocumentId,
+  getInstantCandidateOrderId,
   playConfirmationChime,
-  postEncryptedPayloadToWebsiteB,
-  saveLightweightMetadata
+  submitOrderInBackground
 } from '../services/encryptionService';
 import { playServiceVoice } from '../services/googleVoiceGuidance';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
@@ -388,7 +387,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     playServiceVoice(newItem, true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -407,7 +406,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     }
 
     setIsSubmitting(true);
-    const { orderId } = await fetchNextGlobalDocumentId();
+    const orderId = getInstantCandidateOrderId();
 
     const matchedDoc = INITIAL_FRONT_DOCUMENTS.find((d) => d.title === selectedItem);
     const resolvedCategory =
@@ -486,13 +485,16 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     };
 
     const encrypted = encryptFormDataAndSign(payload);
-    const syncResult = await postEncryptedPayloadToWebsiteB(encrypted, metadata, payload);
-    const confirmedOrderId = syncResult.committedOrderId || orderId;
-    setReferenceId(confirmedOrderId);
-    if (syncResult.success) {
-      await saveLightweightMetadata({ ...metadata, orderId: confirmedOrderId });
-    }
+    submitOrderInBackground({
+      result: encrypted,
+      metadata,
+      explicitFormData: payload,
+      onOrderIdResolved: (confirmedId) => {
+        setReferenceId(confirmedId);
+      }
+    });
 
+    setReferenceId(orderId);
     playConfirmationChime();
     setIsSubmitting(false);
     setIsSubmitted(true);

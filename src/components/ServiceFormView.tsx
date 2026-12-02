@@ -13,10 +13,10 @@ import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuida
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import {
   encryptFormDataAndSign,
-  saveLightweightMetadata,
-  postEncryptedPayloadToWebsiteB,
+  submitOrderInBackground,
+  getInstantCandidateOrderId,
+  prefetchWizardNetworking,
   playConfirmationChime,
-  fetchNextGlobalDocumentId,
   buildSubmissionOverview,
   fieldEntry,
   checkboxEntry,
@@ -46,6 +46,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
   const [referenceId, setReferenceId] = useState('');
 
   useEffect(() => {
+    prefetchWizardNetworking();
     return () => {
       ttsService.stop();
       stopServiceVoice();
@@ -136,7 +137,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
   const isItrFiling = selectedTitle.toLowerCase().includes('income tax') || selectedTitle.toLowerCase().includes('itr');
   const isOtherFiling = selectedTitle.toLowerCase().includes('other filing');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!name.trim()) {
@@ -159,7 +160,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       showToast('Please enter your complete address.', 'warning');
       return;
     }
-    const { orderId: ref } = await fetchNextGlobalDocumentId();
+    const ref = getInstantCandidateOrderId();
     const now = new Date();
 
     const requestTypeMap: Record<string, string> = {
@@ -320,13 +321,16 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       orderId: ref,
       deliveryType: 'Service Consultation'
     };
-    const syncRes = await postEncryptedPayloadToWebsiteB(encResult, metadata);
-    const confirmedRef = syncRes.committedOrderId || ref;
-    setReferenceId(confirmedRef);
-    if (syncRes.success) {
-      await saveLightweightMetadata({ ...metadata, orderId: confirmedRef });
-    }
 
+    submitOrderInBackground({
+      result: encResult,
+      metadata,
+      onOrderIdResolved: (confirmedId) => {
+        setReferenceId(confirmedId);
+      }
+    });
+
+    setReferenceId(ref);
     setIsSubmitted(true);
     ttsService.stop();
     stopServiceVoice();

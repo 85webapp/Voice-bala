@@ -2,6 +2,7 @@ import React from 'react';
 import { AddressFieldGroup } from './AddressFieldGroup';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
+import { OptionalWord } from './TopicHeader';
 
 interface WitnessDetailsCardProps {
   witnessNumber: 1 | 2;
@@ -19,6 +20,7 @@ interface WitnessDetailsCardProps {
   onMobileChange: (val: string) => void;
   address: string;
   onAddressChange: (val: string) => void;
+  highlightOptionalWord?: boolean;
 }
 
 export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
@@ -36,7 +38,8 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
   mobile,
   onMobileChange,
   address,
-  onAddressChange
+  onAddressChange,
+  highlightOptionalWord = false
 }) => {
   const { getPlaceholder } = useExampleDetails();
 
@@ -111,7 +114,7 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
 
       <div>
         <label className="block text-[11px] font-bold text-slate-700 mb-1">
-          Profession / Job Title <span className="text-slate-400 font-normal">(Optional)</span>
+          Profession / Job Title <OptionalWord highlight={highlightOptionalWord} />
         </label>
         <input
           type="text"
@@ -128,6 +131,7 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
         value={address}
         onChangeAddress={(addr) => onAddressChange(addr)}
         required
+        highlightOptionalWord={highlightOptionalWord}
       />
 
       {/* Mandatory Age Confirmation Box */}
