@@ -1,5 +1,5 @@
 import React from 'react';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { OptionalWord } from './TopicHeader';
@@ -20,6 +20,7 @@ interface WitnessDetailsCardProps {
   onMobileChange: (val: string) => void;
   address: string;
   onAddressChange: (val: string) => void;
+  onAddressDetailsChange?: (details: AddressData) => void;
   highlightOptionalWord?: boolean;
 }
 
@@ -39,6 +40,7 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
   onMobileChange,
   address,
   onAddressChange,
+  onAddressDetailsChange,
   highlightOptionalWord = false
 }) => {
   const { getPlaceholder } = useExampleDetails();
@@ -129,7 +131,10 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
         label="Complete Residential Address"
         variant="standard"
         value={address}
-        onChangeAddress={(addr) => onAddressChange(addr)}
+        onChangeAddress={(addr, details) => {
+          onAddressChange(addr);
+          if (details && onAddressDetailsChange) onAddressDetailsChange(details);
+        }}
         required
         highlightOptionalWord={highlightOptionalWord}
       />

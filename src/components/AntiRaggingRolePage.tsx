@@ -110,6 +110,7 @@ interface AntiRaggingRolePageProps {
   studentAddressDetails: AddressData | null;
   studentFullAddress: string;
   isMinorStudent: boolean;
+  onAddressDetailsChange?: (details: AddressData) => void;
 }
 
 export const AntiRaggingRolePage: React.FC<AntiRaggingRolePageProps> = ({
@@ -117,7 +118,8 @@ export const AntiRaggingRolePage: React.FC<AntiRaggingRolePageProps> = ({
   onChange,
   studentAddressDetails,
   studentFullAddress,
-  isMinorStudent
+  isMinorStudent,
+  onAddressDetailsChange
 }) => {
   const { getPlaceholder } = useExampleDetails();
   const pg = value.parentGuardian;
@@ -144,6 +146,9 @@ export const AntiRaggingRolePage: React.FC<AntiRaggingRolePageProps> = ({
         address: checked ? studentFullAddress : pg.address
       }
     });
+    if (checked && studentAddressDetails) {
+      onAddressDetailsChange?.(studentAddressDetails);
+    }
   };
 
   const isFather = pg.relation === 'Fathers';
@@ -378,7 +383,10 @@ export const AntiRaggingRolePage: React.FC<AntiRaggingRolePageProps> = ({
                 defaultState={studentAddressDetails?.state || 'Uttar Pradesh'}
                 value={pg.address}
                 externalDetails={pg.sameAddressAsStudent ? studentAddressDetails : null}
-                onChangeAddress={(fullAddr) => updateParentField('address', fullAddr)}
+                onChangeAddress={(fullAddr, details) => {
+                  updateParentField('address', fullAddr);
+                  if (details) onAddressDetailsChange?.(details);
+                }}
                 required
               />
 

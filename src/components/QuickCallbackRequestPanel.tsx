@@ -422,11 +422,6 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
           : '1-Hour Callback Request (Agreement / Affidavit)',
       mainCategory: resolvedCategory,
       subCategory: selectedItem,
-      availableCategories:
-        mode === 'document'
-          ? MASTER_CATEGORIES.map((c) => c.name)
-          : SERVICE_CATEGORIES.map((c) => c.title),
-      availableSubCategories: selectableItems,
       documentTitle: selectedItem
     });
 
@@ -435,43 +430,33 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
         pageNumber: 1,
         sectionTitle: '1-Hour Callback Request Details',
         fields: [
+          fieldEntry(
+            mode === 'registration' ? 'Selected Registration / Service' : 'Selected Agreement / Affidavit',
+            selectedItem,
+            false
+          ),
           fieldEntry('Full Name', fullName.trim(), false),
           fieldEntry('Mobile Number (10 Digits)', cleanPhone, false),
           fieldEntry('Email Address', email.trim(), true),
           fieldEntry('PIN Code (6 Digits)', pincode.trim(), true),
-          fieldEntry('State / Union Territory', effectiveState || 'Uttar Pradesh', false, ALL_INDIAN_STATES_UTS),
-          fieldEntry('District / City', district.trim(), true, districtSuggestions),
-          fieldEntry(
-            mode === 'registration' ? 'Selected Registration Service' : 'Selected Document / Agreement',
-            selectedItem,
-            false,
-            selectableItems
-          ),
-          fieldEntry(`Related Question: ${contextualQuestion.question}`, relatedAnswer.trim(), true)
+          fieldEntry('State / Union Territory', effectiveState || 'Uttar Pradesh', false),
+          fieldEntry('District / City', district.trim(), true),
+          fieldEntry(contextualQuestion.question, relatedAnswer.trim(), true)
         ]
       }
     ];
 
     const payload = {
+      orderId,
       submissionOverview: overview,
-      requestType: overview.requestType,
-      mainCategory: resolvedCategory,
-      subCategory: selectedItem,
+      sections,
       documentTitle: selectedItem,
-      service: selectedItem,
+      formName: `${selectedItem} (1-Hour Callback Request)`,
       category: resolvedCategory,
+      state: effectiveState || 'Uttar Pradesh',
       clientName: fullName.trim(),
       clientPhone: cleanPhone,
       clientEmail: email.trim(),
-      pincode: pincode.trim(),
-      state: effectiveState || 'Uttar Pradesh',
-      district: district.trim(),
-      city: district.trim(),
-      relatedQuestion: contextualQuestion.question,
-      relatedAnswer: relatedAnswer.trim(),
-      sections,
-      totalPrice: 'Callback Request (Free Consultation)',
-      orderId,
       timestamp: overview.submittedTimestampISO
     };
 

@@ -7,7 +7,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { LegalDocument, OrderItem } from '../types';
-import { STAMP_PAPER_VALUES, MASTER_CATEGORIES } from '../data/documentsData';
+import { STAMP_PAPER_VALUES } from '../data/documentsData';
 import { INDIAN_STATES_LIST } from '../data/indianCities';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import {
@@ -78,8 +78,6 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         requestType: isAffidavit ? 'Affidavit Request (Quick Order)' : 'Legal Agreement Request (Quick Order)',
         mainCategory: document.category,
         subCategory: document.title,
-        availableCategories: MASTER_CATEGORIES.map((c) => c.name),
-        availableSubCategories: MASTER_CATEGORIES.find((c) => c.name === document.category)?.items,
         documentTitle: document.title,
         date: now
       });
@@ -90,18 +88,18 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
           sectionTitle: 'Document Order, State & Stamp Details',
           fields: [
             fieldEntry('Document Title', document.title, false),
-            fieldEntry('Document Category', document.category, false, MASTER_CATEGORIES.map((c) => c.name)),
-            fieldEntry('State / Jurisdiction', selectedState, false),
-            fieldEntry('Stamp Paper Value', stampValue, false, STAMP_PAPER_VALUES.map((s) => s.value)),
-            fieldEntry('Delivery SLA (Hours)', `${deliveryHours} Hours`, false),
-            fieldEntry('Primary Party / Applicant Name', party1Name, false),
-            fieldEntry('Second Party / Counterparty Name', party2Name, true),
+            fieldEntry('Document Category', document.category, false),
+            fieldEntry('Delivery Timeline', `${deliveryHours} Hours`, false),
+            fieldEntry('Base Fee', `₹${baseFee}`, false),
+            ...(hoursSaved > 0 ? [fieldEntry('Fast Track Fee', `₹${fastTrackFee}`, false)] : []),
+            fieldEntry('Total Fee', `₹${totalFee}`, false),
+            fieldEntry('State for e-Stamp', selectedState, false),
+            fieldEntry('Stamp Value', stampValue, false),
+            fieldEntry('Primary Party / Deponent', party1Name, false),
+            fieldEntry('Second Party / Landlord', party2Name, true),
             fieldEntry('Mobile Number', phone, false),
             fieldEntry('Email Address', email, true),
-            fieldEntry('Special Clauses / Custom Instructions', specialTerms, true),
-            fieldEntry('Base Fee', `₹${baseFee}`, false),
-            fieldEntry('Fast Track Fee', `₹${fastTrackFee}`, false),
-            fieldEntry('Total Payable', `₹${totalFee}`, false)
+            fieldEntry('Specific Terms & Conditions', specialTerms, true)
           ]
         }
       ];
@@ -110,19 +108,13 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         orderId: newOrderId,
         submissionOverview,
         sections,
-        docTitle: document.title,
+        documentTitle: document.title,
+        formName: document.title,
         category: document.category,
         state: selectedState,
-        stampDutyAmount: stampNumeric,
-        stampDenomination: stampValue,
-        deliveryHours,
-        firstParty: { name: party1Name, mobile: phone, email: email || '' },
-        secondParty: party2Name.trim() ? { name: party2Name } : null,
-        isUnilateral: !party2Name.trim(),
-        verificationPlace: selectedState,
-        verificationDate: todayISO,
-        specialTerms: specialTerms || '',
-        pricing: { baseFee, fastTrackFee, totalPayable: totalFee, stamp: stampNumeric },
+        clientName: party1Name,
+        clientPhone: phone,
+        clientEmail: email || '',
         timestamp: now.toISOString()
       };
 

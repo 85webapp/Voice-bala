@@ -1,4 +1,8 @@
 import { showToast } from './toastService';
+import {
+  FINAL_LEGAL_DECLARATION_CHECKBOXES,
+  IMPORTANT_LEGAL_NOTICE_TEXT
+} from '../data/legalConsentTexts';
 
 export const WEBSITE_B_API_ENDPOINT = 'https://2nd-bew.vercel.app/api/receive-order';
 
@@ -170,14 +174,11 @@ export interface AnnotatedField {
   requirement?: 'Mandatory' | 'Optional';
   filled: boolean;
   fieldType?: 'input' | 'checkbox';
-  checked?: boolean;
-  tickStatus?: 'Ticked (Checked)' | 'Not Ticked (Unchecked)';
   status:
     | 'Mandatory - Filled'
     | 'Mandatory - Not Filled'
     | 'Optional - Filled'
     | 'Optional - Not Filled';
-  availableOptions?: string[];
 }
 
 export interface DossierSection {
@@ -191,8 +192,6 @@ export interface SubmissionOverview {
   requestType: string;
   mainCategory: string;
   subCategory: string;
-  availableCategories?: string[];
-  availableSubCategories?: string[];
   documentTitle: string;
   submittedDate: string;
   submittedTime: string;
@@ -207,60 +206,6 @@ export interface AddressComponents {
   city: string;
   state_or_ut: string;
   pin_code: string;
-}
-
-export interface StructuredPartyBlock {
-  entity_category: 'Individual' | 'Company / Firm';
-  entity_structure?: string;
-  entity_name?: string;
-  signatory_designation?: string;
-  entity_registration_or_tax_id?: string | null;
-  full_legal_name: string;
-  father_or_husband_name: string;
-  date_of_birth: string;
-  age: string;
-  email: string;
-  mobile: string;
-  pan_number: string;
-  permanent_address: AddressComponents;
-}
-
-export interface StructuredOrderBlocks {
-  block1_document_and_stamp_setup: {
-    document_type: string;
-    state_or_ut: string;
-    stamp_paper_value: string;
-    stamp_duty_paid_by: string;
-  };
-  block2_first_party_details: StructuredPartyBlock;
-  block3_second_party_details: StructuredPartyBlock | null;
-  block4_terms_authority_and_inputs: {
-    authority_or_declaration_confirmation: {
-      statement: string;
-      confirmed: boolean;
-    };
-    agreement_validity?: string;
-    terms_responses: Array<{
-      topic: string;
-      answer: string | boolean;
-    }>;
-    uploaded_documents?: UploadedDocumentPayload[];
-    final_terms_agreed: boolean;
-  };
-  block5_witness_verification_and_meta: {
-    witnesses: Array<{
-      full_name: string;
-      father_or_husband_name: string;
-      email: string;
-      profession: string;
-      residential_address: string;
-      mobile: string;
-      above_18: boolean;
-    }> | null;
-    verification_place: string | null;
-    verification_date: string | null;
-    submitted_at: string;
-  };
 }
 
 /**
@@ -304,7 +249,7 @@ export function fieldEntry(
   label: string,
   value: any,
   optional = false,
-  availableOptions?: string[]
+  _legacyUnused?: string[]
 ): AnnotatedField {
   let filled = false;
   if (Array.isArray(value)) {
@@ -342,42 +287,46 @@ export function fieldEntry(
     requirement,
     filled,
     fieldType: 'input',
-    status,
-    ...(availableOptions && availableOptions.length > 0 ? { availableOptions } : {})
+    status
   };
 }
 
 /**
- * Helper to explicitly emit every individual checkbox with its label/question
- * and whether the user ticked it ('Ticked (Checked)') or left it unticked ('Not Ticked (Unchecked)').
+ * Emits a clean checkbox declaration field without raw booleans,
+ * "Ticked (Checked)" / "Not Ticked (Unchecked)" boilerplate, or option lists.
+ * Unchecked optional checkboxes remain blank ('') with 'Optional - Not Filled'.
  */
 export function checkboxEntry(
   label: string,
   checked: boolean,
-  optional = false
+  optional = false,
+  confirmedValue?: string
 ): AnnotatedField {
   const isChecked = Boolean(checked);
-  const tickStatus: 'Ticked (Checked)' | 'Not Ticked (Unchecked)' = isChecked
-    ? 'Ticked (Checked)'
-    : 'Not Ticked (Unchecked)';
   const requirement: 'Mandatory' | 'Optional' = optional ? 'Optional' : 'Mandatory';
   const formattedLabel = /\((optional|mandatory)\)/i.test(label)
     ? label
     : `${label} (${requirement})`;
+  const displayVal = isChecked
+    ? confirmedValue || `Agreed & Confirmed: ${label}`
+    : '';
 
   return {
     label: formattedLabel,
     rawLabel: label,
-    value: tickStatus,
-    displayValue: tickStatus,
+    value: displayVal,
+    displayValue: displayVal,
     optional,
     requirement,
-    filled: true,
+    filled: isChecked,
     fieldType: 'checkbox',
-    checked: isChecked,
-    tickStatus,
-    status: optional ? 'Optional - Filled' : 'Mandatory - Filled',
-    availableOptions: ['Ticked (Checked)', 'Not Ticked (Unchecked)']
+    status: optional
+      ? isChecked
+        ? 'Optional - Filled'
+        : 'Optional - Not Filled'
+      : isChecked
+      ? 'Mandatory - Filled'
+      : 'Mandatory - Not Filled'
   };
 }
 
@@ -469,8 +418,9 @@ export function parseAddressComponents(
 }
 
 /**
- * Emits labeled per-party address sub-fields for Main Document steps so optional fields
- * such as "<Party> Landmark (Optional)" are always forwarded (blank '' when empty).
+ * Emits labeled per-party or property address sub-fields in exact AddressFieldGroup visual sequence:
+ * State / Union Territory -> PIN Code -> City -> Area (or Society Name / Locality)
+ * -> Landmark (Optional, standard variant only) -> House No. / Flat No. / Building Name (or Building No.) -> Street / Road Name.
  */
 export function buildAddressAnnotatedFields(
   partyPrefix: string,
@@ -484,17 +434,26 @@ export function buildAddressAnnotatedFields(
     state: string;
     pincode: string;
   }> | null,
-  optional = false
+  optional = false,
+  variant: 'standard' | 'property' = 'standard'
 ): AnnotatedField[] {
   const c = parseAddressComponents(addressStr, details);
+  const areaLabel = variant === 'property' ? 'Society Name / Locality' : 'Area';
+  const buildingLabel =
+    variant === 'property'
+      ? 'House No. / Flat No. / Building No.'
+      : 'House No. / Flat No. / Building Name';
+
   return [
-    fieldEntry(`${partyPrefix} House / Building / Flat Name`, c.house_flat_building, optional),
-    fieldEntry(`${partyPrefix} Street / Road Name`, c.street_or_road, optional),
-    fieldEntry(`${partyPrefix} Area / Locality`, c.area, optional),
-    fieldEntry(`${partyPrefix} Landmark`, c.landmark_optional, true),
-    fieldEntry(`${partyPrefix} City`, c.city, optional),
     fieldEntry(`${partyPrefix} State / Union Territory`, c.state_or_ut, optional),
-    fieldEntry(`${partyPrefix} Pincode`, c.pin_code, optional)
+    fieldEntry(`${partyPrefix} PIN Code`, c.pin_code, optional),
+    fieldEntry(`${partyPrefix} City`, c.city, optional),
+    fieldEntry(`${partyPrefix} ${areaLabel}`, c.area, optional),
+    ...(variant === 'standard'
+      ? [fieldEntry(`${partyPrefix} Landmark`, c.landmark_optional, true)]
+      : []),
+    fieldEntry(`${partyPrefix} ${buildingLabel}`, c.house_flat_building, optional),
+    fieldEntry(`${partyPrefix} Street / Road Name`, c.street_or_road, optional)
   ];
 }
 
@@ -516,10 +475,6 @@ export function buildSubmissionOverview(params: {
     requestType: params.requestType,
     mainCategory: params.mainCategory,
     subCategory: params.subCategory,
-    ...(params.availableCategories ? { availableCategories: params.availableCategories } : {}),
-    ...(params.availableSubCategories
-      ? { availableSubCategories: params.availableSubCategories }
-      : {}),
     documentTitle: params.documentTitle,
     submittedDate,
     submittedTime,
@@ -666,447 +621,55 @@ export interface ServerBSyncResult {
   committedOrderId?: string;
 }
 
-function splitDobAndAge(dobOrAge?: string): { date_of_birth: string; age: string } {
-  const raw = (dobOrAge || '').trim();
-  if (!raw) return { date_of_birth: '', age: '' };
-  const slashMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
-  if (slashMatch) {
-    const day = Number(slashMatch[1]);
-    const month = Number(slashMatch[2]) - 1;
-    const year = Number(slashMatch[3]);
-    const dob = new Date(year, month, day);
-    const today = new Date();
-    let years = today.getFullYear() - dob.getFullYear();
-    const mDiff = today.getMonth() - dob.getMonth();
-    if (mDiff < 0 || (mDiff === 0 && today.getDate() < dob.getDate())) {
-      years--;
-    }
-    return {
-      date_of_birth: raw,
-      age: Number.isFinite(years) && years >= 0 && years < 130 ? `${years} Years` : ''
-    };
-  }
-  return {
-    date_of_birth: '',
-    age: raw
-  };
-}
-
-function normalizeEntityStructure(rawSubType?: string): string {
-  const s = (rawSubType || '').toLowerCase();
-  if (s.includes('proprietor')) return 'Proprietorship';
-  if (s.includes('llp') || s.includes('limited liability partnership')) return 'LLP';
-  if (s.includes('partnership')) return 'Partnership Firm';
-  if (s.includes('opc') || s.includes('one person')) return 'OPC';
-  if (s.includes('public limited')) return 'Public Limited Company';
-  if (s.includes('private limited') || s.includes('company')) return 'Private Limited Company';
-  if (s.includes('trust') || s.includes('society')) return 'Trust / Society / Other';
-  return rawSubType?.trim() || 'Trust / Society / Other';
-}
-
-function formatRegistrationOrTaxId(params: {
-  cin?: string;
-  regNumber?: string;
-  gstin?: string;
-}): string | null {
-  const parts: string[] = [];
-  if (params.cin?.trim()) parts.push(`CIN/LLPIN/Reg No.: ${params.cin.trim()}`);
-  else if (params.regNumber?.trim()) parts.push(`Registration No.: ${params.regNumber.trim()}`);
-  if (params.gstin?.trim()) parts.push(`GSTIN: ${params.gstin.trim()}`);
-  return parts.length > 0 ? parts.join(' | ') : null;
-}
-
-function buildFirstPartyBlock(rawData: Record<string, any>, fallbackState: string): StructuredPartyBlock {
-  const fp = rawData.firstParty || rawData.landlord || rawData.step1 || {};
-  const rawEntity = String(fp.entityType || fp.ownershipStatus || 'Individual');
-  const isCompany =
-    rawEntity.toLowerCase().includes('company') ||
-    rawEntity.toLowerCase().includes('firm') ||
-    rawEntity.toLowerCase().includes('director') ||
-    rawEntity.toLowerCase().includes('partner') ||
-    rawEntity.toLowerCase().includes('trustee') ||
-    rawEntity.toLowerCase().includes('proprietor') ||
-    rawEntity.toLowerCase().includes('llp');
-
-  const comp = fp.companyDetails || {};
-  const dobSplit = splitDobAndAge(fp.ageOrIncDate || fp.dobOrAge || fp.age || '');
-  const addrDetails =
-    rawData.firstPartyAddressDetails ||
-    rawData.landlordAddressDetails ||
-    fp.addressDetails ||
-    null;
-  const addrStr = fp.address || fp.corporateAddress || rawData.landlord?.address || '';
-  const permanent_address = parseAddressComponents(addrStr, addrDetails);
-  if (!permanent_address.state_or_ut && fallbackState) {
-    permanent_address.state_or_ut = fallbackState;
-  }
-
-  const fullLegalName = isCompany
-    ? fp.signatory || fp.authSignatoryName || fp.corpRepName || fp.name || ''
-    : fp.name || '';
-
-  return {
-    entity_category: isCompany ? 'Company / Firm' : 'Individual',
-    ...(isCompany
-      ? {
-          entity_structure: normalizeEntityStructure(
-            comp.subType || fp.corpSubType || rawEntity
-          ),
-          entity_name: fp.corpCompanyName || fp.name || '',
-          signatory_designation:
-            fp.designation || fp.authSignatoryDesignation || fp.corpDesignation || fp.corpRepDesignation || 'Authorized Signatory',
-          entity_registration_or_tax_id: formatRegistrationOrTaxId({
-            cin: fp.corpCin || fp.corporateRegNumber,
-            regNumber: comp.regNumber,
-            gstin: fp.corpGstin || fp.corporateGstin || comp.gstin
-          })
-        }
-      : {}),
-    full_legal_name: fullLegalName,
-    father_or_husband_name: fp.fatherName || '',
-    date_of_birth: isCompany ? '' : dobSplit.date_of_birth,
-    age: isCompany ? '' : dobSplit.age,
-    email: fp.email || '',
-    mobile: fp.mobile || fp.phone || '',
-    pan_number: fp.pan || '',
-    permanent_address
-  };
-}
-
-function buildSecondPartyBlock(
-  rawData: Record<string, any>,
-  fallbackState: string
-): StructuredPartyBlock | null {
-  if (rawData.isUnilateral === true) {
-    return null;
-  }
-  const sp =
-    rawData.secondParty ||
-    rawData.commercialTenant ||
-    rawData.tenant ||
-    rawData.grantee ||
-    rawData.trade ||
-    null;
-  if (!sp || typeof sp !== 'object') {
-    return null;
-  }
-
-  const rawEntity = String(
-    sp.entityType || sp.constitutionType || sp.constitutionOfBusiness || 'Individual'
-  );
-  const isCompany =
-    Boolean(rawData.commercialTenant || rawData.grantee || rawData.trade) ||
-    rawEntity.toLowerCase().includes('company') ||
-    rawEntity.toLowerCase().includes('firm') ||
-    rawEntity.toLowerCase().includes('llp') ||
-    rawEntity.toLowerCase().includes('proprietor') ||
-    rawEntity.toLowerCase().includes('opc') ||
-    rawEntity.toLowerCase().includes('trust');
-
-  const comp = sp.companyDetails || {};
-  const dobSplit = splitDobAndAge(sp.ageOrIncDate || sp.dobOrAge || sp.age || '');
-  const addrDetails =
-    rawData.secondPartyAddressDetails ||
-    rawData.tenantAddressDetails ||
-    rawData.commercialAddressDetails ||
-    rawData.granteeAddressDetails ||
-    sp.addressDetails ||
-    null;
-  const addrStr = sp.address || sp.officeAddress || '';
-  const permanent_address = parseAddressComponents(addrStr, addrDetails);
-  if (!permanent_address.state_or_ut && fallbackState) {
-    permanent_address.state_or_ut = fallbackState;
-  }
-
-  const fullLegalName = isCompany
-    ? sp.signatory || sp.repName || sp.authorizedPerson || sp.applicantName || sp.name || ''
-    : sp.name || sp.applicantName || '';
-
-  return {
-    entity_category: isCompany ? 'Company / Firm' : 'Individual',
-    ...(isCompany
-      ? {
-          entity_structure: normalizeEntityStructure(
-            comp.subType || sp.constitutionType || sp.constitutionOfBusiness || rawEntity
-          ),
-          entity_name: sp.companyName || sp.businessName || sp.legalBusinessName || sp.name || '',
-          signatory_designation:
-            sp.designation || sp.repDesignation || sp.granteeDesignation || 'Authorized Signatory',
-          entity_registration_or_tax_id: formatRegistrationOrTaxId({
-            cin: sp.cin || sp.granteeCin,
-            regNumber: comp.regNumber,
-            gstin: sp.gstin || sp.granteeGstin || comp.gstin
-          })
-        }
-      : {}),
-    full_legal_name: fullLegalName,
-    father_or_husband_name: sp.fatherName || '',
-    date_of_birth: isCompany ? '' : dobSplit.date_of_birth,
-    age: isCompany ? '' : dobSplit.age,
-    email: sp.email || sp.granteeEmail || '',
-    mobile: sp.mobile || sp.phone || '',
-    pan_number: sp.pan || sp.companyPan || sp.granteePan || '',
-    permanent_address
-  };
-}
-
-function extractTermsResponses(sections: DossierSection[]): Array<{ topic: string; answer: string | boolean }> {
-  const responses: Array<{ topic: string; answer: string | boolean }> = [];
-  const termSections = sections.filter((s) => {
-    const pageStr = String(s.pageNumber ?? '');
-    const titleLower = (s.sectionTitle || '').toLowerCase();
-    return (
-      pageStr === '4' ||
-      pageStr === '3B' ||
-      titleLower.includes('term') ||
-      titleLower.includes('clause') ||
-      titleLower.includes('core') ||
-      titleLower.includes('scope') ||
-      titleLower.includes('operational') ||
-      titleLower.includes('statutory') ||
-      titleLower.includes('property details') ||
-      titleLower.includes('premises')
-    );
-  });
-
-  for (const sec of termSections) {
-    for (const field of sec.fields || []) {
-      const topic = (field.rawLabel || field.label || '').trim();
-      if (!topic) continue;
-      if (field.fieldType === 'checkbox') {
-        responses.push({ topic, answer: Boolean(field.checked) });
-      } else {
-        const val =
-          field.value === undefined || field.value === null
-            ? ''
-            : typeof field.value === 'string'
-            ? field.value.trim()
-            : JSON.stringify(field.value);
-        responses.push({ topic, answer: val });
-      }
-    }
-  }
-  return responses;
-}
-
-export function buildFiveStructuredBlocks(
-  rawData: Record<string, any>,
-  formName: string,
-  state: string,
-  stampDutyAmount: number,
-  sections: DossierSection[],
-  consentProof?: ConsentProofPayload | null
-): StructuredOrderBlocks {
-  const block2 = buildFirstPartyBlock(rawData, state);
-  const block3 = buildSecondPartyBlock(rawData, state);
-
-  const isDeclarationOrAffidavit =
-    /affidavit|declaration/i.test(formName) && !/agreement|lease|contract/i.test(formName);
-
-  const agreementValidityText =
-    typeof rawData.agreementValiditySummary === 'string' && rawData.agreementValiditySummary.trim()
-      ? rawData.agreementValiditySummary.trim()
-      : typeof rawData.documentDetails?.durationMonths === 'string' &&
-        rawData.documentDetails.durationMonths.trim()
-      ? rawData.documentDetails.durationMonths.trim()
-      : typeof rawData.leaseTerms?.leaseTenure === 'string' && rawData.leaseTerms.leaseTenure.trim()
-      ? rawData.leaseTerms.leaseTenure.trim()
-      : typeof rawData.clauses?.agreementValidity === 'string' &&
-        rawData.clauses.agreementValidity.trim()
-      ? rawData.clauses.agreementValidity.trim()
-      : typeof rawData.clauses?.nocDuration === 'string' && rawData.clauses.nocDuration.trim()
-      ? rawData.clauses.nocDuration.trim()
-      : '';
-
-  const confirmedAuthority = Boolean(
-    rawData.signatoryAuthorized ??
-      rawData.leaseTerms?.signatoryAuthorized ??
-      rawData.clauses?.signatoryAuthorized ??
-      rawData.firstParty?.entityAuthConfirmed ??
-      consentProof?.allAccepted ??
-      true
-  );
-
-  const authorityStatement =
-    block2.entity_category === 'Company / Firm'
-      ? 'I confirm that I am duly authorized to sign, declare, and execute this legal document on behalf of the entity/firm.'
-      : 'I confirm that all details provided by me are true and accurate and I voluntarily agree to execute this document under the stated terms.';
-
-  const rawWitnesses = Array.isArray(rawData.witnesses) ? rawData.witnesses : [];
-  const witnesses =
-    rawWitnesses.length > 0
-      ? rawWitnesses.map((w: any) => ({
-          full_name: String(w?.name || ''),
-          father_or_husband_name: String(w?.fatherName || ''),
-          email: String(w?.email || ''),
-          profession: String(w?.profession || ''),
-          residential_address: String(w?.address || ''),
-          mobile: String(w?.mobile || ''),
-          above_18: Boolean(w?.isAbove18)
-        }))
-      : null;
-
-  const verificationPlace =
-    rawData.verificationPlace ||
-    rawData.documentDetails?.exclusivityTerritory ||
-    null;
-
-  const verificationDate =
-    rawData.verificationDate ||
-    (rawData.timestamp ? String(rawData.timestamp).split('T')[0] : null);
-
-  const rawUploadedDocs: UploadedDocumentPayload[] = Array.isArray(rawData.uploadedDocuments)
-    ? rawData.uploadedDocuments.filter(Boolean)
-    : [];
-
-  return {
-    block1_document_and_stamp_setup: {
-      document_type: formName,
-      state_or_ut: state,
-      stamp_paper_value: `₹${stampDutyAmount}`,
-      stamp_duty_paid_by: String(
-        rawData.paidBy || rawData.stampCostBorneBy || 'First Party'
-      )
-    },
-    block2_first_party_details: block2,
-    block3_second_party_details: block3,
-    block4_terms_authority_and_inputs: {
-      authority_or_declaration_confirmation: {
-        statement: authorityStatement,
-        confirmed: confirmedAuthority
-      },
-      ...(!isDeclarationOrAffidavit && agreementValidityText
-        ? { agreement_validity: agreementValidityText }
-        : {}),
-      terms_responses: extractTermsResponses(sections),
-      ...(rawUploadedDocs.length > 0 ? { uploaded_documents: rawUploadedDocs } : {}),
-      final_terms_agreed: Boolean(
-        consentProof?.allAccepted ?? rawData.declarationsAccepted ?? false
-      )
-    },
-    block5_witness_verification_and_meta: {
-      witnesses,
-      verification_place: verificationPlace,
-      verification_date: verificationDate,
-      submitted_at: String(
-        rawData.timestamp || consentProof?.clientTimestamp || new Date().toISOString()
-      )
-    }
-  };
-}
-
 export interface ProofOfDocumentSection {
   sectionNumber: 2;
   sectionName: 'Proof of Document';
-  pageNumber: string;
+  pageNumber: 'Proof';
   sectionTitle: 'Proof of Document';
-  proofSummary: {
-    documentId: string;
-    draftReferenceId: string;
-    documentType: string;
-    noticeVersion: string;
-    actionEvent: string;
-    allAccepted: boolean;
-    checkboxes: ConsentCheckboxesPayload;
-    checkboxDetails: Array<{
-      id: number;
-      key: string;
-      text: string;
-      checked: boolean;
-      tickStatus: 'Ticked (Checked)' | 'Not Ticked (Unchecked)';
-    }>;
-    clientTimestamp: string;
-    serverTimestampUTC: string;
-    serverTimestampIST: string;
-    ipAddress: string;
-    userAgent: string;
-  };
   fields: AnnotatedField[];
 }
-
-const PROOF_CHECKBOX_TEXTS: Array<{ id: number; key: keyof ConsentCheckboxesPayload; text: string }> = [
-  {
-    id: 1,
-    key: 'checkbox1',
-    text: 'I have read, scrolled through, and fully agree to the Important Legal Notice & User Indemnity stated in the box above.'
-  },
-  {
-    id: 2,
-    key: 'checkbox2',
-    text: 'Free Will & True Data: I confirm that all personal details (Name, Father/Husband Name, Age, Address, PAN, Contact), witness details, and terms entered by me are 100% true and correct, and I am executing this document out of my own free will without any pressure or fraud.'
-  },
-  {
-    id: 3,
-    key: 'checkbox3',
-    text: 'Sole Responsibility for Stamp Duty & Legal Compliance: I accept that paying the correct State Stamp Duty, notarization, e-Signing, and complying with applicable laws is strictly my own responsibility, and any stamp duty shown on this platform is only an estimate.'
-  },
-  {
-    id: 4,
-    key: 'checkbox4',
-    text: 'Cotrix Tax & Compliance Group Immunity: I expressly agree that Cotrix Tax & Compliance Group acts strictly as an automated technical tool/intermediary under the IT Act, 2000, has not given any legal advice, and has zero role or liability regarding this document.'
-  },
-  {
-    id: 5,
-    key: 'checkbox5',
-    text: 'Full Indemnity: In case of any future dispute, financial loss, penalty, or police/court case arising from this document, Cotrix Tax & Compliance Group and its app/website shall not be involved or held liable, and I take 100% legal and financial responsibility.'
-  }
-];
 
 export function buildProofOfDocumentSection(
   consentProof: ConsentProofPayload | null | undefined,
   fallbackOrderId: string,
   fallbackDocTitle: string
 ): ProofOfDocumentSection {
-  const checkboxes: ConsentCheckboxesPayload = consentProof?.checkboxes || {
-    checkbox1: false,
-    checkbox2: false,
-    checkbox3: false,
-    checkbox4: false,
-    checkbox5: false
-  };
-
-  const checkboxDetails = PROOF_CHECKBOX_TEXTS.map((item) => {
-    const checked = Boolean(checkboxes[item.key]);
-    return {
-      id: item.id,
-      key: item.key,
-      text: item.text,
-      checked,
-      tickStatus: (checked ? 'Ticked (Checked)' : 'Not Ticked (Unchecked)') as
-        | 'Ticked (Checked)'
-        | 'Not Ticked (Unchecked)'
-    };
-  });
-
-  const proofSummary = {
-    documentId: consentProof?.documentId || fallbackOrderId,
-    draftReferenceId: consentProof?.draftReferenceId || fallbackOrderId,
-    documentType: consentProof?.documentType || fallbackDocTitle,
-    noticeVersion: consentProof?.noticeVersion || getDefaultNoticeVersion(),
-    actionEvent: consentProof?.actionEvent || 'I Agree & Submit',
-    allAccepted: Boolean(consentProof?.allAccepted),
-    checkboxes,
-    checkboxDetails,
-    clientTimestamp: consentProof?.clientTimestamp || new Date().toISOString(),
-    serverTimestampUTC: consentProof?.serverTimestampUTC || '',
-    serverTimestampIST: consentProof?.serverTimestampIST || '',
-    ipAddress: consentProof?.ipAddress || '',
-    userAgent: consentProof?.userAgent || (typeof navigator !== 'undefined' ? navigator.userAgent : '')
-  };
+  const documentId = consentProof?.documentId || fallbackOrderId;
+  const draftReferenceId = consentProof?.draftReferenceId || fallbackOrderId;
+  const documentType = consentProof?.documentType || fallbackDocTitle;
+  const noticeVersion = consentProof?.noticeVersion || getDefaultNoticeVersion();
+  const actionEvent = consentProof?.actionEvent || 'I Agree & Submit';
+  const importantLegalNotice = consentProof?.importantLegalNotice || IMPORTANT_LEGAL_NOTICE_TEXT;
+  const declarations: ConsentDeclarationRecord[] =
+    Array.isArray(consentProof?.declarations) && consentProof.declarations.length > 0
+      ? consentProof.declarations
+      : FINAL_LEGAL_DECLARATION_CHECKBOXES.map((item) => ({
+          id: item.id,
+          statement: item.fullText,
+          status: 'Not Accepted' as const
+        }));
+  const clientTimestamp = consentProof?.clientTimestamp || new Date().toISOString();
+  const serverTimestampUTC = consentProof?.serverTimestampUTC || '';
+  const serverTimestampIST = consentProof?.serverTimestampIST || '';
+  const ipAddress = consentProof?.ipAddress || '';
+  const userAgent =
+    consentProof?.userAgent || (typeof navigator !== 'undefined' ? navigator.userAgent : '');
 
   const fields: AnnotatedField[] = [
-    fieldEntry('Document ID', proofSummary.documentId, false),
-    fieldEntry('Draft Reference ID', proofSummary.draftReferenceId, false),
-    fieldEntry('Document Type', proofSummary.documentType, false),
-    fieldEntry('Notice Version', proofSummary.noticeVersion, false),
-    fieldEntry('Action Event', proofSummary.actionEvent, false),
-    checkboxEntry('All 5 Legal Declarations Accepted', proofSummary.allAccepted, false),
-    ...checkboxDetails.map((cb) => checkboxEntry(`Declaration Checkbox #${cb.id}: ${cb.text}`, cb.checked, false)),
-    fieldEntry('Client Timestamp (ISO)', proofSummary.clientTimestamp, false),
-    fieldEntry('Server Timestamp (UTC)', proofSummary.serverTimestampUTC, true),
-    fieldEntry('Server Timestamp (IST)', proofSummary.serverTimestampIST, true),
-    fieldEntry('Client IP Address', proofSummary.ipAddress, true),
-    fieldEntry('User Agent', proofSummary.userAgent, true)
+    fieldEntry('Document ID', documentId, false),
+    fieldEntry('Draft Reference ID', draftReferenceId, false),
+    fieldEntry('Document Type', documentType, false),
+    fieldEntry('Notice Version', noticeVersion, false),
+    fieldEntry('Action Event', actionEvent, false),
+    fieldEntry('Important Legal Notice & User Indemnity', importantLegalNotice, false),
+    ...declarations.map((d) =>
+      checkboxEntry(d.statement, d.status === 'Accepted', false, 'Accepted')
+    ),
+    fieldEntry('Client Timestamp (ISO)', clientTimestamp, false),
+    fieldEntry('Server Timestamp (UTC)', serverTimestampUTC, true),
+    fieldEntry('Server Timestamp (IST)', serverTimestampIST, true),
+    fieldEntry('Client IP Address', ipAddress, true),
+    fieldEntry('User Agent', userAgent, true)
   ];
 
   return {
@@ -1114,18 +677,15 @@ export function buildProofOfDocumentSection(
     sectionName: 'Proof of Document',
     pageNumber: 'Proof',
     sectionTitle: 'Proof of Document',
-    proofSummary,
     fields
   };
 }
 
 /**
- * Builds the comprehensive payload containing:
- * - Clean 5 structured blocks (`block1_document_and_stamp_setup` .. `block5_witness_verification_and_meta`)
- * - Explicit 2-section division (`documentSections`: "Main Document" + "Proof of Document")
- * - Top-level submissionOverview & direct indexable fields for Website 2 dashboard
- * - Annotated page-by-page sections (mandatory + optional filled/unfilled markers)
- * - Real uploadedDocuments (with base64 dataUrl) and consentProof
+ * Builds the canonical, zero-duplication payload sent from Website 1 to Website 2:
+ * - Lean top-level routing/indexing fields
+ * - `legalData`: `{ submissionOverview, documentSections: [Main Document, Proof of Document], consentProof }`
+ * - No duplicate `structuredBlocks`, `block1..5`, `sections`, `registrationData`, `formData`, or `raw_payload`
  */
 export function buildWebsiteBPayload(
   result: EncryptedSubmissionResult,
@@ -1196,7 +756,7 @@ export function buildWebsiteBPayload(
     rawData.category ||
     rawData.documentCategory ||
     rawData.serviceCategory ||
-    'Rent & Property';
+    'Legal Documents';
 
   const state =
     rawData.state ||
@@ -1204,17 +764,7 @@ export function buildWebsiteBPayload(
     rawData.firstParty?.state ||
     rawData.landlord?.state ||
     rawData.step1?.state ||
-    'Delhi';
-
-  const stampDutyAmount =
-    Number(
-      rawData.stampDutyAmount ??
-        rawData.pricing?.stamp ??
-        rawData.pricing?.effectiveStamp ??
-        rawData.stampDuty ??
-        metadata.totalPrice ??
-        500
-    ) || 500;
+    '';
 
   const orderId =
     metadata.orderId ||
@@ -1226,222 +776,78 @@ export function buildWebsiteBPayload(
     ? rawData.uploadedDocuments.filter(Boolean)
     : [];
 
-  const firstImageDoc = uploadedDocuments.find(
-    (doc) => doc && doc.uploaded && doc.dataUrl && doc.mimeType?.startsWith('image/')
-  );
-
-  const photoUrl =
-    rawData.photoUrl ||
-    rawData.photo_url ||
-    rawData.userPhoto ||
-    rawData.photo ||
-    firstImageDoc?.dataUrl ||
-    null;
-
   const fallbackDateTime = formatSubmissionDateTime(
     result.timestamp ? new Date(result.timestamp) : new Date()
   );
 
-  const submissionOverview: SubmissionOverview = rawData.submissionOverview || {
-    orderId,
-    requestType: rawData.requestType || 'Legal Document Request',
-    mainCategory: category,
-    subCategory: rawData.subCategory || formName,
-    documentTitle: formName,
-    submittedDate: fallbackDateTime.submittedDate,
-    submittedTime: fallbackDateTime.submittedTime,
-    submittedTimestampISO:
-      result.timestamp || metadata.timestamp || fallbackDateTime.submittedTimestampISO
-  };
+  const rawOverview = rawData.submissionOverview;
+  const submissionOverview: SubmissionOverview = rawOverview
+    ? {
+        orderId: rawOverview.orderId || orderId,
+        requestType: rawOverview.requestType || rawData.requestType || 'Legal Document Request',
+        mainCategory: rawOverview.mainCategory || category,
+        subCategory: rawOverview.subCategory || rawData.subCategory || formName,
+        documentTitle: rawOverview.documentTitle || formName,
+        submittedDate: rawOverview.submittedDate || fallbackDateTime.submittedDate,
+        submittedTime: rawOverview.submittedTime || fallbackDateTime.submittedTime,
+        submittedTimestampISO:
+          rawOverview.submittedTimestampISO ||
+          result.timestamp ||
+          metadata.timestamp ||
+          fallbackDateTime.submittedTimestampISO
+      }
+    : {
+        orderId,
+        requestType: rawData.requestType || 'Legal Document Request',
+        mainCategory: category,
+        subCategory: rawData.subCategory || formName,
+        documentTitle: formName,
+        submittedDate: fallbackDateTime.submittedDate,
+        submittedTime: fallbackDateTime.submittedTime,
+        submittedTimestampISO:
+          result.timestamp || metadata.timestamp || fallbackDateTime.submittedTimestampISO
+      };
 
   const mainDocumentSteps: DossierSection[] = Array.isArray(rawData.sections)
     ? rawData.sections
     : [];
 
   const consentProof: ConsentProofPayload | null = rawData.consentProof || null;
-
-  const structuredBlocks = buildFiveStructuredBlocks(
-    rawData,
-    formName,
-    state,
-    stampDutyAmount,
-    mainDocumentSteps,
-    consentProof
-  );
-
   const proofSection = buildProofOfDocumentSection(consentProof, orderId, formName);
 
   const documentSections = [
     {
       sectionNumber: 1,
       sectionName: 'Main Document',
-      blocks: structuredBlocks,
       steps: mainDocumentSteps,
-      uploadedDocuments
+      ...(uploadedDocuments.length > 0 ? { uploadedDocuments } : {})
     },
     proofSection
   ];
 
-  const allAnnotatedSections: DossierSection[] = [
-    ...mainDocumentSteps,
-    {
-      pageNumber: proofSection.pageNumber,
-      sectionTitle: proofSection.sectionTitle,
-      fields: proofSection.fields
-    }
-  ];
-
-  const party1Obj = rawData.party1 || {
-    fullName:
-      rawData.firstParty?.name ||
-      rawData.landlord?.name ||
-      rawData.step1?.legalName ||
-      rawData.step1?.entrepreneurName ||
-      clientName,
-    phone:
-      rawData.firstParty?.mobile ||
-      rawData.landlord?.mobile ||
-      rawData.step1?.mobile ||
-      clientPhone ||
-      '',
-    email:
-      rawData.firstParty?.email ||
-      rawData.landlord?.email ||
-      rawData.step1?.email ||
-      clientEmail ||
-      '',
-    address:
-      rawData.firstParty?.address ||
-      rawData.landlord?.address ||
-      rawData.premises?.address ||
-      rawData.property?.address ||
-      '',
-    pan:
-      rawData.firstParty?.pan ||
-      rawData.landlord?.pan ||
-      rawData.step1?.pan ||
-      rawData.panNumber ||
-      ''
-  };
-
-  const party2Obj =
-    rawData.isUnilateral === true
-      ? null
-      : rawData.party2 ||
-        (rawData.secondParty || rawData.tenant || rawData.grantee || rawData.commercialTenant
-          ? {
-              fullName:
-                rawData.secondParty?.name ||
-                rawData.tenant?.name ||
-                rawData.commercialTenant?.companyName ||
-                rawData.grantee?.businessName ||
-                rawData.grantee?.applicantName ||
-                '',
-              phone:
-                rawData.secondParty?.mobile ||
-                rawData.tenant?.mobile ||
-                rawData.secondParty?.phone ||
-                '',
-              email: rawData.secondParty?.email || rawData.tenant?.email || '',
-              address:
-                rawData.secondParty?.address ||
-                rawData.tenant?.address ||
-                rawData.commercialTenant?.officeAddress ||
-                '',
-              pan:
-                rawData.secondParty?.pan ||
-                rawData.tenant?.pan ||
-                rawData.commercialTenant?.companyPan ||
-                rawData.grantee?.pan ||
-                ''
-            }
-          : null);
-
-  const normalizedLegalData = {
-    documentTitle: formName,
-    state,
+  const normalizedLegalData: Record<string, any> = {
     submissionOverview,
-    ...structuredBlocks,
-    structuredBlocks,
     documentSections,
-    sections: allAnnotatedSections,
-    uploadedDocuments,
-    party1: party1Obj,
-    party2: party2Obj,
-    ...rawData
+    ...(consentProof ? { consentProof } : {})
   };
 
   return {
-    submissionOverview,
-    submittedDate: submissionOverview.submittedDate,
-    submittedTime: submissionOverview.submittedTime,
-    requestType: submissionOverview.requestType,
-    mainCategory: submissionOverview.mainCategory,
-    subCategory: submissionOverview.subCategory,
-
-    clientName,
-    client_name: clientName,
-    clientPhone: clientPhone || 'Not Provided',
-    client_phone: clientPhone || 'Not Provided',
-    clientEmail,
-    client_email: clientEmail,
-    formName,
-    form_name: formName,
-    documentTitle: formName,
-    state,
-    category,
-    stampDutyAmount,
-    stampDutyValue: stampDutyAmount,
-    stamp_duty_value: stampDutyAmount,
-    ...(rawData.business_structure || rawData.documentDetails?.business_structure
-      ? {
-          business_structure:
-            rawData.business_structure || rawData.documentDetails?.business_structure,
-          applicable_stamp_duty_up:
-            rawData.applicable_stamp_duty_up ||
-            rawData.documentDetails?.applicable_stamp_duty_up,
-          agreement_nature:
-            rawData.agreement_nature || rawData.documentDetails?.agreement_nature
-        }
-      : {}),
-    totalPrice: metadata.totalPrice,
     orderId,
     referenceCode: orderId,
-    reference_code: orderId,
-    photoUrl,
-    photo_url: photoUrl,
-
-    // Clean 5-Block Output + 2-Section (Main Document & Proof of Document) structure
-    ...structuredBlocks,
-    structuredBlocks,
-    documentSections,
-    sections: allAnnotatedSections,
-    uploadedDocuments,
-
+    formName,
+    documentTitle: formName,
+    category,
+    ...(state ? { state } : {}),
+    clientName,
+    clientPhone: clientPhone || '',
+    clientEmail,
+    totalPrice: metadata.totalPrice,
+    submittedDate: submissionOverview.submittedDate,
+    submittedTime: submissionOverview.submittedTime,
     timestamp: result.timestamp || metadata.timestamp || new Date().toISOString(),
-
+    submissionOverview,
     legalData: normalizedLegalData,
-    registrationData: normalizedLegalData,
-    legal_data: normalizedLegalData,
-    registration_data: normalizedLegalData,
-    formData: rawData,
-    raw_payload: rawData,
-
     ...(consentProof ? { consentProof } : {}),
-    metadata: {
-      orderId,
-      formName,
-      requestType: submissionOverview.requestType,
-      mainCategory: submissionOverview.mainCategory,
-      subCategory: submissionOverview.subCategory,
-      submittedDate: submissionOverview.submittedDate,
-      submittedTime: submissionOverview.submittedTime,
-      firstPartyName: clientName,
-      clientPhone,
-      clientEmail,
-      timestamp: metadata.timestamp,
-      totalPrice: metadata.totalPrice
-    },
     source: 'Website A'
   };
 }
@@ -1543,12 +949,10 @@ export function playConfirmationChime() {
   } catch {}
 }
 
-export interface ConsentCheckboxesPayload {
-  checkbox1: boolean;
-  checkbox2: boolean;
-  checkbox3: boolean;
-  checkbox4: boolean;
-  checkbox5: boolean;
+export interface ConsentDeclarationRecord {
+  id: number;
+  statement: string;
+  status: 'Accepted' | 'Not Accepted';
 }
 
 export interface ConsentContextMetadata {
@@ -1564,18 +968,19 @@ export interface ConsentServerMetadata {
 }
 
 export interface ConsentProofPayload {
-  checkboxes: ConsentCheckboxesPayload;
-  allAccepted: boolean;
-  noticeVersion: string;
-  actionEvent: 'I Agree & Submit';
-  clientTimestamp: string;
-  userAgent: string;
   documentId?: string;
   draftReferenceId?: string;
   documentType?: string;
+  noticeVersion: string;
+  actionEvent: 'I Agree & Submit';
+  importantLegalNotice: string;
+  declarations: ConsentDeclarationRecord[];
+  allAccepted: boolean;
+  clientTimestamp: string;
   serverTimestampUTC?: string;
   serverTimestampIST?: string;
   ipAddress?: string;
+  userAgent: string;
 }
 
 export function getDefaultNoticeVersion(): string {
@@ -1679,34 +1084,38 @@ export async function fetchConsentNoticeVersion(): Promise<string> {
  * before encrypting once with PUBLIC_KEY and sending to Website B.
  */
 export function buildConsentProof(
-  declarations: boolean[],
+  declarationsInput: boolean[],
   noticeVersion: string,
   context?: ConsentContextMetadata,
   serverMeta?: ConsentServerMetadata
 ): ConsentProofPayload {
-  const checkbox1 = Boolean(declarations[0]);
-  const checkbox2 = Boolean(declarations[1]);
-  const checkbox3 = Boolean(declarations[2]);
-  const checkbox4 = Boolean(declarations[3]);
-  const checkbox5 = Boolean(declarations[4]);
+  const declarations: ConsentDeclarationRecord[] = FINAL_LEGAL_DECLARATION_CHECKBOXES.map(
+    (item, idx) => ({
+      id: item.id,
+      statement: item.fullText,
+      status: Boolean(declarationsInput[idx]) ? 'Accepted' : 'Not Accepted'
+    })
+  );
+  const allAccepted = declarations.every((d) => d.status === 'Accepted');
 
   return {
-    checkboxes: { checkbox1, checkbox2, checkbox3, checkbox4, checkbox5 },
-    allAccepted: checkbox1 && checkbox2 && checkbox3 && checkbox4 && checkbox5,
-    noticeVersion: noticeVersion || getDefaultNoticeVersion(),
-    actionEvent: 'I Agree & Submit',
-    clientTimestamp: new Date().toISOString(),
-    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
     ...(context?.documentId ? { documentId: context.documentId } : {}),
     ...(context?.draftReferenceId ? { draftReferenceId: context.draftReferenceId } : {}),
     ...(context?.documentType ? { documentType: context.documentType } : {}),
+    noticeVersion: noticeVersion || getDefaultNoticeVersion(),
+    actionEvent: 'I Agree & Submit',
+    importantLegalNotice: IMPORTANT_LEGAL_NOTICE_TEXT,
+    declarations,
+    allAccepted,
+    clientTimestamp: new Date().toISOString(),
     ...(serverMeta?.serverTimestampUTC
       ? { serverTimestampUTC: serverMeta.serverTimestampUTC }
       : {}),
     ...(serverMeta?.serverTimestampIST
       ? { serverTimestampIST: serverMeta.serverTimestampIST }
       : {}),
-    ...(serverMeta?.ipAddress ? { ipAddress: serverMeta.ipAddress } : {})
+    ...(serverMeta?.ipAddress ? { ipAddress: serverMeta.ipAddress } : {}),
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
   };
 }
 
@@ -1826,13 +1235,9 @@ function applyAuthoritativeOrderIdToPayload(
   const next = { ...payload };
   next.orderId = confirmedOrderId;
   next.referenceCode = confirmedOrderId;
-  next.reference_code = confirmedOrderId;
 
   if (next.submissionOverview && typeof next.submissionOverview === 'object') {
     next.submissionOverview = { ...next.submissionOverview, orderId: confirmedOrderId };
-  }
-  if (next.metadata && typeof next.metadata === 'object') {
-    next.metadata = { ...next.metadata, orderId: confirmedOrderId };
   }
   if (next.consentProof && typeof next.consentProof === 'object') {
     next.consentProof = {
@@ -1846,30 +1251,78 @@ function applyAuthoritativeOrderIdToPayload(
     };
   }
   if (next.legalData && typeof next.legalData === 'object') {
+    const updatedOverview = next.legalData.submissionOverview
+      ? { ...next.legalData.submissionOverview, orderId: confirmedOrderId }
+      : undefined;
+
+    const updatedSections = Array.isArray(next.legalData.documentSections)
+      ? next.legalData.documentSections.map((sec: any) => {
+          if (!sec || typeof sec !== 'object') return sec;
+          if (sec.sectionNumber === 2 || sec.sectionName === 'Proof of Document') {
+            return {
+              ...sec,
+              fields: Array.isArray(sec.fields)
+                ? sec.fields.map((f: any) => {
+                    if (!f || typeof f !== 'object') return f;
+                    const lbl = f.rawLabel || f.label || '';
+                    if (lbl === 'Document ID' || lbl === 'Draft Reference ID') {
+                      return {
+                        ...f,
+                        value: confirmedOrderId,
+                        displayValue: confirmedOrderId,
+                        filled: true
+                      };
+                    }
+                    if (lbl === 'Notice Version' && meta?.noticeVersion) {
+                      return {
+                        ...f,
+                        value: meta.noticeVersion,
+                        displayValue: meta.noticeVersion,
+                        filled: true
+                      };
+                    }
+                    if (lbl === 'Server Timestamp (UTC)' && meta?.serverTimestampUTC) {
+                      return {
+                        ...f,
+                        value: meta.serverTimestampUTC,
+                        displayValue: meta.serverTimestampUTC,
+                        filled: true,
+                        status: 'Optional - Filled'
+                      };
+                    }
+                    if (lbl === 'Server Timestamp (IST)' && meta?.serverTimestampIST) {
+                      return {
+                        ...f,
+                        value: meta.serverTimestampIST,
+                        displayValue: meta.serverTimestampIST,
+                        filled: true,
+                        status: 'Optional - Filled'
+                      };
+                    }
+                    if (lbl === 'Client IP Address' && meta?.ipAddress) {
+                      return {
+                        ...f,
+                        value: meta.ipAddress,
+                        displayValue: meta.ipAddress,
+                        filled: true,
+                        status: 'Optional - Filled'
+                      };
+                    }
+                    return f;
+                  })
+                : sec.fields
+            };
+          }
+          return sec;
+        })
+      : next.legalData.documentSections;
+
     next.legalData = {
       ...next.legalData,
-      orderId: confirmedOrderId,
-      ...(next.legalData.submissionOverview
-        ? {
-            submissionOverview: {
-              ...next.legalData.submissionOverview,
-              orderId: confirmedOrderId
-            }
-          }
-        : {}),
+      ...(updatedOverview ? { submissionOverview: updatedOverview } : {}),
+      documentSections: updatedSections,
       ...(next.consentProof ? { consentProof: next.consentProof } : {})
     };
-    next.registrationData = next.legalData;
-    next.legal_data = next.legalData;
-    next.registration_data = next.legalData;
-  }
-  if (next.formData && typeof next.formData === 'object') {
-    next.formData = {
-      ...next.formData,
-      orderId: confirmedOrderId,
-      ...(next.consentProof ? { consentProof: next.consentProof } : {})
-    };
-    next.raw_payload = next.formData;
   }
   return next;
 }

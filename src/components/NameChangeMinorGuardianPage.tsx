@@ -86,13 +86,15 @@ interface NameChangeMinorGuardianPageProps {
   onChange: (next: MinorGuardianDetails) => void;
   minorAddressDetails: AddressData | null;
   minorFullAddress: string;
+  onAddressDetailsChange?: (details: AddressData) => void;
 }
 
 export const NameChangeMinorGuardianPage: React.FC<NameChangeMinorGuardianPageProps> = ({
   value,
   onChange,
   minorAddressDetails,
-  minorFullAddress
+  minorFullAddress,
+  onAddressDetailsChange
 }) => {
   const { getPlaceholder } = useExampleDetails();
 
@@ -123,6 +125,9 @@ export const NameChangeMinorGuardianPage: React.FC<NameChangeMinorGuardianPagePr
         address: checked ? minorFullAddress : activeParent.address
       }
     });
+    if (checked && minorAddressDetails) {
+      onAddressDetailsChange?.(minorAddressDetails);
+    }
   };
 
   const handlePanChange = (raw: string) => {
@@ -256,8 +261,9 @@ export const NameChangeMinorGuardianPage: React.FC<NameChangeMinorGuardianPagePr
             defaultState={minorAddressDetails?.state || 'Uttar Pradesh'}
             value={activeParent.address}
             externalDetails={activeParent.sameAddressAsMinor ? minorAddressDetails : null}
-            onChangeAddress={(fullAddr) => {
+            onChangeAddress={(fullAddr, details) => {
               updateParentField('address', fullAddr);
+              if (details) onAddressDetailsChange?.(details);
             }}
             required
           />

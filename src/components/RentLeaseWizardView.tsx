@@ -232,6 +232,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [hasPoa, setHasPoa] = useState(false);
   const [poaName, setPoaName] = useState('');
   const [poaAddress, setPoaAddress] = useState('');
+  const [poaAddressDetails, setPoaAddressDetails] = useState<AddressData | null>(null);
   const [poaFile, setPoaFile] = useState<UploadedDocumentPayload | null>(null);
   const poaFileUploaded = Boolean(poaFile);
 
@@ -318,6 +319,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
   // --- STEP 4: PROPERTY DETAILS ---
   const [propertyAddress, setPropertyAddress] = useState('');
+  const [propertyAddressDetails, setPropertyAddressDetails] = useState<AddressData | null>(null);
   const [propertyBoundaries, setPropertyBoundaries] = useState<PropertyBoundariesState>(createInitialPropertyBoundaries);
   const [propertyBoundariesOptional, setPropertyBoundariesOptional] = useState<boolean>(false);
   const [propertyType, setPropertyType] = useState<string>('Flat / Apartment');
@@ -459,6 +461,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [w1Email, setW1Email] = useState('');
   const [w1Above18, setW1Above18] = useState(false);
   const [w1Address, setW1Address] = useState('');
+  const [w1AddressDetails, setW1AddressDetails] = useState<AddressData | null>(null);
   const [w1Mobile, setW1Mobile] = useState('');
 
   const [w2Name, setW2Name] = useState('');
@@ -467,10 +470,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [w2Email, setW2Email] = useState('');
   const [w2Above18, setW2Above18] = useState(false);
   const [w2Address, setW2Address] = useState('');
+  const [w2AddressDetails, setW2AddressDetails] = useState<AddressData | null>(null);
   const [w2Mobile, setW2Mobile] = useState('');
 
   const [executionMode, setExecutionMode] = useState<'digital' | 'physical' | 'hybrid'>('digital');
   const [shippingAddress, setShippingAddress] = useState('');
+  const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
 
@@ -801,201 +806,383 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         requestType: 'Rent / Lease Agreement Request',
         mainCategory: 'Rent & Property',
         subCategory: formattedDocTitle,
-        availableCategories: ['Rent & Property', 'Agreements', 'Affidavits'],
-        availableSubCategories: ['Residential Rent Agreement', 'Commercial Lease Agreement'],
         documentTitle: formattedDocTitle,
         date: now
       });
 
       const isCorpLandlord = landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners';
+      const landlordRegLabel =
+        landlordEntityType === 'Partnership Firm / LLP'
+          ? 'LLPIN / Firm Registration Number'
+          : landlordEntityType === 'Trust / Society'
+          ? 'Trust / Society / AOP Registration Number'
+          : landlordEntityType === 'HUF'
+          ? 'Karta Full Name (HUF Head)'
+          : 'CIN (Company Identification Number)';
+      const isLandlordGstinOptional = landlordEntityType !== 'Private Limited / Public Limited Company';
+      const isLandlordRegOptional = landlordEntityType === 'Partnership Firm / LLP';
+      const landlordCopy = getSignatoryAuthorityCopy(isCorpLandlord);
 
-      const utilityPayStatusList = UTILITY_BILL_ITEMS.map((bill) =>
-        tenantUtilityBills[bill] ? `Tenant pays ${bill}` : `Owner pays ${bill}`
-      );
-      const effectiveLockInDuration = hasLockInPeriod
-        ? lockInPeriod === 'Custom'
-          ? customLockInDuration || 'Custom'
-          : lockInPeriod
-        : 'None';
-
-      const stateOptionLabels = STATE_CATEGORIES.map((s) => s.name);
-      const stampBorneOptions = [
-        'Shared Equally (50-50 Split)',
-        'First Party (Landlord / Owner)',
-        'Second Party (Tenant / Lessee)',
-        'Custom Split'
-      ];
-      const landlordEntityOptions = [
-        'Individual',
-        'Joint Owners',
-        'Partnership Firm / LLP',
-        'Private Limited / Public Limited Company',
-        'HUF',
-        'Trust / Society'
-      ];
-      const leaseTenureOptions = [
-        '11 Months',
-        '10 Months',
-        '9 Months',
-        '8 Months',
-        '7 Months',
-        '6 Months',
-        '5 Months',
-        '4 Months',
-        '3 Months',
-        '2 Months',
-        '1 Month',
-        'Custom Tenure'
-      ];
-      const rentDueDateOptions = [1, 5, 7, 10, 15, 20, 25, 30].map(
-        (d) => `${d}th of every calendar month`
-      );
-      const noticePeriodOptions = ['1 Month', '2 Months', '3 Months', '15 Days'];
-      const paymentChannelOptions = [
-        'Any Type',
-        'Bank Transfer (NEFT/RTGS/IMPS/UPI)',
-        'Account Payee Cheque',
-        'Cash / Other'
-      ];
-      const lockInPeriodOptions = ['1 Month', '2 Months', '3 Months', '6 Months', 'Custom'];
-      const rentEscalationOptions = ['None', '5% Annually', '10% Annually', 'Custom Percentage'];
-      const delayedInterestOptions = ['None', '12% Per Annum', '18% Per Annum'];
+      const isCommSole = commercialEntityType === 'Sole Proprietorship Firm';
+      const commLabels = getCompanyFieldLabels(commercialEntityType);
+      const commRegMeta = getCompanyRegFieldMeta(commercialEntityType);
+      const isCommGstinReq = isGstinRequiredForSubType(commercialEntityType);
+      const isCommAuthDateReq = isAuthDateRequired(commercialEntityType);
 
       const sections = [
         {
           pageNumber: 1,
           sectionTitle: 'Document Category, State & Stamp Selection',
           fields: [
-            fieldEntry('Document Category', docCategory === 'commercial' ? 'Commercial Lease Agreement' : 'Residential Rent Agreement', false, ['Residential Rent Agreement', 'Commercial Lease Agreement']),
-            fieldEntry('Selected State / Union Territory', selectedState, false, stateOptionLabels),
-            fieldEntry('Purpose of Tenancy Specifics', tenancyPurpose, false, ['residential', 'commercial', 'mixed']),
-            fieldEntry('Mixed Use Area Details', mixedUseArea, true),
-            fieldEntry('Stamp Paper Procurement Mode', stampProcurementMode === 'physical_upload' ? 'Physical Stamp Paper (User Upload)' : 'E-Stamp Paper / Digital Stamp', false, ['E-Stamp Paper / Digital Stamp', 'Physical Stamp Paper (User Upload)']),
-            fieldEntry('Pre-Purchased Physical Stamp Uploaded', physicalStampFile ? `${physicalStampFile.fileName} (${Math.round(physicalStampFile.sizeBytes / 1024)} KB)` : '', true),
-            fieldEntry('Selected Stamp Paper Value (INR)', `₹${pricing.effectiveStamp}`, false, ['₹10', '₹20', '₹50', '₹100', '₹500', '₹1000', 'Custom']),
+            fieldEntry(
+              'Document Category',
+              docCategory === 'commercial' ? 'Commercial Lease Agreement' : 'Residential Rent Agreement',
+              false
+            ),
+            fieldEntry('State / Union Territory', selectedState, false),
+            fieldEntry(
+              'Purpose of Tenancy Specifics',
+              tenancyPurpose === 'commercial' ? 'Purely Commercial' : 'Purely Residential',
+              false
+            ),
+            fieldEntry(
+              'Stamp Paper Procurement Mode',
+              stampProcurementMode === 'physical_upload'
+                ? 'Physical Stamp Paper (User Upload)'
+                : 'E-Stamp Paper / Digital Stamp',
+              false
+            ),
+            ...(stampProcurementMode === 'physical_upload'
+              ? [
+                  fieldEntry(
+                    'Upload Pre-Purchased Physical Stamp Paper',
+                    physicalStampFile
+                      ? `${physicalStampFile.fileName} (${Math.max(1, Math.round(physicalStampFile.sizeBytes / 1024))} KB)`
+                      : '',
+                    false
+                  )
+                ]
+              : []),
+            fieldEntry('Stamp Paper Value Selection', `₹${pricing.effectiveStamp}`, false),
             fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedMinStamp}`, false),
-            fieldEntry('Stamp Duty Cost Paid By', stampCostBorneBy, false, stampBorneOptions),
-            fieldEntry('Custom Stamp Cost Split Details', customSplitText, stampCostBorneBy !== 'Custom Split')
+            fieldEntry(
+              'Stamp Duty Cost Paid By',
+              stampCostBorneBy === 'Custom Split' ? 'Custom Ratio or Fixed Amount Split' : stampCostBorneBy,
+              false
+            ),
+            ...(stampCostBorneBy === 'Custom Split'
+              ? [fieldEntry('Custom Ratio / Split Details', customSplitText, false)]
+              : [])
           ]
         },
         {
           pageNumber: 2,
           sectionTitle: '1st Party / Landlord Details',
           fields: [
-            fieldEntry('First Party Lessor / Landlord Entity Type', landlordEntityType, false, landlordEntityOptions),
-            fieldEntry(isCorpLandlord ? 'First Party Entity Legal Name' : 'First Party Full Legal Name', landlordName, false),
-            fieldEntry('First Party Company Registration / CIN / LLPIN', corporateRegNumber, !isCorpLandlord),
-            fieldEntry('First Party Company / Firm GSTIN Number', corporateGstin, !isCorpLandlord || landlordEntityType !== 'Private Limited / Public Limited Company'),
-            fieldEntry('First Party Date of Incorporation', landlordIncorporationDate, !isCorpLandlord),
-            fieldEntry('First Party Board Resolution / Auth Letter Date', corporateAuthDate, !isCorpLandlord),
-            fieldEntry('First Party Registered Office Address of Company', corporateAddress, !isCorpLandlord),
-            fieldEntry('First Party Authorized Signatory Name', authSignatoryName, !isCorpLandlord),
-            fieldEntry('First Party Signatory Designation', authSignatoryDesignation === 'Other' ? authSignatoryCustomDesignation : authSignatoryDesignation, !isCorpLandlord, COMPANY_DESIGNATION_OPTIONS),
-            checkboxEntry(`First Party ${ENTITY_AUTH_CONFIRM_LABEL}`, landlordEntityAuthConfirmed, !isCorpLandlord),
-            fieldEntry("First Party Father's / Husband's Name", landlordFatherName, isCorpLandlord),
-            fieldEntry('First Party Age / Date of Birth', landlordDobOrAge, isCorpLandlord),
-            fieldEntry('First Party Permanent Residential Address', landlordAddress, isCorpLandlord),
-            ...buildAddressAnnotatedFields(
-              'First Party',
-              isCorpLandlord ? corporateAddress : landlordAddress,
-              isCorpLandlord ? corporateAddressDetails : landlordAddressDetails,
+            fieldEntry('First Party Lessor / Landlord Entity Type', landlordEntityType, false),
+            ...(isCorpLandlord
+              ? [
+                  fieldEntry('First Party Registered Company / Firm Name', landlordName, false),
+                  fieldEntry(`First Party ${landlordRegLabel}`, corporateRegNumber, isLandlordRegOptional),
+                  fieldEntry('First Party Company / Firm GSTIN Number', corporateGstin, isLandlordGstinOptional),
+                  fieldEntry('First Party Date of Incorporation', landlordIncorporationDate, true),
+                  ...buildAddressAnnotatedFields(
+                    'First Party Registered Office',
+                    corporateAddress,
+                    corporateAddressDetails,
+                    false
+                  ),
+                  fieldEntry('First Party Authorized Signatory Name', authSignatoryName, false),
+                  fieldEntry(
+                    'First Party Signatory Designation',
+                    authSignatoryDesignation === 'Other'
+                      ? authSignatoryCustomDesignation || 'Other'
+                      : authSignatoryDesignation,
+                    false
+                  ),
+                  fieldEntry('First Party Board Resolution / Auth Letter Date', corporateAuthDate, true)
+                ]
+              : [
+                  fieldEntry('First Party Full Legal Name', landlordName, false),
+                  fieldEntry("First Party Father's / Husband's Name", landlordFatherName, false),
+                  fieldEntry('First Party Age / Date of Birth (Age ≥ 18)', landlordDobOrAge, false),
+                  ...buildAddressAnnotatedFields(
+                    'First Party Permanent Residential',
+                    landlordAddress,
+                    landlordAddressDetails,
+                    false
+                  )
+                ]),
+            fieldEntry('First Party Mobile Number (10-Digit)', landlordMobile, false),
+            fieldEntry('First Party Email Address', landlordEmail, false),
+            fieldEntry(
+              isCorpLandlord ? 'First Party Company / Firm PAN Card' : 'First Party PAN Card Number',
+              landlordPan,
               false
             ),
-            fieldEntry('First Party Current Mobile Number', landlordMobile, false),
-            fieldEntry('First Party Email Address', landlordEmail, false),
-            fieldEntry(isCorpLandlord ? 'First Party Company / Firm PAN Card' : 'First Party PAN Card Number', landlordPan, false),
-            fieldEntry('First Party Co-Owners / Joint Property Holders', coOwners.length > 0 ? coOwners : '', true),
-            checkboxEntry('First Party Signing via Power of Attorney (POA)', hasPoa, true),
-            fieldEntry('First Party POA Holder Full Name', poaName, !hasPoa),
-            fieldEntry('First Party POA Holder Address', poaAddress, !hasPoa),
-            fieldEntry('First Party Certified POA Document Uploaded', poaFile ? poaFile.fileName : '', true),
-            fieldEntry('First Party Proof of Property Ownership Type', ownershipProofType, true, ['Sale Deed / Registry', 'Property Tax Receipt', 'Electricity Bill', 'Allotment Letter', 'Municipal Khata']),
-            fieldEntry('First Party Property Ownership Document Uploaded', propertyDocFile ? `${propertyDocFile.fileName} (${Math.round(propertyDocFile.sizeBytes / 1024)} KB)` : '', true)
+            ...(isCorpLandlord
+              ? [
+                  checkboxEntry(
+                    'First Party Authorization Confirmation',
+                    landlordEntityAuthConfirmed,
+                    false,
+                    `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+                  )
+                ]
+              : []),
+            ...(landlordEntityType === 'Joint Owners'
+              ? [
+                  fieldEntry(
+                    'First Party Co-Owners / Joint Property Holders',
+                    coOwners.length > 0
+                      ? coOwners
+                          .map((c, idx) =>
+                            `${idx + 1}. ${c.name || 'Co-Owner'} (Father/Husband: ${c.fatherName || 'N/A'}, Age: ${c.age || 'N/A'}, Mobile: ${c.mobile || 'N/A'}, PAN: ${c.pan || 'N/A'}, Address: ${c.address || 'N/A'})`
+                          )
+                          .join(' | ')
+                      : '',
+                    true
+                  )
+                ]
+              : []),
+            checkboxEntry(
+              'Signing via a Power of Attorney (POA) Holder',
+              hasPoa,
+              true,
+              'Confirmed: Signing via a Power of Attorney (POA) Holder'
+            ),
+            ...(hasPoa
+              ? [
+                  fieldEntry('First Party POA Holder Full Name', poaName, false),
+                  ...buildAddressAnnotatedFields('First Party POA Holder', poaAddress, poaAddressDetails, false),
+                  fieldEntry(
+                    'First Party Certified POA Document',
+                    poaFile ? `${poaFile.fileName} (${Math.max(1, Math.round(poaFile.sizeBytes / 1024))} KB)` : '',
+                    true
+                  )
+                ]
+              : []),
+            fieldEntry('First Party Proof of Property Ownership Type', ownershipProofType, true),
+            ...(ownershipProofType !== 'None'
+              ? [
+                  fieldEntry(
+                    'First Party Property Ownership Document',
+                    propertyDocFile
+                      ? `${propertyDocFile.fileName} (${Math.max(1, Math.round(propertyDocFile.sizeBytes / 1024))} KB)`
+                      : '',
+                    true
+                  )
+                ]
+              : [])
           ]
         },
         {
           pageNumber: 3,
-          sectionTitle: docCategory === 'commercial' ? '2nd Party / Commercial Tenant Details' : '2nd Party / Residential Tenant Details',
+          sectionTitle:
+            docCategory === 'commercial'
+              ? '2nd Party / Commercial Tenant Details'
+              : '2nd Party / Residential Tenant Details',
           fields:
             docCategory === 'residential'
               ? [
                   fieldEntry('Second Party Tenant Full Legal Name', tenantName, false),
                   fieldEntry("Second Party Tenant Father's / Husband's Name", tenantFatherName, false),
-                  fieldEntry('Second Party Tenant Age / Date of Birth', tenantAge, false),
-                  fieldEntry('Second Party Tenant Permanent Native Address', tenantAddress, false),
-                  ...buildAddressAnnotatedFields('Second Party', tenantAddress, tenantAddressDetails, false),
-                  fieldEntry('Second Party Tenant Mobile Number', tenantMobile, false),
+                  fieldEntry('Second Party Tenant Age / Date of Birth (Age ≥ 18)', tenantAge, false),
+                  ...buildAddressAnnotatedFields(
+                    'Second Party Tenant Permanent Native',
+                    tenantAddress,
+                    tenantAddressDetails,
+                    false
+                  ),
+                  fieldEntry('Second Party Tenant Mobile Number (10-Digit)', tenantMobile, false),
                   fieldEntry('Second Party Tenant Email Address', tenantEmail, false),
                   fieldEntry('Second Party Tenant PAN Card Number', tenantPan, false),
-                  fieldEntry('Second Party Co-Occupants / Family Members Details', coOccupants.length > 0 ? coOccupants : '', true)
+                  fieldEntry(
+                    'Second Party Co-Occupants / Additional Adults / Family Members',
+                    coOccupants.length > 0
+                      ? coOccupants
+                          .map((o, idx) => `${idx + 1}. ${o.fullName || 'Occupant'} (Age: ${o.age || 'N/A'}, Relation: ${o.relationship || 'N/A'})`)
+                          .join(' | ')
+                      : '',
+                    true
+                  )
+                ]
+              : isCommSole
+              ? [
+                  fieldEntry('Second Party Commercial Entity Type', commercialEntityType, false),
+                  fieldEntry(`Second Party ${commLabels.signatoryLabel}`, commercialRepName, false),
+                  fieldEntry(`Second Party ${commLabels.entityNameLabel}`, commercialCompanyName, false),
+                  fieldEntry(`Second Party ${commLabels.panLabel}`, commercialCompanyPan, false),
+                  fieldEntry('Second Party GSTIN Number', commercialGstin, true),
+                  fieldEntry(`Second Party ${commRegMeta.label}`, commercialCin, true),
+                  fieldEntry(`Second Party ${commLabels.incDateLabel}`, commercialIncDate, true),
+                  fieldEntry('Second Party Email Address', commercialEmail, false),
+                  fieldEntry('Second Party Mobile Number (10-Digit)', commercialMobile, false),
+                  ...buildAddressAnnotatedFields(
+                    `Second Party ${commLabels.addressLabel}`,
+                    commercialOfficeAddress,
+                    commercialAddressDetails,
+                    false
+                  ),
+                  checkboxEntry(
+                    'Second Party Authorization Confirmation',
+                    commercialEntityAuthConfirmed,
+                    false,
+                    `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+                  )
                 ]
               : [
-                  fieldEntry('Second Party Business Entity Type', commercialEntityType, false, COMPANY_SUBTYPE_OPTIONS),
-                  fieldEntry('Second Party Registered Company / Firm Name', commercialCompanyName, false),
-                  fieldEntry('Second Party Company / Firm PAN Card', commercialCompanyPan, false),
-                  fieldEntry('Second Party Registered Office Address of Company', commercialOfficeAddress, false),
-                  ...buildAddressAnnotatedFields('Second Party', commercialOfficeAddress, commercialAddressDetails, false),
-                  fieldEntry('Second Party CIN / LLPIN / Registration No.', commercialCin, true),
-                  fieldEntry('Second Party Company / Firm GSTIN Number', commercialGstin, !isGstinRequiredForSubType(commercialEntityType)),
-                  fieldEntry('Second Party Date of Incorporation', commercialIncDate, true),
-                  fieldEntry('Second Party Commercial Tenant Email Address', commercialEmail, false),
-                  fieldEntry('Second Party Commercial Tenant Mobile Number', commercialMobile, false),
-                  fieldEntry('Second Party Authorized Representative Full Legal Name', commercialRepName, false),
-                  fieldEntry('Second Party Representative Designation', commercialRepDesignation === 'Other' ? commercialRepCustomDesignation : commercialRepDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                  fieldEntry('Second Party Board Resolution / Auth Letter Date', commercialAuthDate, true),
-                  fieldEntry('Second Party Board Resolution / Partner Authorization File', authDocFile ? authDocFile.fileName : '', true),
-                  checkboxEntry(`Second Party ${ENTITY_AUTH_CONFIRM_LABEL}`, commercialEntityAuthConfirmed, false)
+                  fieldEntry('Second Party Commercial Entity Type', commercialEntityType, false),
+                  fieldEntry(`Second Party ${commLabels.entityNameLabel}`, commercialCompanyName, false),
+                  fieldEntry(`Second Party ${commRegMeta.label}`, commercialCin, !commRegMeta.required),
+                  fieldEntry('Second Party Company / Firm GSTIN Number', commercialGstin, !isCommGstinReq),
+                  fieldEntry(`Second Party ${commLabels.panLabel}`, commercialCompanyPan, false),
+                  fieldEntry(`Second Party ${commLabels.incDateLabel}`, commercialIncDate, true),
+                  fieldEntry('Second Party Official Company / Entity Email', commercialEmail, false),
+                  ...buildAddressAnnotatedFields(
+                    `Second Party ${commLabels.addressLabel}`,
+                    commercialOfficeAddress,
+                    commercialAddressDetails,
+                    false
+                  ),
+                  fieldEntry(`Second Party ${commLabels.signatoryLabel}`, commercialRepName, false),
+                  fieldEntry(
+                    'Second Party Representative Designation',
+                    commercialRepDesignation === 'Other'
+                      ? commercialRepCustomDesignation || 'Other'
+                      : commercialRepDesignation,
+                    false
+                  ),
+                  fieldEntry('Second Party Authorized Mobile Number', commercialMobile, false),
+                  fieldEntry('Second Party Board Resolution / Auth Letter Date', commercialAuthDate, !isCommAuthDateReq),
+                  fieldEntry(
+                    commercialEntityType === 'Partnership Firm'
+                      ? 'Second Party Partnership Authorization Letter'
+                      : 'Second Party Board Resolution Copy',
+                    authDocFile ? `${authDocFile.fileName} (${Math.max(1, Math.round(authDocFile.sizeBytes / 1024))} KB)` : '',
+                    true
+                  ),
+                  checkboxEntry(
+                    'Second Party Authorization Confirmation',
+                    commercialEntityAuthConfirmed,
+                    false,
+                    `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+                  )
                 ]
         },
         {
           pageNumber: 4,
           sectionTitle: 'Property Details, Boundaries & Furnishings',
           fields: [
-            fieldEntry('Property Address', propertyAddress, false),
-            fieldEntry('Property Type', propertyType, false),
-            checkboxEntry('Change to Optional (Property Boundaries)', propertyBoundariesOptional, true),
+            ...buildAddressAnnotatedFields('Property', propertyAddress, propertyAddressDetails, false, 'property'),
+            checkboxEntry(
+              'Property Boundaries — Change to Optional',
+              propertyBoundariesOptional,
+              true,
+              'Confirmed: Property boundaries changed to Optional'
+            ),
             fieldEntry('East Boundary', formatSingleBoundary(propertyBoundaries.east), propertyBoundariesOptional),
             fieldEntry('West Boundary', formatSingleBoundary(propertyBoundaries.west), propertyBoundariesOptional),
             fieldEntry('North Boundary', formatSingleBoundary(propertyBoundaries.north), propertyBoundariesOptional),
             fieldEntry('South Boundary', formatSingleBoundary(propertyBoundaries.south), propertyBoundariesOptional),
-            fieldEntry('Furnishing Status', furnishingStatus, false, ['Furnished', 'Semi Furnished', 'Unfurnished']),
-            fieldEntry(
-              'Furnished Items Inventory',
-              furnishedItems.length > 0
-                ? furnishedItems.map((it, idx) => `${idx + 1}. ${it.itemName} (₹${it.price || '0'}, ID: ${it.uniqueId || 'N/A'}, Condition: ${it.condition})`).join(' | ')
-                : '',
-              true
-            )
+            fieldEntry('Property Type', propertyType, false),
+            fieldEntry('Furnishing Status', furnishingStatus, false),
+            ...(furnishingStatus !== 'Unfurnished'
+              ? [
+                  fieldEntry(
+                    'Furnished Items & Appliances List',
+                    furnishedItems.length > 0
+                      ? furnishedItems
+                          .map((it, idx) => `${idx + 1}. ${it.itemName} (₹${it.price || '0'}, ID: ${it.uniqueId || 'N/A'}, Condition: ${it.condition})`)
+                          .join(' | ')
+                      : '',
+                    true
+                  )
+                ]
+              : [])
           ]
         },
         {
           pageNumber: 5,
           sectionTitle: 'Lease Terms & Statutory Conditions',
           fields: [
-            fieldEntry('Lease Tenure (Duration)', leaseTenure, false, leaseTenureOptions),
-            fieldEntry('Custom Lease Tenure (Months)', customTenure, leaseTenure !== 'Custom Tenure'),
+            fieldEntry('Lease Tenure (Duration)', leaseTenure, false),
+            ...(leaseTenure === 'Custom Tenure'
+              ? [fieldEntry('Custom Lease Tenure (Months)', customTenure, false)]
+              : []),
             fieldEntry('Lease Start Date', commencementDate, false),
             fieldEntry('Monthly Rent Amount (INR)', monthlyRent, false),
-            fieldEntry('Rent Due Date', rentDueDate, false, rentDueDateOptions),
+            fieldEntry('Rent Due Date', rentDueDate, false),
             fieldEntry('Security Deposit Amount (INR)', securityDeposit, false),
-            fieldEntry('Notice Period Duration', noticePeriod, false, noticePeriodOptions),
-            fieldEntry('Rent Payment Channel', paymentChannel, false, paymentChannelOptions),
+            fieldEntry('Notice Period Duration', noticePeriod, false),
+            fieldEntry('Rent Payment Channel', paymentChannel, false),
             ...UTILITY_BILL_ITEMS.map((bill) =>
-              checkboxEntry(`Utility Bill — Tenant pays ${bill}`, Boolean(tenantUtilityBills[bill]), true)
+              fieldEntry(
+                `Who Will Pay — ${bill}`,
+                tenantUtilityBills[bill] ? 'Tenant Pays' : 'Owner Pays',
+                false
+              )
             ),
-            fieldEntry('Society Maintenance Charge Who Pay', societyMaintenanceBy, false, ['Tenant', 'Owner']),
-            fieldEntry('Small Maintenance Bearer', smallMaintenanceBy, false, ['Tenant', 'Owner']),
-            fieldEntry('Big Maintenance Bearer', bigMaintenanceBy, false, ['Owner', 'Tenant']),
-            checkboxEntry('Sublease Not Allowed (Tenant cannot sublet without written owner permission)', clauseSubletting, true),
-            checkboxEntry('Pets & Pet Usage (Allow domestic pets on premises)', clausePetsAllowed, true),
-            checkboxEntry('No Structure Changes (Tenant cannot break or alter walls/pillars/beams)', clauseStructural, true),
-            checkboxEntry('Owner Visit Notice (Daytime inspection with 24 hrs prior notice)', clauseInspection, true),
-            checkboxEntry('Force Majeure Protocol (Natural disaster / lockdown rent relaxation)', clauseForceMajeure, true),
-            checkboxEntry('Lock-in Period Applicable', hasLockInPeriod, true),
-            fieldEntry('Lock-in Period Duration', hasLockInPeriod ? lockInPeriod : '', !hasLockInPeriod, lockInPeriodOptions),
-            fieldEntry('Custom Lock-in Duration', customLockInDuration, !hasLockInPeriod || lockInPeriod !== 'Custom'),
-            fieldEntry('Lock-in Break Fine / Fee (INR)', lockInFineAmount, !hasLockInPeriod),
-            fieldEntry('Late Payment Fees', latePayment.hasLateFee, false, ['Yes', 'No']),
+            fieldEntry('Society Maintenance Charge Who Pays', societyMaintenanceBy, false),
+            fieldEntry('Small Maintenance Bearer', smallMaintenanceBy, false),
+            fieldEntry('Big Maintenance Bearer', bigMaintenanceBy, false),
+            ...(docCategory === 'commercial'
+              ? [
+                  fieldEntry('Rent Escalation Clause', rentEscalation, false),
+                  ...(rentEscalation === 'Custom Percentage'
+                    ? [fieldEntry('Custom Rent Escalation Percentage', customEscalation, false)]
+                    : []),
+                  fieldEntry('Delayed Rent Interest', delayedRentInterest, false)
+                ]
+              : []),
+            checkboxEntry(
+              'Sublease Clause',
+              true,
+              false,
+              clauseSubletting
+                ? 'Agreed & Confirmed — Sublease Not Allowed: Sublease is not allowed. The tenant cannot sublet or rent the property to any third party without written permission from the owner.'
+                : 'Confirmed — Sublease Allowed: Sublease is allowed. The tenant may sublet part or full premises with prior notice to the owner.'
+            ),
+            checkboxEntry(
+              'Pets & Pet Usage',
+              clausePetsAllowed,
+              true,
+              'Agreed & Confirmed: Domestic pets are allowed on the premises provided the tenant maintains cleanliness and ensures no disturbance or damage.'
+            ),
+            checkboxEntry(
+              'No Structure Changes',
+              clauseStructural,
+              true,
+              'Agreed & Confirmed: The tenant cannot break or alter any walls, pillars, or beams without written permission from the property owner.'
+            ),
+            checkboxEntry(
+              'Owner Visit Notice',
+              clauseInspection,
+              true,
+              'Agreed & Confirmed: The property owner can visit the property for inspection during daytime only after giving at least 24 hours prior notice to the tenant.'
+            ),
+            checkboxEntry(
+              'Force Majeure Protocol',
+              clauseForceMajeure,
+              true,
+              'Agreed & Confirmed: Fair rules for rent suspension or relaxation during natural disasters or government-mandated lockdowns.'
+            ),
+            checkboxEntry(
+              'Lock-in Period',
+              hasLockInPeriod,
+              true,
+              'Agreed & Confirmed: Set a minimum lock-in duration during which neither party can terminate the lease without a break fine.'
+            ),
+            ...(hasLockInPeriod
+              ? [
+                  fieldEntry('Lock-in Period Duration', lockInPeriod, false),
+                  ...(lockInPeriod === 'Custom'
+                    ? [fieldEntry('Custom Lock-in Duration', customLockInDuration, false)]
+                    : []),
+                  fieldEntry('Lock-in Break Fine / Fee (INR)', lockInFineAmount, false)
+                ]
+              : []),
+            fieldEntry('Late Payment Fees', latePayment.hasLateFee, false),
             ...(latePayment.hasLateFee === 'Yes'
               ? [
                   fieldEntry('Late Fee Grace Period', `${latePayment.lateFeeGraceNumber} ${latePayment.lateFeeGraceUnit}`, false),
@@ -1008,16 +1195,14 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   )
                 ]
               : []),
-            fieldEntry('Rent Escalation Clause', rentEscalation, docCategory !== 'commercial', rentEscalationOptions),
-            fieldEntry('Custom Rent Escalation Percentage', customEscalation, docCategory !== 'commercial' || rentEscalation !== 'Custom Percentage'),
-            fieldEntry('Delayed Rent Interest', delayedRentInterest, docCategory !== 'commercial', delayedInterestOptions),
             checkboxEntry(
-              `${getSignatoryAuthorityCopy(isCorpLandlord).title} (${getSignatoryAuthorityCopy(isCorpLandlord).checkboxLabel})`,
+              `${landlordCopy.title} — ${landlordCopy.question}`,
               signatoryAuthorized,
-              false
+              false,
+              `Agreed & Confirmed: ${landlordCopy.checkboxLabel}`
             ),
             fieldEntry(
-              'Custom Clauses Added',
+              'Custom Clauses Injector',
               customClauses.length > 0
                 ? customClauses.map((c, idx) => `${idx + 1}. ${c.title || 'Untitled'}: ${c.description}`).join(' | ')
                 : '',
@@ -1032,154 +1217,66 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             fieldEntry('Witness 1 Full Legal Name', w1Name, false),
             fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
             fieldEntry('Witness 1 Email Address', w1Email, false),
-            fieldEntry('Witness 1 Profession', w1Profession, true),
-            fieldEntry('Witness 1 Residential Address', w1Address, false),
-            fieldEntry('Witness 1 Mobile Number', w1Mobile, false),
-            checkboxEntry('Witness 1 is above 18+', w1Above18, false),
+            fieldEntry('Witness 1 Mobile Number (10 Digits)', w1Mobile, false),
+            fieldEntry('Witness 1 Profession / Job Title', w1Profession, true),
+            ...buildAddressAnnotatedFields('Witness 1 Residential', w1Address, w1AddressDetails, false),
+            checkboxEntry(
+              'Witness 1 Age Confirmation',
+              w1Above18,
+              false,
+              'Agreed & Confirmed: Witness is above 18+'
+            ),
             fieldEntry('Witness 2 Full Legal Name', w2Name, false),
             fieldEntry("Witness 2 Father's / Husband's Name", w2FatherName, false),
             fieldEntry('Witness 2 Email Address', w2Email, false),
-            fieldEntry('Witness 2 Profession', w2Profession, true),
-            fieldEntry('Witness 2 Residential Address', w2Address, false),
-            fieldEntry('Witness 2 Mobile Number', w2Mobile, false),
-            checkboxEntry('Witness 2 is above 18+', w2Above18, false),
-            fieldEntry('Legal Execution Mode', executionMode, false, ['digital', 'physical', 'hybrid']),
-            fieldEntry('Shipping Street Address', shippingAddress, executionMode === 'digital'),
-            fieldEntry('Shipping Pincode', shippingPincode, executionMode === 'digital'),
-            fieldEntry('Shipping Contact Mobile', shippingPhone, executionMode === 'digital'),
+            fieldEntry('Witness 2 Mobile Number (10 Digits)', w2Mobile, false),
+            fieldEntry('Witness 2 Profession / Job Title', w2Profession, true),
+            ...buildAddressAnnotatedFields('Witness 2 Residential', w2Address, w2AddressDetails, false),
+            checkboxEntry(
+              'Witness 2 Age Confirmation',
+              w2Above18,
+              false,
+              'Agreed & Confirmed: Witness is above 18+'
+            ),
+            fieldEntry(
+              'Legal Execution Mode',
+              executionMode === 'digital'
+                ? 'Online Only (Digital Delivery)'
+                : executionMode === 'physical'
+                ? 'Offline Only (Physical Courier)'
+                : 'Standard Selection — Mixed (Digitally + Physically Both)',
+              false
+            ),
+            ...(executionMode !== 'digital'
+              ? [
+                  ...buildAddressAnnotatedFields(
+                    'Doorstep Shipping',
+                    shippingAddress,
+                    shippingAddressDetails,
+                    false
+                  ),
+                  fieldEntry('Recipient 10-Digit Mobile', shippingPhone, false)
+                ]
+              : []),
             fieldEntry('Total Payable Post-Delivery (INR)', `₹${pricing.totalPayable}`, false)
           ]
         }
       ];
 
-      // 1. Gather sensitive data for client-side encryption
+      // 1. Gather clean sensitive data for client-side encryption (zero redundant duplicates)
       const sensitiveData = {
         orderId: newOrderId,
         submissionOverview,
-        submittedDate: submissionOverview.submittedDate,
-        submittedTime: submissionOverview.submittedTime,
-        requestType: submissionOverview.requestType,
-        mainCategory: submissionOverview.mainCategory,
-        subCategory: submissionOverview.subCategory,
-        docTitle: formattedDocTitle,
+        documentTitle: formattedDocTitle,
+        formName: formattedDocTitle,
         category: initialDoc.category,
-        docCategory,
         state: selectedState,
-        tenancyPurpose,
-        mixedUseArea: tenancyPurpose === 'mixed' ? mixedUseArea : undefined,
-        stampProcurementMode,
-        physicalStampUploaded,
-        physicalStampFile,
-        stampDutyAmount: pricing.effectiveStamp,
-        stampCostBorneBy: stampCostBorneBy === 'Custom Split' ? customSplitText : stampCostBorneBy,
-        landlord: {
-          entityType: landlordEntityType,
-          name: landlordName,
-          fatherName: landlordFatherName,
-          dobOrAge: landlordDobOrAge,
-          address: landlordAddress,
-          pan: landlordPan,
-          mobile: landlordMobile,
-          email: landlordEmail,
-          coOwners: coOwners.length > 0 ? coOwners : undefined,
-          corporateRegNumber: corporateRegNumber || undefined,
-          corporateGstin: corporateGstin || undefined,
-          landlordIncorporationDate: landlordIncorporationDate || undefined,
-          corporateAuthDate: corporateAuthDate || undefined,
-          corporateAddress: corporateAddress || undefined,
-          authSignatoryName: authSignatoryName || undefined,
-          authSignatoryDesignation: authSignatoryDesignation === 'Other' ? authSignatoryCustomDesignation : authSignatoryDesignation,
-          landlordEntityAuthConfirmed: isCorpLandlord ? landlordEntityAuthConfirmed : undefined,
-          hasPoa,
-          poaDetails: hasPoa ? { poaName, poaAddress, poaFileUploaded, poaFile } : undefined,
-          ownershipProofType,
-          propertyDocUploaded,
-          propertyDocFile
-        },
-        tenant: {
-          name: tenantName,
-          fatherName: tenantFatherName,
-          age: tenantAge,
-          address: tenantAddress,
-          pan: tenantPan,
-          mobile: tenantMobile,
-          email: tenantEmail,
-          coOccupants: coOccupants.length > 0 ? coOccupants : undefined
-        },
-        commercialTenant: docCategory === 'commercial' ? {
-          entityType: commercialEntityType,
-          companyName: commercialCompanyName,
-          officeAddress: commercialOfficeAddress,
-          cin: commercialCin,
-          companyPan: commercialCompanyPan,
-          incorporationDate: commercialIncDate || undefined,
-          email: commercialEmail,
-          mobile: commercialMobile,
-          repName: commercialRepName,
-          repDesignation: commercialRepDesignation === 'Other' ? commercialRepCustomDesignation : commercialRepDesignation,
-          authLetterDate: commercialAuthDate || undefined,
-          authDocUploaded,
-          authDocFile,
-          gstin: commercialGstin,
-          entityAuthConfirmed: commercialEntityAuthConfirmed
-        } : undefined,
-        propertyDetails: {
-          propertyAddress,
-          propertyType,
-          propertyBoundariesOptional,
-          boundaries: propertyBoundaries,
-          furnishingStatus,
-          furnishedItems: furnishingStatus !== 'Unfurnished' ? furnishedItems : []
-        },
-        leaseTerms: {
-          monthlyRent,
-          securityDeposit,
-          hasLockInPeriod,
-          lockInPeriod: effectiveLockInDuration,
-          lockInFineAmount: hasLockInPeriod ? lockInFineAmount : undefined,
-          hasLatePaymentPenalty: latePayment.hasLateFee === 'Yes',
-          latePayment: latePayment.hasLateFee === 'Yes' ? latePayment : undefined,
-          leaseTenure: leaseTenure === 'Custom Tenure' ? customTenure : leaseTenure,
-          leaseStartDate: commencementDate,
-          rentDueDate,
-          noticePeriod,
-          paymentChannel,
-          utilityBills: utilityPayStatusList,
-          societyMaintenanceBy,
-          smallMaintenanceBy,
-          bigMaintenanceBy,
-          rentEscalation: rentEscalation === 'Custom Percentage' ? customEscalation : rentEscalation,
-          delayedRentInterest,
-          clauses: {
-            clauseStructural,
-            clauseSubletting,
-            clausePetsAllowed,
-            clauseInspection,
-            clauseForceMajeure
-          },
-          signatoryAuthorized,
-          customClauses
-        },
-        witnesses: [
-          { name: w1Name, fatherName: w1FatherName, email: w1Email, profession: w1Profession, address: w1Address, mobile: w1Mobile, isAbove18: w1Above18 },
-          { name: w2Name, fatherName: w2FatherName, email: w2Email, profession: w2Profession, address: w2Address, mobile: w2Mobile, isAbove18: w2Above18 }
-        ],
-        delivery: {
-          executionMode,
-          shippingAddress: executionMode !== 'digital' ? shippingAddress : undefined,
-          pincode: executionMode !== 'digital' ? shippingPincode : undefined,
-          shippingPhone: executionMode !== 'digital' ? shippingPhone : undefined
-        },
-        pricing,
-        uploadedDocuments,
+        clientName: landlordName || 'Applicant',
+        clientPhone: landlordMobile || '',
+        clientEmail: landlordEmail || '',
         sections,
+        uploadedDocuments,
         isUnilateral: false,
-        firstPartyAddressDetails: isCorpLandlord ? corporateAddressDetails : landlordAddressDetails,
-        secondPartyAddressDetails: docCategory === 'commercial' ? commercialAddressDetails : tenantAddressDetails,
-        agreementValiditySummary: leaseTenure === 'Custom Tenure' ? customTenure : leaseTenure,
-        verificationPlace: selectedState,
-        verificationDate: todayISO,
-        declarationsAccepted: true,
         consentProof,
         timestamp: now.toISOString()
       };
@@ -2128,7 +2225,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                       label="POA Holder Address"
                       variant="standard"
                       value={poaAddress}
-                      onChangeAddress={(addr) => setPoaAddress(addr)}
+                      onChangeAddress={(addr, details) => {
+                        setPoaAddress(addr);
+                        if (details) setPoaAddressDetails(details);
+                      }}
                       required={hasPoa}
                     />
                   </div>
@@ -2880,7 +2980,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               label="Property Address"
               variant="property"
               value={propertyAddress}
-              onChangeAddress={(addr) => setPropertyAddress(addr)}
+              onChangeAddress={(addr, details) => {
+                setPropertyAddress(addr);
+                if (details) setPropertyAddressDetails(details);
+              }}
               required
             />
 
@@ -3658,6 +3761,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 onMobileChange={setW1Mobile}
                 address={w1Address}
                 onAddressChange={setW1Address}
+                onAddressDetailsChange={setW1AddressDetails}
               />
 
               <WitnessDetailsCard
@@ -3676,6 +3780,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 onMobileChange={setW2Mobile}
                 address={w2Address}
                 onAddressChange={setW2Address}
+                onAddressDetailsChange={setW2AddressDetails}
               />
             </div>
 
@@ -3782,8 +3887,11 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                       value={shippingAddress}
                       onChangeAddress={(fullAddr, details) => {
                         setShippingAddress(fullAddr);
-                        if (details?.pincode !== undefined) {
-                          setShippingPincode(details.pincode);
+                        if (details) {
+                          setShippingAddressDetails(details);
+                          if (details.pincode !== undefined) {
+                            setShippingPincode(details.pincode);
+                          }
                         }
                       }}
                       required

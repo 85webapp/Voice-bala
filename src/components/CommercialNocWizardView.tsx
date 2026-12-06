@@ -278,6 +278,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
   // --- PAGE 3B: PREMISES LOCATION, DIMENSIONS & BOUNDARIES ---
   const [premisesAddress, setPremisesAddress] = useState('');
+  const [premisesAddressDetails, setPremisesAddressDetails] = useState<AddressData | null>(null);
   const [showOptionalPremisesDetails, setShowOptionalPremisesDetails] = useState(false);
   const [wardNumber, setWardNumber] = useState('');
   const [propertyTaxAssessmentNo, setPropertyTaxAssessmentNo] = useState('');
@@ -331,6 +332,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [witness1Email, setWitness1Email] = useState('');
   const [witness1Above18, setWitness1Above18] = useState(false);
   const [witness1Address, setWitness1Address] = useState('');
+  const [witness1AddressDetails, setWitness1AddressDetails] = useState<AddressData | null>(null);
   const [witness1Mobile, setWitness1Mobile] = useState('');
 
   const [witness2Name, setWitness2Name] = useState('');
@@ -339,11 +341,13 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [witness2Email, setWitness2Email] = useState('');
   const [witness2Above18, setWitness2Above18] = useState(false);
   const [witness2Address, setWitness2Address] = useState('');
+  const [witness2AddressDetails, setWitness2AddressDetails] = useState<AddressData | null>(null);
   const [witness2Mobile, setWitness2Mobile] = useState('');
 
   // Delivery Preference
   const [deliveryPreference, setDeliveryPreference] = useState<'digital' | 'physical' | 'hybrid'>('digital');
   const [shippingAddress, setShippingAddress] = useState('');
+  const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
   const [declarations, setDeclarations] = useState<boolean[]>(() => [...DEFAULT_FINAL_LEGAL_DECLARATIONS]);
@@ -676,198 +680,270 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         }
       );
 
-      const selectedPurposeLabels = [
-        purposes.gst_reg ? 'GST Registration (Tax Allotment)' : null,
-        purposes.biz_license ? 'Business License / Gumasta / Shops & Est' : null,
-        purposes.subletting ? 'Sub-Letting / Sub-Leasing Permissions' : null,
-        purposes.bank_account ? 'Bank Account Opening / Corporate Address Proof' : null,
-        purposes.statutory_reg ? 'Central/State Statutory (FSSAI, MSME, Pollution, Fire)' : null
-      ].filter(Boolean) as string[];
-
-      const isCorpLandlord = landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners';
-      const uploadedDocuments: UploadedDocumentPayload[] = [
-        physicalStampFile,
-        authorizationDocFile
-      ].filter((item): item is UploadedDocumentPayload => Boolean(item));
-
-      const eastBound = formatSingleBoundary(propertyBoundaries.east);
-      const westBound = formatSingleBoundary(propertyBoundaries.west);
-      const northBound = formatSingleBoundary(propertyBoundaries.north);
-      const southBound = formatSingleBoundary(propertyBoundaries.south);
-      const effectiveNocDuration = nocDuration === 'Custom' ? customNocDuration || 'Custom Duration' : nocDuration;
-
       const submissionOverview = buildSubmissionOverview({
         orderId: newOrderId,
         requestType: 'Commercial NOC Request',
         mainCategory: 'Rent & Property',
         subCategory: initialDoc.title || 'Commercial No-Objection Certificate (NOC)',
-        availableCategories: ['Rent & Property', 'Agreements', 'Affidavits'],
-        availableSubCategories: ['Commercial No-Objection Certificate (NOC)', 'Landlord NOC for Business', 'Landlord NOC for GST'],
         documentTitle: 'Commercial No-Objection Certificate (NOC)',
         date: now
       });
 
-      const stateOptions = STATE_CATEGORIES.map((s) => s.name);
-      const propertyClassOptions = [
-        'Commercial Building',
-        'IT Park/SEZ',
-        'Industrial Land/Shed',
-        'Mixed-Use Urban Property',
-        'Residential Property Used for Business'
-      ];
-      const stampBorneOptions = [
-        'First Party (Landlord / Lessor)',
-        'Second Party (Grantee / Tenant)',
-        'Shared Equally (50-50 Split)',
-        'Custom Split'
-      ];
-      const landlordOwnershipOptions = [
-        'Sole Individual',
-        'Joint Owners',
-        'Partnership Firm',
-        'Limited Liability Partnership (LLP)',
-        'Private Limited Company (Pvt Ltd)',
-        'Public Limited Company (Ltd)',
-        'Hindu Undivided Family (HUF)',
-        'Trust / Society / AOP',
-        'Sole Proprietorship Firm'
-      ];
-      const constitutionOptions = [
-        'Sole Proprietorship Firm',
-        'Partnership Firm',
-        'Limited Liability Partnership (LLP)',
-        'Private Limited Company (Pvt Ltd)',
-        'Public Limited Company (Ltd)',
-        'Joint Owners / Co-Owners',
-        'Hindu Undivided Family (HUF)',
-        'Trust / Society / AOP'
-      ];
-      const natureOptions = [
-        'IT / Software / Back Office / Consultancy',
-        'Retail / Showroom / Gym / Footfall Business',
-        'Logistics / Warehousing / Heavy Storage / Manufacturing',
-        'Restaurant / Cloud Kitchen / Food & Beverage',
-        'Other'
-      ];
-      const nocDurationOptions = [
-        '1 Month',
-        '2 Months',
-        '3 Months',
-        '6 Months',
-        '1 Year',
-        '2 Years',
-        '3 Years',
-        'Until Lease Validity',
-        'Forever (until cancelled in writing)',
-        'Custom'
-      ];
-      const isGranteeCompany = businessConstitution !== 'Sole Proprietorship Firm';
+      const uploadedDocuments: UploadedDocumentPayload[] = [
+        physicalStampFile,
+        authorizationDocFile
+      ].filter((item): item is UploadedDocumentPayload => Boolean(item));
+
+      const isCorpLandlord = landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners';
+      const isLandlordSoleProp = landlordOwnershipType === 'Sole Proprietorship Firm';
+      const landlordLabels = getCompanyFieldLabels(landlordOwnershipType);
+      const landlordRegMeta = getCompanyRegFieldMeta(landlordOwnershipType);
+      const isLandlordGstinReq = isGstinRequiredForSubType(landlordOwnershipType);
+      const isLandlordAuthReq = isAuthDateRequired(landlordOwnershipType);
+      const landlordCopy = getSignatoryAuthorityCopy(isCorpLandlord);
+
+      const isGranteeSoleProp = businessConstitution === 'Sole Proprietorship Firm';
+      const granteeLabels = getCompanyFieldLabels(businessConstitution);
+      const granteeRegMeta = getCompanyRegFieldMeta(businessConstitution);
+      const isGranteeGstinReq = isGstinRequiredForSubType(businessConstitution);
+      const isGranteeAuthReq = isAuthDateRequired(businessConstitution);
+
+      const eastBound = formatSingleBoundary(propertyBoundaries.east);
+      const westBound = formatSingleBoundary(propertyBoundaries.west);
+      const northBound = formatSingleBoundary(propertyBoundaries.north);
+      const southBound = formatSingleBoundary(propertyBoundaries.south);
 
       const sections = [
         {
           pageNumber: 1,
           sectionTitle: 'Objective, Jurisdiction & Stamp Duty',
           fields: [
-            fieldEntry('Selected State / Union Territory', selectedState, false, stateOptions),
-            checkboxEntry('Purpose — GST Registration (Tax Allotment)', Boolean(purposes.gst_reg), true),
-            checkboxEntry('Purpose — Business License / Gumasta / Shops & Est', Boolean(purposes.biz_license), true),
-            checkboxEntry('Purpose — Sub-Letting / Sub-Leasing Permissions', Boolean(purposes.subletting), true),
-            checkboxEntry('Purpose — Bank Account Opening / Corporate Address Proof', Boolean(purposes.bank_account), true),
-            checkboxEntry('Purpose — Central/State Statutory (FSSAI, MSME, Pollution, Fire)', Boolean(purposes.statutory_reg), true),
-            fieldEntry('Property Classification', propertyClassification, false, propertyClassOptions),
-            fieldEntry('Stamp Paper Procurement Mode', stampProcurementMode === 'estamp' ? 'E-Stamp Paper / Digital Stamp' : 'Physical Stamp Paper (User Upload)', false, ['E-Stamp Paper / Digital Stamp', 'Physical Stamp Paper (User Upload)']),
-            fieldEntry('Physical Stamp File', physicalStampFile ? `${physicalStampFile.fileName}` : '', stampProcurementMode !== 'physical_upload'),
-            fieldEntry('Stamp Duty Cost Paid By', stampCostBorneBy, false, stampBorneOptions),
-            fieldEntry('Custom Stamp Cost Split Details', customSplitText, stampCostBorneBy !== 'Custom Split'),
-            fieldEntry('Final Stamp Paper Value (INR)', `₹${pricing.stamp}`, false, ['₹10', '₹20', '₹50', '₹100', '₹500', '₹1000', 'Custom'])
+            fieldEntry('State / Union Territory', selectedState, false),
+            checkboxEntry(
+              'Purpose of NOC — GST Registration (Tax Allotment)',
+              Boolean(purposes.gst_reg),
+              true,
+              'Confirmed: Selected GST Registration (Tax Allotment)'
+            ),
+            checkboxEntry(
+              'Purpose of NOC — Business License / Gumasta / Shops & Est',
+              Boolean(purposes.biz_license),
+              true,
+              'Confirmed: Selected Business License / Gumasta / Shops & Est'
+            ),
+            checkboxEntry(
+              'Purpose of NOC — Sub-Letting / Sub-Leasing Permissions',
+              Boolean(purposes.subletting),
+              true,
+              'Confirmed: Selected Sub-Letting / Sub-Leasing Permissions'
+            ),
+            checkboxEntry(
+              'Purpose of NOC — Bank Account Opening / Corporate Address Proof',
+              Boolean(purposes.bank_account),
+              true,
+              'Confirmed: Selected Bank Account Opening / Corporate Address Proof'
+            ),
+            checkboxEntry(
+              'Purpose of NOC — Central/State Statutory (FSSAI, MSME, Pollution, Fire)',
+              Boolean(purposes.statutory_reg),
+              true,
+              'Confirmed: Selected Central/State Statutory (FSSAI, MSME, Pollution, Fire)'
+            ),
+            fieldEntry('Property Classification', propertyClassification, false),
+            fieldEntry(
+              'Stamp Paper Procurement Mode',
+              stampProcurementMode === 'estamp'
+                ? 'E-Stamp Paper / Digital Stamp'
+                : 'Physical Stamp Paper (User Upload)',
+              false
+            ),
+            ...(stampProcurementMode === 'physical_upload'
+              ? [
+                  fieldEntry(
+                    'Upload Pre-Purchased Physical Stamp Paper',
+                    physicalStampFile
+                      ? `${physicalStampFile.fileName} (${Math.max(1, Math.round(physicalStampFile.sizeBytes / 1024))} KB)`
+                      : '',
+                    false
+                  )
+                ]
+              : []),
+            fieldEntry('Stamp Paper Value Selection', `₹${pricing.stamp}`, false),
+            fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedStamp}`, false),
+            fieldEntry(
+              'Stamp Duty Cost Paid By',
+              stampCostBorneBy === 'Custom Split' ? 'Custom Ratio or Fixed Amount Split' : stampCostBorneBy,
+              false
+            ),
+            ...(stampCostBorneBy === 'Custom Split'
+              ? [fieldEntry('Custom Ratio / Fixed Amount Split', customSplitText, false)]
+              : [])
           ]
         },
         {
           pageNumber: 2,
           sectionTitle: '1st Party / Grantor (Landlord) Details',
           fields: [
-            fieldEntry('First Party Landlord Ownership Type', landlordOwnershipType, false, landlordOwnershipOptions),
+            fieldEntry('First Party Landlord Ownership Type', landlordOwnershipType, false),
+            ...(isCorpLandlord
+              ? isLandlordSoleProp
+                ? [
+                    fieldEntry(`First Party ${landlordLabels.signatoryLabel}`, corpRepName, false),
+                    fieldEntry(`First Party ${landlordLabels.entityNameLabel}`, landlordName, false),
+                    fieldEntry('First Party Company / Firm GSTIN Number', corpGstin, !isLandlordGstinReq),
+                    fieldEntry(`First Party ${landlordLabels.incDateLabel}`, corpIncDate, true),
+                    fieldEntry(`First Party ${landlordRegMeta.label}`, corpCin, true),
+                    ...buildAddressAnnotatedFields(
+                      `First Party ${landlordLabels.addressLabel}`,
+                      corpRegAddress,
+                      corpRegAddressDetails,
+                      false
+                    )
+                  ]
+                : [
+                    fieldEntry(`First Party ${landlordLabels.entityNameLabel}`, landlordName, false),
+                    fieldEntry(`First Party ${landlordRegMeta.label}`, corpCin, !landlordRegMeta.required),
+                    fieldEntry('First Party Company / Firm GSTIN Number', corpGstin, !isLandlordGstinReq),
+                    fieldEntry(`First Party ${landlordLabels.incDateLabel}`, corpIncDate, true),
+                    ...buildAddressAnnotatedFields(
+                      `First Party ${landlordLabels.addressLabel}`,
+                      corpRegAddress,
+                      corpRegAddressDetails,
+                      false
+                    ),
+                    fieldEntry(`First Party ${landlordLabels.signatoryLabel}`, corpRepName, false),
+                    fieldEntry('First Party Signatory Designation', corpRepDesignation, false),
+                    fieldEntry(
+                      'First Party Board Resolution / Auth Letter Date',
+                      corpResolutionDate,
+                      !isLandlordAuthReq
+                    )
+                  ]
+              : [
+                  fieldEntry('First Party Landlord Full Legal Name', landlordName, false),
+                  fieldEntry("First Party Father's / Husband's Name", landlordFatherName, false),
+                  ...buildAddressAnnotatedFields(
+                    'First Party Permanent Residential',
+                    landlordAddress,
+                    landlordAddressDetails,
+                    false
+                  )
+                ]),
             fieldEntry(
-              isCorpLandlord
-                ? `First Party ${getCompanyFieldLabels(landlordOwnershipType).entityNameLabel}`
-                : 'First Party Landlord Full Legal Name',
-              landlordName,
-              false
-            ),
-            fieldEntry(`First Party ${getCompanyRegFieldMeta(landlordOwnershipType).label}`, corpCin, !isCorpLandlord),
-            fieldEntry('First Party Company / Firm GSTIN Number', corpGstin, !isCorpLandlord),
-            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).incDateLabel}`, corpIncDate, !isCorpLandlord),
-            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).addressLabel}`, corpRegAddress, !isCorpLandlord),
-            fieldEntry(`First Party ${getCompanyFieldLabels(landlordOwnershipType).signatoryLabel}`, corpRepName, !isCorpLandlord),
-            fieldEntry('First Party Signatory Designation', corpRepDesignation, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm', COMPANY_DESIGNATION_OPTIONS),
-            fieldEntry('First Party Board Resolution / Auth Letter Date', corpResolutionDate, !isCorpLandlord || landlordOwnershipType === 'Sole Proprietorship Firm'),
-            fieldEntry("First Party Father's / Husband's Name", landlordFatherName, isCorpLandlord),
-            fieldEntry('First Party Permanent Residential Address', landlordAddress, isCorpLandlord),
-            ...buildAddressAnnotatedFields(
-              'First Party',
-              isCorpLandlord ? corpRegAddress : landlordAddress,
-              isCorpLandlord ? corpRegAddressDetails : landlordAddressDetails,
-              false
-            ),
-            fieldEntry(
-              isCorpLandlord ? `First Party ${getCompanyFieldLabels(landlordOwnershipType).panLabel}` : 'First Party Landlord PAN Card',
+              isCorpLandlord ? `First Party ${landlordLabels.panLabel}` : 'First Party Landlord PAN Card',
               landlordPan,
               false
             ),
             fieldEntry('First Party Official Contact Mobile Number', landlordMobile, false),
-            fieldEntry('First Party Contact Email ID', landlordEmail, false),
-            fieldEntry('First Party Joint Co-Owners Added', coOwners.length > 0 ? coOwners : '', true),
-            checkboxEntry(`First Party ${ENTITY_AUTH_CONFIRM_LABEL}`, landlordEntityAuthConfirmed, !isCorpLandlord),
-            checkboxEntry('First Party Clear Legal Title & Encumbrance Declaration Accepted', clearTitleDeclared, false)
+            fieldEntry('First Party Email Address', landlordEmail, false),
+            ...(landlordOwnershipType === 'Joint Owners'
+              ? [
+                  fieldEntry(
+                    'First Party Joint Co-Owners',
+                    coOwners.length > 0
+                      ? coOwners.map((c, idx) => `${idx + 1}. ${c.name || 'Co-Owner'} (PAN: ${c.pan || 'N/A'})`).join(' | ')
+                      : '',
+                    true
+                  )
+                ]
+              : []),
+            ...(isCorpLandlord
+              ? [
+                  checkboxEntry(
+                    'First Party Authorization Confirmation',
+                    landlordEntityAuthConfirmed,
+                    false,
+                    `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+                  )
+                ]
+              : []),
+            checkboxEntry(
+              'Title Declaration',
+              clearTitleDeclared,
+              false,
+              'Agreed & Confirmed: I solemnly declare that this property has a clear legal title and I have full authority to grant this Commercial NOC.'
+            )
           ]
         },
         {
           pageNumber: 3,
           sectionTitle: '2nd Party / Grantee (Business & Entity) Details',
           fields: [
-            fieldEntry('Second Party Business Constitution', businessConstitution, false, constitutionOptions),
+            fieldEntry('Second Party Business Constitution', businessConstitution, false),
             fieldEntry(
-              isGranteeCompany
-                ? `Second Party ${getCompanyFieldLabels(businessConstitution).entityNameLabel}`
-                : 'Second Party Proposed Business / Firm Name',
+              isGranteeSoleProp
+                ? 'Second Party Proposed Business / Firm Name'
+                : `Second Party ${granteeLabels.entityNameLabel}`,
               proposedBusinessName,
               false
             ),
-            fieldEntry(`Second Party ${getCompanyFieldLabels(businessConstitution).panLabel}`, granteePan, false),
+            fieldEntry(`Second Party ${granteeLabels.panLabel}`, granteePan, false),
             fieldEntry(
-              isGranteeCompany ? 'Second Party Registered Office Address of Company' : 'Second Party Business Address',
-              granteeAddress,
-              false
+              `Second Party ${granteeRegMeta.label}`,
+              granteeCin,
+              !(granteeRegMeta.required && !isGranteeSoleProp)
             ),
-            ...buildAddressAnnotatedFields('Second Party', granteeAddress, granteeAddressDetails, false),
-            fieldEntry(`Second Party ${getCompanyRegFieldMeta(businessConstitution).label}`, granteeCin, !isGranteeCompany),
-            fieldEntry('Second Party Company / Firm GSTIN Number', granteeGstin, true),
-            fieldEntry(`Second Party ${getCompanyFieldLabels(businessConstitution).incDateLabel}`, granteeIncDate, true),
+            fieldEntry('Second Party Company / Firm GSTIN Number', granteeGstin, !isGranteeGstinReq),
+            fieldEntry(`Second Party ${granteeLabels.incDateLabel}`, granteeIncDate, true),
             fieldEntry('Second Party Official Email Address', granteeEmail, false),
-            fieldEntry('Second Party Board Resolution / Auth Letter Date', granteeAuthDate, !isGranteeCompany),
-            fieldEntry('Second Party Nature of Business Operations', natureOfOperations, false, natureOptions),
-            fieldEntry('Second Party Custom Nature of Operations Description', customNatureOfOperations, natureOfOperations !== 'Other'),
-            fieldEntry(
-              isGranteeCompany ? `Second Party ${getCompanyFieldLabels(businessConstitution).signatoryLabel}` : 'Second Party Proprietor Full Legal Name',
-              granteeSignatoryName,
+            fieldEntry('Second Party Nature of Business Operations', natureOfOperations, false),
+            ...(natureOfOperations === 'Other'
+              ? [fieldEntry('Second Party Specify Nature of Business Operations', customNatureOfOperations, false)]
+              : []),
+            ...buildAddressAnnotatedFields(
+              `Second Party ${granteeLabels.addressLabel}`,
+              granteeAddress,
+              granteeAddressDetails,
               false
             ),
+            fieldEntry(`Second Party ${granteeLabels.signatoryLabel}`, granteeSignatoryName, false),
             fieldEntry("Second Party Signatory Father's Name", granteeSignatoryFatherName, false),
-            fieldEntry('Second Party Signatory Designation', granteeDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-            checkboxEntry(`Second Party ${ENTITY_AUTH_CONFIRM_LABEL}`, granteeEntityAuthConfirmed, false),
-            fieldEntry('Second Party Authorization Letter / Board Resolution File', authorizationDocFile ? `${authorizationDocFile.fileName} (${Math.round(authorizationDocFile.sizeBytes / 1024)} KB)` : '', true)
+            fieldEntry('Second Party Signatory Designation', granteeDesignation, false),
+            ...(!isGranteeSoleProp
+              ? [
+                  fieldEntry(
+                    'Second Party Board Resolution / Auth Letter Date',
+                    granteeAuthDate,
+                    !isGranteeAuthReq
+                  )
+                ]
+              : []),
+            fieldEntry(
+              'Second Party Authorization Letter / Board Resolution',
+              authorizationDocFile
+                ? `${authorizationDocFile.fileName} (${Math.max(1, Math.round(authorizationDocFile.sizeBytes / 1024))} KB)`
+                : '',
+              true
+            ),
+            checkboxEntry(
+              'Second Party Authorization Confirmation',
+              granteeEntityAuthConfirmed,
+              false,
+              `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+            )
           ]
         },
         {
           pageNumber: '3B',
           sectionTitle: 'Premises Location, Area & Boundaries',
           fields: [
-            fieldEntry('Premises Complete Address', premisesAddress, false),
-            fieldEntry('Municipal Ward Number / Zone', wardNumber, true),
-            fieldEntry('Property Tax Holding / Survey No.', propertyTaxAssessmentNo, true),
+            ...buildAddressAnnotatedFields(
+              'Premises',
+              premisesAddress,
+              premisesAddressDetails,
+              false,
+              'property'
+            ),
+            fieldEntry('Municipal Ward Number / Zone Name', wardNumber, true),
+            fieldEntry('Property Tax Holding / Khasra / Survey Number', propertyTaxAssessmentNo, true),
             fieldEntry('Super Built-up Area (Sq. Ft.)', superBuiltupArea, true),
             fieldEntry('Carpet Area (Sq. Ft.)', carpetArea, true),
-            checkboxEntry('Boundaries Marked Optional', boundariesOptional, true),
+            checkboxEntry(
+              'Property Boundaries — Change to Optional',
+              boundariesOptional,
+              true,
+              'Confirmed: Property boundaries changed to Optional'
+            ),
             fieldEntry('East Boundary', eastBound, boundariesOptional),
             fieldEntry('West Boundary', westBound, boundariesOptional),
             fieldEntry('North Boundary', northBound, boundariesOptional),
@@ -878,24 +954,53 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
           pageNumber: 4,
           sectionTitle: 'Operational Clauses & Statutory Permissions',
           fields: [
-            checkboxEntry('Government Registration Permission (GST, MSME, Shop & Est, Trade License)', clauseMultiAgency, true),
-            checkboxEntry('Tax Officer Inspection Permission (Physical verification & spot inspection)', clausePhysicalVerification, true),
-            checkboxEntry('Signboard Display Permission (Display business name & GSTIN signboard)', clauseSignboard, true),
-            checkboxEntry('Books & Invoices Permission (Maintain tax invoices, ledgers & accounting records)', clauseBooks, true),
-            checkboxEntry('Structural Limits (Temporary partitions / false ceiling without beam damage)', clauseStructural, true),
-            checkboxEntry('FSSAI Licensing Consent', clauseFssai, true),
-            checkboxEntry('Fire Safety Compliance Consent', clauseFireSafety, true),
-            checkboxEntry('Health Trade License Consent', clauseHealthTrade, true),
-            checkboxEntry('Electricity Meter / Load Enhancement Consent', meterLoadConsent, true),
-            fieldEntry('NOC Validity / Duration', nocDuration, false, nocDurationOptions),
-            fieldEntry('Custom NOC Duration', customNocDuration, nocDuration !== 'Custom'),
-            fieldEntry('Sub-Letting & Co-Working Permission', sublettingPermission, false, ['Not Allowed', 'Allowed']),
-            fieldEntry('Property Tax Escalation Responsibility', propertyTaxEscalation, false, ['Fully Paid by Landlord', 'Reimbursed by Tenant', 'Divided on Pro-rata Basis']),
-            checkboxEntry('Landlord Indemnity Clause (Tenant solely responsible for taxes & liabilities)', landlordIndemnityAccepted, false),
             checkboxEntry(
-              `${getSignatoryAuthorityCopy(isCorpLandlord).title} (${getSignatoryAuthorityCopy(isCorpLandlord).checkboxLabel})`,
+              'Government Registration Permission',
+              clauseMultiAgency,
+              true,
+              'Agreed & Confirmed: The landlord has no objection to the tenant obtaining GST, MSME, Shop & Establishment, or Trade License registrations at this address.'
+            ),
+            checkboxEntry(
+              'Tax Officer Inspection',
+              clausePhysicalVerification,
+              true,
+              'Agreed & Confirmed: GST and tax authorities have full permission to visit this address for physical verification and spot inspection.'
+            ),
+            checkboxEntry(
+              'Signboard Display Permission',
+              clauseSignboard,
+              true,
+              'Agreed & Confirmed: The tenant may install their business name and GST number signboard outside the shop or office.'
+            ),
+            checkboxEntry(
+              'Books & Invoices Permission',
+              clauseBooks,
+              true,
+              "Agreed & Confirmed: The business's tax invoices, ledgers, and accounting records may be maintained at this address."
+            ),
+            checkboxEntry(
+              'Structural Limits',
+              clauseStructural,
+              true,
+              'Agreed & Confirmed: Temporary partitions or false ceiling work may be carried out without damaging any main structural beams or load-bearing walls.'
+            ),
+            fieldEntry('NOC Validity / Duration', nocDuration, false),
+            ...(nocDuration === 'Custom'
+              ? [fieldEntry('Custom NOC Validity Duration', customNocDuration, false)]
+              : []),
+            fieldEntry('Sub-Letting & Co-Working Permission', sublettingPermission, false),
+            fieldEntry('Property Tax Escalation Responsibility', propertyTaxEscalation, false),
+            checkboxEntry(
+              'Landlord Indemnity',
+              landlordIndemnityAccepted,
+              false,
+              "Agreed & Confirmed: The tenant shall remain solely responsible for all business operations, statutory taxes, GST filings, and commercial liabilities. No tax liability or attachment shall apply to the landlord's property."
+            ),
+            checkboxEntry(
+              `${landlordCopy.title} — ${landlordCopy.question}`,
               signatoryAuthorized,
-              false
+              false,
+              `Agreed & Confirmed: ${landlordCopy.checkboxLabel}`
             ),
             fieldEntry(
               'Custom Operational Conditions',
@@ -912,130 +1017,77 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
           fields: [
             fieldEntry('Witness 1 Full Legal Name', witness1Name, false),
             fieldEntry("Witness 1 Father's / Husband's Name", witness1FatherName, false),
-            fieldEntry('Witness 1 Profession', witness1Profession, true),
             fieldEntry('Witness 1 Email Address', witness1Email, false),
-            checkboxEntry('Witness 1 Confirmed Above 18+', witness1Above18, false),
-            fieldEntry('Witness 1 Residential Address', witness1Address, false),
-            fieldEntry('Witness 1 Mobile Number', witness1Mobile, false),
+            fieldEntry('Witness 1 Mobile Number (10 Digits)', witness1Mobile, false),
+            fieldEntry('Witness 1 Profession / Job Title', witness1Profession, true),
+            ...buildAddressAnnotatedFields(
+              'Witness 1 Residential',
+              witness1Address,
+              witness1AddressDetails,
+              false
+            ),
+            checkboxEntry(
+              'Witness 1 Age Confirmation',
+              witness1Above18,
+              false,
+              'Agreed & Confirmed: Witness is above 18+'
+            ),
             fieldEntry('Witness 2 Full Legal Name', witness2Name, false),
             fieldEntry("Witness 2 Father's / Husband's Name", witness2FatherName, false),
-            fieldEntry('Witness 2 Profession', witness2Profession, true),
             fieldEntry('Witness 2 Email Address', witness2Email, false),
-            checkboxEntry('Witness 2 Confirmed Above 18+', witness2Above18, false),
-            fieldEntry('Witness 2 Residential Address', witness2Address, false),
-            fieldEntry('Witness 2 Mobile Number', witness2Mobile, false),
-            fieldEntry('Execution & Delivery Mode', deliveryPreference, false, ['digital', 'physical', 'hybrid']),
-            fieldEntry('Shipping Postal Address', shippingAddress, deliveryPreference === 'digital'),
-            fieldEntry('Shipping PIN Code', shippingPincode, deliveryPreference === 'digital'),
-            fieldEntry('Shipping Contact Phone', shippingPhone, deliveryPreference === 'digital'),
-            fieldEntry('Total Payable Post-Delivery (INR)', `₹${pricing.totalPayable}`, false)
+            fieldEntry('Witness 2 Mobile Number (10 Digits)', witness2Mobile, false),
+            fieldEntry('Witness 2 Profession / Job Title', witness2Profession, true),
+            ...buildAddressAnnotatedFields(
+              'Witness 2 Residential',
+              witness2Address,
+              witness2AddressDetails,
+              false
+            ),
+            checkboxEntry(
+              'Witness 2 Age Confirmation',
+              witness2Above18,
+              false,
+              'Agreed & Confirmed: Witness is above 18+'
+            ),
+            fieldEntry(
+              'Execution & Delivery Mode',
+              deliveryPreference === 'digital'
+                ? 'Digital e-Sign PDF'
+                : deliveryPreference === 'physical'
+                ? 'Physical Stamp Paper'
+                : 'Standard Selection — Mixed (Digitally + Physically Both)',
+              false
+            ),
+            ...(deliveryPreference !== 'digital'
+              ? [
+                  ...buildAddressAnnotatedFields(
+                    'Shipping Postal',
+                    shippingAddress,
+                    shippingAddressDetails,
+                    false
+                  ),
+                  fieldEntry('Shipping Contact Phone Number', shippingPhone, false)
+                ]
+              : []),
+            fieldEntry('Total Amount Due Post-Delivery (INR)', `₹${pricing.totalPayable}`, false)
           ]
         }
       ];
 
-      // 1. Gather complete sensitive data for zero-database encryption
+      // 1. Gather clean sensitive data for zero-database encryption (zero redundant duplicates)
       const sensitiveData = {
         orderId: newOrderId,
         submissionOverview,
-        submittedDate: submissionOverview.submittedDate,
-        submittedTime: submissionOverview.submittedTime,
-        requestType: submissionOverview.requestType,
-        mainCategory: submissionOverview.mainCategory,
-        subCategory: submissionOverview.subCategory,
-        docTitle: 'Commercial No-Objection Certificate (NOC)',
+        documentTitle: 'Commercial No-Objection Certificate (NOC)',
+        formName: 'Commercial No-Objection Certificate (NOC)',
         category: initialDoc.category,
         state: selectedState,
-        purposes,
-        stampProcurementMode,
-        physicalStampFile,
-        stampCostBorneBy: stampCostBorneBy === 'Custom Split' ? customSplitText : stampCostBorneBy,
-        stampDutyAmount: pricing.stamp,
-        landlord: {
-          entityType: landlordOwnershipType,
-          name: landlordName,
-          fatherName: landlordFatherName,
-          address: isCorpLandlord ? corpRegAddress : landlordAddress,
-          pan: landlordPan,
-          mobile: landlordMobile,
-          email: landlordEmail,
-          clearTitleDeclared,
-          entityAuthConfirmed: isCorpLandlord ? landlordEntityAuthConfirmed : undefined,
-          coOwners: coOwners.length > 0 ? coOwners : undefined,
-          corporate: isCorpLandlord ? {
-            corpCin,
-            corpGstin,
-            corpIncDate,
-            corpRegAddress,
-            corpRepName,
-            corpRepDesignation,
-            corpResolutionDate
-          } : undefined
-        },
-        grantee: {
-          businessName: proposedBusinessName,
-          constitutionType: businessConstitution,
-          pan: granteePan,
-          gstin: granteeGstin,
-          incorporationDate: granteeIncDate,
-          authDate: granteeAuthDate,
-          email: granteeEmail,
-          address: granteeAddress,
-          cin: granteeCin,
-          natureOfOperations: natureOfOperations === 'Other' ? customNatureOfOperations : natureOfOperations,
-          authorizedPerson: granteeSignatoryName,
-          fatherName: granteeSignatoryFatherName,
-          designation: granteeDesignation,
-          entityAuthConfirmed: granteeEntityAuthConfirmed,
-          authorizationDocUploaded,
-          authorizationDocFile
-        },
-        property: {
-          address: premisesAddress,
-          classification: propertyClassification,
-          wardNumber,
-          propertyTaxAssessmentNo,
-          superBuiltupArea,
-          carpetArea,
-          boundariesOptional,
-          boundaries: { eastBound, westBound, northBound, southBound, structured: propertyBoundaries }
-        },
-        clauses: {
-          clauseMultiAgency,
-          clausePhysicalVerification,
-          clauseSignboard,
-          clauseBooks,
-          clauseStructural,
-          clauseFssai,
-          clauseFireSafety,
-          clauseHealthTrade,
-          nocDuration: effectiveNocDuration,
-          sublettingPermission,
-          propertyTaxEscalation,
-          meterLoadConsent,
-          landlordIndemnityAccepted,
-          signatoryAuthorized,
-          customClauses
-        },
-        witnesses: [
-          { name: witness1Name, fatherName: witness1FatherName, profession: witness1Profession, email: witness1Email, isAbove18: witness1Above18, address: witness1Address, mobile: witness1Mobile },
-          { name: witness2Name, fatherName: witness2FatherName, profession: witness2Profession, email: witness2Email, isAbove18: witness2Above18, address: witness2Address, mobile: witness2Mobile }
-        ],
-        delivery: {
-          deliveryPreference,
-          shippingAddress: deliveryPreference !== 'digital' ? shippingAddress : undefined,
-          pincode: deliveryPreference !== 'digital' ? shippingPincode : undefined,
-          shippingPhone: deliveryPreference !== 'digital' ? shippingPhone : undefined
-        },
-        pricing,
-        uploadedDocuments,
+        clientName: landlordName || 'Applicant',
+        clientPhone: landlordMobile || '',
+        clientEmail: landlordEmail || '',
         sections,
+        uploadedDocuments,
         isUnilateral: false,
-        firstPartyAddressDetails: isCorpLandlord ? corpRegAddressDetails : landlordAddressDetails,
-        secondPartyAddressDetails: granteeAddressDetails,
-        agreementValiditySummary: effectiveNocDuration,
-        verificationPlace: selectedState,
-        verificationDate: todayISO,
-        declarationsAccepted: true,
         consentProof,
         timestamp: now.toISOString()
       };
@@ -2299,7 +2351,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               label="Premises Address"
               variant="property"
               value={premisesAddress}
-              onChangeAddress={(addr) => setPremisesAddress(addr)}
+              onChangeAddress={(addr, details) => {
+                setPremisesAddress(addr);
+                if (details) setPremisesAddressDetails(details);
+              }}
               required
             />
 
@@ -2655,6 +2710,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 onMobileChange={setWitness1Mobile}
                 address={witness1Address}
                 onAddressChange={setWitness1Address}
+                onAddressDetailsChange={setWitness1AddressDetails}
               />
 
               <WitnessDetailsCard
@@ -2673,6 +2729,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 onMobileChange={setWitness2Mobile}
                 address={witness2Address}
                 onAddressChange={setWitness2Address}
+                onAddressDetailsChange={setWitness2AddressDetails}
               />
             </div>
 
@@ -2754,8 +2811,11 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                     value={shippingAddress}
                     onChangeAddress={(fullAddr, details) => {
                       setShippingAddress(fullAddr);
-                      if (details?.pincode !== undefined) {
-                        setShippingPincode(details.pincode);
+                      if (details) {
+                        setShippingAddressDetails(details);
+                        if (details.pincode !== undefined) {
+                          setShippingPincode(details.pincode);
+                        }
                       }
                     }}
                     required

@@ -18,13 +18,13 @@ import {
   prefetchWizardNetworking,
   playConfirmationChime,
   buildSubmissionOverview,
+  buildAddressAnnotatedFields,
   fieldEntry,
-  checkboxEntry,
   DossierSection
 } from '../services/encryptionService';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { showToast } from '../services/toastService';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { WhiteSelect } from './WhiteSelect';
@@ -110,15 +110,12 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
   const [assessmentYear, setAssessmentYear] = useState('AY 2026-27 (FY 2025-26)');
   const [incomeSource, setIncomeSource] = useState('Salary');
   const [taxAddress, setTaxAddress] = useState('');
+  const [taxAddressDetails, setTaxAddressDetails] = useState<AddressData | null>(null);
 
   // Other Filing specific fields
   const [otherFilingAddress, setOtherFilingAddress] = useState('');
+  const [otherFilingAddressDetails, setOtherFilingAddressDetails] = useState<AddressData | null>(null);
   const [whichFilingDetails, setWhichFilingDetails] = useState('');
-
-  // Registrations (Pvt Ltd, LLP, Trademark, FSSAI) fields - NO PAN/GSTIN
-  const [businessName, setBusinessName] = useState('');
-  const [businessActivity, setBusinessActivity] = useState('');
-  const [businessAddress, setBusinessAddress] = useState('');
 
   // General fallback fields
   const [generalDetails, setGeneralDetails] = useState('');
@@ -177,136 +174,111 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       requestType: requestTypeMap[category.id] || `${category.title} Request`,
       mainCategory: category.title,
       subCategory: selectedTitle,
-      availableCategories: SERVICE_CATEGORIES.map((c) => c.title),
-      availableSubCategories: category.services,
       documentTitle: selectedTitle,
       date: now
     });
 
-    const sections: DossierSection[] = [
-      {
-        pageNumber: 1,
-        sectionTitle: 'Applicant & Service Selection',
-        fields: [
-          fieldEntry('Category', category.title, false, SERVICE_CATEGORIES.map((c) => c.title)),
-          fieldEntry('Selected Service', selectedTitle, false, category.services),
-          fieldEntry('Applicant Full Name', name, false),
-          fieldEntry('10-Digit Mobile Number', phone, false),
-          fieldEntry('Email Address', email, false)
-        ]
-      }
-    ];
+    const sections: DossierSection[] = [];
 
     if (isInsurance) {
       sections.push({
-        pageNumber: 2,
-        sectionTitle: 'Vehicle & Policy Insurance Details',
+        pageNumber: 1,
+        sectionTitle: `${selectedTitle} Details`,
         fields: [
+          fieldEntry('Which Vehicle Insurance?', selectedTitle, false),
+          fieldEntry('Owner / Applicant Full Name', name, false),
+          fieldEntry('Mobile Number', phone, false),
+          fieldEntry('Email Address', email, false),
           fieldEntry('Vehicle Registration Number', vehicleNumber, isOtherInsurance),
-          fieldEntry('Chassis Number', chassisNumber, !isOtherInsurance),
-          fieldEntry('Engine Number', engineNumber, !isOtherInsurance),
-          fieldEntry('Is Current Policy Expired?', policyExpired, false, ['yes', 'no']),
-          fieldEntry('Preferred Policy Type', policyType, false, ['comprehensive', 'third_party']),
-          fieldEntry('Additional Insurance Notes / Requirements', insuranceNotes, true)
-        ]
-      });
-    } else if (isGstFiling) {
-      const gstMonths = ['October 2026', 'September 2026', 'August 2026'];
-      const gstQuarters = ['Q2 (Jul - Sep 2026)', 'Q1 (Apr - Jun 2026)', 'Q4 (Jan - Mar 2026)'];
-      sections.push({
-        pageNumber: 2,
-        sectionTitle: 'GST Return Filing Details',
-        fields: [
-          fieldEntry('15-Digit GSTIN', gstin, true),
-          fieldEntry('Filing Frequency', gstFrequency, false, ['monthly', 'quarterly']),
-          ...gstMonths.map((m) =>
-            checkboxEntry(`Return Month Selected — ${m}`, selectedMonths.includes(m), true)
+          fieldEntry('Chassis Number (Last 6 digits)', chassisNumber, true),
+          fieldEntry('Engine Number (Last 6 digits)', engineNumber, true),
+          fieldEntry(
+            'Is Current Policy Expired?',
+            policyExpired === 'yes' ? 'Yes (Expired)' : 'No (Active)',
+            false
           ),
-          fieldEntry('Selected Return Quarter', gstFrequency === 'quarterly' ? selectedQuarter : '', true, gstQuarters)
+          fieldEntry(
+            'Required Policy Coverage',
+            policyType === 'comprehensive' ? 'Comprehensive (1st Party)' : 'Third Party Only',
+            false
+          ),
+          fieldEntry('Vehicle Model / Special Request', insuranceNotes, true)
         ]
       });
-    } else if (isItrFiling) {
+    } else if (isFilings) {
+      const filingFields = [
+        fieldEntry('Full Legal Name', name, false),
+        fieldEntry('Mobile Number', phone, false),
+        fieldEntry('Email Address', email, false)
+      ];
+
+      if (isGstFiling) {
+        filingFields.push(
+          fieldEntry('GSTIN Number', gstin, true),
+          fieldEntry(
+            'Filing Frequency',
+            gstFrequency === 'monthly'
+              ? 'Monthly (GSTR-1 / 3B)'
+              : 'Quarterly (QRMP / CMP-08)',
+            false
+          ),
+          ...(gstFrequency === 'monthly'
+            ? [fieldEntry('Select Month(s) to File', selectedMonths.join(', '), false)]
+            : [fieldEntry('Select Quarter to File', selectedQuarter, false)])
+        );
+      } else if (isItrFiling) {
+        filingFields.push(
+          fieldEntry('Permanent Account Number (PAN)', panNumber, false),
+          fieldEntry('Assessment Year', assessmentYear, false),
+          fieldEntry('Primary Source of Income', incomeSource, false),
+          ...buildAddressAnnotatedFields(
+            'Communication Address',
+            taxAddress,
+            taxAddressDetails,
+            false,
+            'standard'
+          )
+        );
+      } else if (isOtherFiling) {
+        filingFields.push(
+          ...buildAddressAnnotatedFields(
+            'Address',
+            otherFilingAddress,
+            otherFilingAddressDetails,
+            false,
+            'standard'
+          ),
+          fieldEntry('Which Filing Assistance Do You Require?', whichFilingDetails, false)
+        );
+      }
+
       sections.push({
-        pageNumber: 2,
-        sectionTitle: 'Income Tax Return (ITR) Details',
-        fields: [
-          fieldEntry('10-Character PAN Number', panNumber, false),
-          fieldEntry('Assessment Year', assessmentYear, false, ['AY 2026-27 (FY 2025-26)', 'AY 2025-26 (FY 2024-25)']),
-          fieldEntry('Primary Income Source', incomeSource, false, [
-            'Salary',
-            'Business / Profession',
-            'House Property',
-            'Capital Gain',
-            'Other'
-          ]),
-          fieldEntry('Residential / Communication Address', taxAddress, false)
-        ]
-      });
-    } else if (isOtherFiling) {
-      sections.push({
-        pageNumber: 2,
-        sectionTitle: 'Other Filing Details',
-        fields: [
-          fieldEntry('Business / Applicant Address', otherFilingAddress, false),
-          fieldEntry('Which Filing / Compliance Needed', whichFilingDetails, false)
-        ]
-      });
-    } else if (isRegistrations) {
-      sections.push({
-        pageNumber: 2,
-        sectionTitle: 'Business Registration Details',
-        fields: [
-          fieldEntry('Proposed Business / Firm / Brand Name', businessName, false),
-          fieldEntry('Business Activity / Scope', businessActivity, true),
-          fieldEntry('Registered / Operating Address', businessAddress, true)
-        ]
+        pageNumber: 1,
+        sectionTitle: `${selectedTitle} Details`,
+        fields: filingFields
       });
     } else {
       sections.push({
-        pageNumber: 2,
-        sectionTitle: `${category.title} Specific Requirements`,
+        pageNumber: 1,
+        sectionTitle: `${selectedTitle} Details`,
         fields: [
-          fieldEntry('Business / Brand Name', businessName, true),
-          fieldEntry('Notice / Domain / Loan Details & Requirements', generalDetails, false)
+          fieldEntry('Full Name', name, false),
+          fieldEntry('Mobile Number', phone, false),
+          fieldEntry('Email Address', email, false),
+          fieldEntry('Requirements / Details', generalDetails, false)
         ]
       });
     }
 
-    // 1. Zero-Database Client-Side Encryption
     const sensitiveData = {
       orderId: ref,
       submissionOverview,
       sections,
       category: category.title,
       service: selectedTitle,
-      name,
-      phone,
-      email,
-      // Insurance fields
-      vehicleNumber: isInsurance ? vehicleNumber : undefined,
-      chassisNumber: isInsurance ? chassisNumber : undefined,
-      engineNumber: isInsurance ? engineNumber : undefined,
-      policyExpired: isInsurance ? policyExpired : undefined,
-      policyType: isInsurance ? policyType : undefined,
-      insuranceNotes: isInsurance ? insuranceNotes : undefined,
-      // GST Filing fields
-      gstin: isGstFiling ? gstin : undefined,
-      gstFrequency: isGstFiling ? gstFrequency : undefined,
-      selectedMonths: isGstFiling ? selectedMonths : undefined,
-      selectedQuarter: isGstFiling ? selectedQuarter : undefined,
-      // ITR Filing fields
-      panNumber: isItrFiling ? panNumber : undefined,
-      assessmentYear: isItrFiling ? assessmentYear : undefined,
-      incomeSource: isItrFiling ? incomeSource : undefined,
-      taxAddress: isItrFiling ? taxAddress : undefined,
-      // Other Filing fields
-      otherFilingAddress: isOtherFiling ? otherFilingAddress : undefined,
-      whichFilingDetails: isOtherFiling ? whichFilingDetails : undefined,
-      // Registration / Notice / Website / Loan fields
-      businessName,
-      businessAddress,
-      businessActivity,
-      generalDetails,
+      clientName: name,
+      clientPhone: phone,
+      clientEmail: email,
       timestamp: now.toISOString()
     };
     const encResult = encryptFormDataAndSign(sensitiveData);
@@ -894,7 +866,10 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
                         label="Communication Address"
                         variant="standard"
                         value={taxAddress}
-                        onChangeAddress={(fullAddr) => setTaxAddress(fullAddr)}
+                        onChangeAddress={(fullAddr, details) => {
+                          setTaxAddress(fullAddr);
+                          setTaxAddressDetails(details || null);
+                        }}
                         required
                       />
                     </div>
@@ -911,7 +886,10 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
                         label="Address"
                         variant="standard"
                         value={otherFilingAddress}
-                        onChangeAddress={(fullAddr) => setOtherFilingAddress(fullAddr)}
+                        onChangeAddress={(fullAddr, details) => {
+                          setOtherFilingAddress(fullAddr);
+                          setOtherFilingAddressDetails(details || null);
+                        }}
                         required
                       />
                     </div>

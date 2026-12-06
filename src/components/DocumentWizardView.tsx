@@ -58,17 +58,7 @@ import {
   CreatorSponsorshipPage4,
   CreatorSponsorshipDetails,
   DEFAULT_CREATOR_SPONSORSHIP_DETAILS,
-  validateCreatorSponsorshipPage4,
-  WORK_TYPE_OPTIONS,
-  PAYMENT_RECEIVE_OPTIONS,
-  LIVE_VIDEO_VALIDITY_OPTIONS,
-  PLATFORM_OPTIONS,
-  TERRITORY_OPTIONS,
-  CANCELLING_AGREEMENT_OPTIONS,
-  CONTENT_APPROVAL_OPTIONS,
-  USAGE_RIGHTS_OPTIONS,
-  BREACH_PENALTY_OPTIONS,
-  LEGAL_COPYRIGHT_OPTIONS
+  validateCreatorSponsorshipPage4
 } from './CreatorSponsorshipPage4';
 import { WhiteSelect } from './WhiteSelect';
 import {
@@ -76,31 +66,22 @@ import {
   CompanyEntityDetails,
   DEFAULT_COMPANY_ENTITY_DETAILS,
   validateCompanyEntityFields,
-  COMPANY_SUBTYPE_OPTIONS,
-  COMPANY_DESIGNATION_OPTIONS,
-  getCompanyRegFieldMeta
+  getCompanyRegFieldMeta,
+  getCompanyFieldLabels,
+  isGstinRequiredForSubType,
+  isAuthDateRequired,
+  ENTITY_AUTH_CONFIRM_LABEL
 } from './CompanyEntityFields';
 import {
   ContentRightsPage4,
   ContentRightsDetails,
   DEFAULT_CONTENT_RIGHTS_DETAILS,
-  validateContentRightsPage4,
-  CONTENT_NATURE_OPTIONS,
-  RIGHT_TO_MODIFY_OPTIONS,
-  PAYMENT_MADE_HOW_OPTIONS,
-  TAXES_OPTIONS,
-  ORIGINALITY_CLAIM_OPTIONS,
-  USAGE_PLATFORM_OPTIONS,
-  TIME_PERIOD_OPTIONS,
-  REUSE_RESTRICTION_OPTIONS,
-  CREATOR_NAME_OPTIONS,
-  CONFIDENTIALITY_OPTIONS
+  validateContentRightsPage4
 } from './ContentRightsPage4';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
   DEFAULT_AGREEMENT_VALIDITY,
-  AGREEMENT_VALIDITY_OPTIONS_LABELS,
   formatAgreementValidity,
   isAgreementValidityValid
 } from './AgreementValiditySection';
@@ -109,16 +90,7 @@ import {
   CopyrightTransferDetails,
   DEFAULT_COPYRIGHT_TRANSFER_DETAILS,
   validateCopyrightTransferPage4,
-  calculateCopyrightTransferUPStampDuty,
-  COPYRIGHT_CONTENT_TYPES,
-  TRANSFER_EFFECT_OPTIONS,
-  RAW_SOURCE_FILE_OPTIONS,
-  EDITING_RETRANSFER_OPTIONS,
-  NAME_MENTION_OPTIONS,
-  AI_DISCLOSURE_OPTIONS,
-  EXISTING_COMMITMENTS_OPTIONS,
-  REFUND_CANCELLATION_OPTIONS,
-  MORAL_RESPECTFUL_USE_OPTIONS
+  calculateCopyrightTransferUPStampDuty
 } from './CopyrightTransferPage4';
 import {
   FreelancerServicePage4,
@@ -126,17 +98,7 @@ import {
   FreelancerServiceDetails,
   DEFAULT_FREELANCER_SERVICE_DETAILS,
   validateFreelancerServicePage4,
-  getEffectiveOwnRules,
-  FREELANCER_WORK_KINDS,
-  FREELANCER_EXTRA_CHANGES_OPTIONS,
-  FREELANCER_PAYMENT_HOW_OPTIONS,
-  FREELANCER_TAXES_OPTIONS,
-  FREELANCER_OWNERSHIP_OPTIONS,
-  FREELANCER_CANCEL_MONEY_OPTIONS,
-  FREELANCER_CONFIDENTIALITY_OPTIONS,
-  FREELANCER_TOOLS_OPTIONS,
-  FREELANCER_EXTRA_COST_OPTIONS,
-  FREELANCER_DONE_CONFIRMATION_OPTIONS
+  getEffectiveOwnRules
 } from './FreelancerServicePage4';
 import {
   NdaPage4,
@@ -145,17 +107,7 @@ import {
   DEFAULT_NDA_DETAILS,
   validateNdaPage4,
   getEffectiveNdaOwnRules,
-  formatNdaSecretDuration,
-  NDA_WHO_SHARES_OPTIONS,
-  NDA_WHAT_IS_SECRET_OPTIONS,
-  NDA_WHY_SHARED_OPTIONS,
-  NDA_HANDLING_RULES_OPTIONS,
-  NDA_SHARE_WITH_TEAM_OPTIONS,
-  NDA_NOT_SECRET_OPTIONS,
-  NDA_RETURN_DELETE_OPTIONS,
-  NDA_BREACH_OPTIONS,
-  NDA_NOTICE_OPTIONS,
-  NDA_WRITTEN_TERMS_OPTIONS
+  formatNdaSecretDuration
 } from './NdaPage4';
 import {
   VideoAudioReleasePage4,
@@ -164,17 +116,7 @@ import {
   DEFAULT_VIDEO_AUDIO_DETAILS,
   validateVideoAudioReleasePage4,
   getEffectiveVideoAudioOwnRules,
-  formatVideoAudioDuration,
-  VIDEO_AUDIO_MEDIA_TYPES,
-  VIDEO_AUDIO_USAGE_TYPES,
-  VIDEO_AUDIO_TERRITORY_OPTIONS,
-  VIDEO_AUDIO_WHEN_PAID_OPTIONS,
-  VIDEO_AUDIO_HOW_COUNTED_OPTIONS,
-  VIDEO_AUDIO_EDITING_OPTIONS,
-  VIDEO_AUDIO_IDENTITY_OPTIONS,
-  VIDEO_AUDIO_RIGHTS_CONFIRM_OPTIONS,
-  VIDEO_AUDIO_NOTICE_OPTIONS,
-  VIDEO_AUDIO_WRITTEN_RULES_OPTIONS
+  formatVideoAudioDuration
 } from './VideoAudioReleasePage4';
 import {
   ProprietorshipDeedPage4,
@@ -184,10 +126,6 @@ import {
   validateProprietorshipDeedPage4,
   formatProprietorshipCancelNotice,
   formatProprietorshipFinancialSummary,
-  PROPRIETORSHIP_TERRITORY_OPTIONS,
-  PROPRIETORSHIP_PLATFORM_OPTIONS,
-  PROPRIETORSHIP_NOTICE_METHOD_OPTIONS,
-  PROPRIETORSHIP_WRITTEN_RULES_OPTIONS,
   PROPRIETORSHIP_TRUTH_CONFIRM_LABEL,
   PROPRIETORSHIP_RESPONSIBILITY_LABEL,
   PROPRIETORSHIP_SOLE_OWNERSHIP_LABEL
@@ -203,19 +141,8 @@ import {
   formatFounderMoneyTreatment,
   formatFounderExitRuleSummary,
   getFounderBusinessTypeMetadata,
-  FOUNDER_BUSINESS_TYPE_OPTIONS,
-  FOUNDER_NAME_STATUS_OPTIONS,
-  FOUNDER_SELLING_TERRITORY_OPTIONS,
-  FOUNDER_MONEY_MODES,
-  FOUNDER_WHO_PUTS_MONEY_OPTIONS,
-  FOUNDER_REMOVAL_OPTIONS,
-  FOUNDER_TIME_COMMITMENT_OPTIONS,
-  FOUNDER_BIG_DECISION_OPTIONS,
   FOUNDER_CONFIDENTIALITY_KEEP_PRIVATE_LABEL,
-  FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL,
-  FOUNDER_DISPUTE_OPTIONS,
-  FOUNDER_WRITTEN_RULES_OPTIONS,
-  FOUNDER_NOTICE_OPTIONS
+  FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL
 } from './FounderAgreementPage4';
 import {
   EquipmentLeasePage4,
@@ -223,17 +150,7 @@ import {
   EquipmentLeaseDetails,
   DEFAULT_EQUIPMENT_LEASE_DETAILS,
   validateEquipmentLeasePage4,
-  getEffectiveEquipmentLeaseOwnRules,
-  formatEquipmentRentSummary,
-  EQUIPMENT_LEASE_PERIOD_OPTIONS,
-  EQUIPMENT_CONDITION_OPTIONS,
-  EQUIPMENT_MAINTENANCE_OPTIONS,
-  EQUIPMENT_DAMAGE_OPTIONS,
-  EQUIPMENT_SUBLEASE_OPTIONS,
-  EQUIPMENT_RETURN_CONDITION_OPTIONS,
-  EQUIPMENT_DISPUTE_OPTIONS,
-  EQUIPMENT_WRITTEN_RULES_OPTIONS,
-  EQUIPMENT_NOTICE_METHOD_OPTIONS
+  getEffectiveEquipmentLeaseOwnRules
 } from './EquipmentLeasePage4';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
@@ -244,9 +161,6 @@ import {
   DEFAULT_NAME_CHANGE_DETAILS,
   validateNameChangePage4,
   formatAdoptedFullName,
-  NAME_CHANGE_REASON_OPTIONS,
-  NAME_CHANGE_PURPOSE_OPTIONS,
-  NAME_CHANGE_NEWSPAPER_OPTIONS,
   NAME_CHANGE_DECLARATION_POINTS
 } from './NameChangeAffidavitPage4';
 import {
@@ -261,9 +175,6 @@ import {
   AddressProofDetails,
   DEFAULT_ADDRESS_PROOF_DETAILS,
   validateAddressProofPage4,
-  getEffectiveWrongAddress,
-  getEffectiveCorrectAddress,
-  ADDRESS_PROOF_REASON_OPTIONS,
   ADDRESS_PROOF_DECLARATION_POINTS
 } from './AddressProofAffidavitPage4';
 import {
@@ -271,8 +182,6 @@ import {
   DobCorrectionDetails,
   DEFAULT_DOB_CORRECTION_DETAILS,
   validateDobCorrectionPage4,
-  DOB_CORRECTION_REASON_OPTIONS,
-  DOB_CORRECTION_PURPOSE_OPTIONS,
   DOB_CORRECTION_DECLARATION_POINTS
 } from './DobCorrectionAffidavitPage4';
 import {
@@ -281,7 +190,6 @@ import {
   DEFAULT_LOSS_OF_DOCUMENT_DETAILS,
   validateLossOfDocumentPage4,
   LOSS_POLICE_REPORT_OPTIONS,
-  LOSS_PURPOSE_OPTIONS,
   LOSS_DECLARATION_POINTS
 } from './LossOfDocumentAffidavitPage4';
 import {
@@ -316,7 +224,6 @@ import {
   validateIncomeAffidavitPage4,
   formatIncomePeriodSummary,
   formatIncomeBasisSummary,
-  INCOME_BASIS_OPTIONS,
   INCOME_TAX_STATUS_OPTIONS,
   INCOME_FAMILY_MODE_OPTIONS,
   INCOME_DISPUTE_OPTIONS,
@@ -363,10 +270,6 @@ import {
   DEFAULT_GENERAL_CONSENT_DETAILS,
   validateGeneralConsentPage4,
   validateGeneralConsentDeclarations,
-  formatGeneralConsentMoneySummary,
-  CONSENT_STOP_OPTIONS,
-  CONSENT_PRIVACY_OPTIONS,
-  CONSENT_MONEY_OPTIONS,
   CONSENT_DECLARATION_CHECKBOXES
 } from './GeneralConsentPage4';
 import {
@@ -376,9 +279,6 @@ import {
   validateDeclarationLetterPage4,
   formatDeclarationPeriodSummary,
   formatDeclarationTypeLabel,
-  DECLARATION_TYPE_OPTIONS,
-  DECLARATION_SIGNING_CAPACITY_OPTIONS,
-  DECLARATION_DISPUTE_CHECK_OPTIONS,
   DECLARATION_AUTHORITY_CHECKBOX_TEXT,
   DECLARATION_LETTER_CHECKBOXES
 } from './DeclarationLetterPage4';
@@ -388,8 +288,6 @@ import {
   DEFAULT_OLD_VEHICLE_DECLARATION_DETAILS,
   validateOldVehicleDeclarationPage4,
   validateOldVehicleDeclarationDeclarations,
-  OLD_VEHICLE_ROLE_OPTIONS,
-  OLD_VEHICLE_CONDITION_OPTIONS,
   OLD_VEHICLE_DECLARATION_CHECKBOXES
 } from './OldVehicleDeclarationPage4';
 import {
@@ -405,19 +303,6 @@ import {
   getEffectiveDeviceColor,
   computeRemainingBalanceAmount,
   formatUsedElectronicsWarrantyText,
-  formatUsedElectronicsPaymentSummary,
-  getAdaptiveDeviceChecks,
-  getAdaptiveAccessories,
-  USED_ELECTRONICS_GADGET_CATEGORIES,
-  USED_ELECTRONICS_BRANDS,
-  USED_ELECTRONICS_CONDITION_OPTIONS,
-  USED_ELECTRONICS_ORIGIN_OPTIONS,
-  USED_ELECTRONICS_INVOICE_STATUS_OPTIONS,
-  USED_ELECTRONICS_LOAN_STATUS_OPTIONS,
-  USED_ELECTRONICS_ACCOUNT_LOCK_OPTIONS,
-  USED_ELECTRONICS_PAYMENT_STATUS_OPTIONS,
-  USED_ELECTRONICS_PAYMENT_METHODS,
-  USED_ELECTRONICS_WARRANTY_OPTIONS,
   USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL,
   USED_ELECTRONICS_DECLARATION_CHECKBOXES
 } from './UsedElectronicsSalesPage4';
@@ -1631,21 +1516,153 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         date: now
       });
 
-      const stateOptions = STATE_CATEGORIES.map((s) => s.name);
-      const docTitleOptions = INITIAL_FRONT_DOCUMENTS.map((d) => d.title);
+      const buildCompanyPartyFields = (params: {
+        prefix: string;
+        companyDetails: CompanyEntityDetails;
+        entityName: string;
+        signatoryName: string;
+        designation: string;
+        customDesignation: string;
+        incorporationDate: string;
+        registeredAddress: string;
+        addressDetails: AddressData | null;
+        email: string;
+        mobile: string;
+        companyPan: string;
+        entityAuthConfirmed: boolean;
+      }) => {
+        const {
+          prefix,
+          companyDetails,
+          entityName,
+          signatoryName,
+          designation,
+          customDesignation,
+          incorporationDate,
+          registeredAddress,
+          addressDetails,
+          email,
+          mobile,
+          companyPan,
+          entityAuthConfirmed
+        } = params;
+        const isSoleProp = companyDetails.subType === 'Sole Proprietorship Firm';
+        const labels = getCompanyFieldLabels(companyDetails.subType);
+        const regMeta = getCompanyRegFieldMeta(companyDetails.subType);
+        const gstinRequired = isGstinRequiredForSubType(companyDetails.subType);
+        const authDateMandatory = isAuthDateRequired(companyDetails.subType);
+
+        return [
+          fieldEntry(`${prefix} Entity Type`, 'Company / Firm', false),
+          fieldEntry(`${prefix} Company / Firm Type`, companyDetails.subType, false),
+          ...(isSoleProp
+            ? [
+                fieldEntry(`${prefix} ${labels.signatoryLabel}`, signatoryName, false),
+                fieldEntry(`${prefix} ${labels.entityNameLabel}`, entityName, false),
+                fieldEntry(`${prefix} ${labels.panLabel}`, companyPan, false),
+                fieldEntry(`${prefix} GSTIN Number`, companyDetails.gstin, true),
+                fieldEntry(`${prefix} ${regMeta.label}`, companyDetails.regNumber, true),
+                fieldEntry(`${prefix} ${labels.incDateLabel}`, incorporationDate, true),
+                fieldEntry(`${prefix} Email Address`, email, false),
+                fieldEntry(`${prefix} Mobile Number`, mobile, false),
+                ...buildAddressAnnotatedFields(
+                  `${prefix} ${labels.addressLabel}`,
+                  registeredAddress,
+                  addressDetails,
+                  false
+                )
+              ]
+            : [
+                fieldEntry(`${prefix} ${labels.entityNameLabel}`, entityName, false),
+                fieldEntry(`${prefix} ${regMeta.label}`, companyDetails.regNumber, !regMeta.required),
+                fieldEntry(`${prefix} Company / Firm GSTIN Number`, companyDetails.gstin, !gstinRequired),
+                fieldEntry(`${prefix} ${labels.panLabel}`, companyPan, false),
+                fieldEntry(`${prefix} ${labels.incDateLabel}`, incorporationDate, true),
+                fieldEntry(`${prefix} Official Company / Entity Email`, email, false),
+                ...buildAddressAnnotatedFields(
+                  `${prefix} ${labels.addressLabel}`,
+                  registeredAddress,
+                  addressDetails,
+                  false
+                ),
+                fieldEntry(`${prefix} ${labels.signatoryLabel}`, signatoryName, false),
+                fieldEntry(
+                  `${prefix} Signatory Designation`,
+                  designation === 'Other' ? customDesignation || 'Other' : designation,
+                  false
+                ),
+                fieldEntry(`${prefix} Authorized Mobile Number`, mobile, false),
+                fieldEntry(
+                  `${prefix} Board Resolution / Auth Letter Date`,
+                  companyDetails.authLetterDate,
+                  !authDateMandatory
+                ),
+                fieldEntry(`${prefix} Authorization Ref No.`, companyDetails.authLetterRef, true)
+              ]),
+          checkboxEntry(
+            `${prefix} Authorization Confirmation`,
+            entityAuthConfirmed,
+            false,
+            `Agreed & Confirmed: ${ENTITY_AUTH_CONFIRM_LABEL}`
+          )
+        ];
+      };
+
+      const buildSignatoryCheckbox = () => {
+        const copy = getSignatoryAuthorityCopy(firstPartyEntityType === 'Company');
+        return checkboxEntry(
+          `${copy.title} — ${copy.question}`,
+          signatoryAuthorized,
+          false,
+          `Agreed & Confirmed: ${copy.checkboxLabel}`
+        );
+      };
+
+      const formattedCustomTerms = customTerms
+        .filter((t) => t.title.trim() || t.description.trim())
+        .map((t, i) => `${i + 1}. ${t.title.trim() || 'Untitled'}: ${t.description.trim()}`)
+        .join(' | ');
+
+      const showEntityToggleOnPage2 =
+        !isAddressProofForm &&
+        !isNameChangeForm &&
+        !isDobCorrectionForm &&
+        !isLossOfDocumentForm &&
+        !isAntiRaggingForm &&
+        !isGapYearForm &&
+        !isIncomeForm &&
+        !isUnemploymentForm &&
+        !isFirstChildForm &&
+        !isSingleGirlChildForm;
+
+      const hasPage3 = isAntiRaggingForm || isMinorGuardianFlow || !isUnilateral;
 
       const sections = [
         {
           pageNumber: 1,
           sectionTitle: 'Page 1: Document Type, Jurisdiction & Stamp Selection',
           fields: [
-            fieldEntry('Selected Document Type', selectedDocTitle, false, docTitleOptions),
-            fieldEntry('Document Category', resolvedMainCategory, false, Array.from(new Set(INITIAL_FRONT_DOCUMENTS.map((d) => d.category)))),
-            fieldEntry('Execution Nature', isUnilateral ? 'Unilateral (1 Party)' : 'Bilateral (2 Parties)', false, ['Unilateral (1 Party)', 'Bilateral (2 Parties)']),
-            fieldEntry('Selected State / Union Territory', selectedState, false, stateOptions),
-            fieldEntry('Stamp Paper Value (INR)', `₹${activeStampValue}`, false, ['₹10', '₹20', '₹50', '₹100', '₹200', '₹500', '₹750']),
-            fieldEntry('Stamp Paper Override Applied', overrideStampValue !== null ? `Yes (₹${overrideStampValue})` : `Default Recommended (₹${autoStampValue})`, true),
-            fieldEntry('Stamp Duty Paid By', paidBy, false, isUnilateral ? ['First Party'] : ['First Party', 'Second Party', '50-50%'])
+            ...(isUsedElectronicsForm
+              ? [
+                  fieldEntry('State / Union Territory Selection', selectedState, false),
+                  fieldEntry('Type of Document', selectedDocTitle, false)
+                ]
+              : [
+                  fieldEntry('Type of Document', selectedDocTitle, false),
+                  fieldEntry('State / Union Territory Selection', selectedState, false)
+                ]),
+            ...(!isCopyrightTransferUP
+              ? [fieldEntry('Stamp Paper Value', `₹${activeStampValue}`, false)]
+              : []),
+            fieldEntry(
+              'Stamp Duty Paid By',
+              paidBy === 'First Party'
+                ? `First Party (${docConfig.firstPartyRole})`
+                : paidBy === 'Second Party'
+                ? `Second Party (${docConfig.secondPartyRole})`
+                : '50-50% Shared Equally',
+              false
+            )
           ]
         },
         {
@@ -1653,160 +1670,217 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           sectionTitle: `Page 2: 1st Party Details (${docConfig.firstPartyRole})`,
           fields:
             firstPartyEntityType === 'Company'
-              ? [
-                  fieldEntry('First Party Entity Type', 'Company / Firm', false, ['Individual', 'Company / Firm']),
-                  fieldEntry('First Party Company / Firm Structure', firstPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
-                  fieldEntry('First Party Registered Company / Firm Name', firstPartyName, false),
-                  fieldEntry(`First Party ${getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).label}`, firstPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(firstPartyCompanyDetails.subType).required),
-                  fieldEntry('First Party Company / Firm GSTIN Number', firstPartyCompanyDetails.gstin, true),
-                  fieldEntry('First Party Company / Firm PAN Card', firstPartyPan, false),
-                  fieldEntry('First Party Date of Incorporation', firstPartyAgeOrIncDate, true),
-                  fieldEntry('First Party Email Address', firstPartyEmail, false),
-                  fieldEntry('First Party Registered Office / Business Address', firstPartyAddress, false),
-                  ...buildAddressAnnotatedFields('First Party', firstPartyAddress, firstPartyAddressDetails, true),
-                  fieldEntry('First Party Authorized Signatory / Proprietor Name', firstPartySignatory, false),
-                  fieldEntry('First Party Signatory Designation', firstPartyDesignation === 'Other' ? firstPartyCustomDesignation : firstPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                  fieldEntry('First Party Authorized Mobile Number', firstPartyMobile, false),
-                  fieldEntry('First Party Board Resolution / Auth Letter Date', firstPartyCompanyDetails.authLetterDate, true),
-                  fieldEntry('First Party Authorization Ref No.', firstPartyCompanyDetails.authLetterRef, true),
-                  checkboxEntry('First Party Entity Signing Authorization Confirmed', firstPartyEntityAuthConfirmed, false)
-                ]
+              ? buildCompanyPartyFields({
+                  prefix: 'First Party',
+                  companyDetails: firstPartyCompanyDetails,
+                  entityName: firstPartyName,
+                  signatoryName: firstPartySignatory,
+                  designation: firstPartyDesignation,
+                  customDesignation: firstPartyCustomDesignation,
+                  incorporationDate: firstPartyAgeOrIncDate,
+                  registeredAddress: firstPartyAddress,
+                  addressDetails: firstPartyAddressDetails,
+                  email: firstPartyEmail,
+                  mobile: firstPartyMobile,
+                  companyPan: firstPartyPan,
+                  entityAuthConfirmed: firstPartyEntityAuthConfirmed
+                })
               : [
                   ...(isFirstChildForm
                     ? [
-                        fieldEntry('First Party Relation to First Child', firstChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        fieldEntry('First Party Relation to First Child', firstChildRelation, false),
                         ...(firstChildRelation === 'Others'
-                          ? [fieldEntry('First Party Relation with Child', firstChildOtherRelation, false)]
+                          ? [
+                              fieldEntry(
+                                'First Party Relation with Child',
+                                firstChildOtherRelation,
+                                false
+                              )
+                            ]
                           : [])
                       ]
                     : isSingleGirlChildForm
                     ? [
-                        fieldEntry('First Party Relation to Girl Child', singleGirlChildRelation, false, ['Fathers', 'Mothers', 'Others']),
+                        fieldEntry(
+                          'First Party Relation to Girl Child',
+                          singleGirlChildRelation,
+                          false
+                        ),
                         ...(singleGirlChildRelation === 'Others'
-                          ? [fieldEntry('First Party Relation with Girl Child', singleGirlChildOtherRelation, false)]
+                          ? [
+                              fieldEntry(
+                                'First Party Relation with Girl Child',
+                                singleGirlChildOtherRelation,
+                                false
+                              )
+                            ]
                           : [])
                       ]
-                    : [
-                        fieldEntry('First Party Entity Type', firstPartyEntityType, false, ['Individual', 'Company'])
-                      ]),
-                  fieldEntry(isNameChangeForm ? 'First Party Full Legal Name (Present Name)' : 'First Party Full Legal Name', firstPartyName, false),
-                  fieldEntry("First Party Father's / Husband's Name", firstPartyFatherName, true),
-                  fieldEntry('First Party Age / Date of Birth', firstPartyAgeOrIncDate, true),
+                    : showEntityToggleOnPage2
+                    ? [fieldEntry('First Party Entity Type', firstPartyEntityType, false)]
+                    : []),
+                  fieldEntry(
+                    isNameChangeForm
+                      ? 'First Party Full Legal Name (Present Name)'
+                      : 'First Party Full Legal Name',
+                    firstPartyName,
+                    false
+                  ),
+                  fieldEntry("First Party Father's / Husband's Name", firstPartyFatherName, false),
+                  fieldEntry('First Party Age / Date of Birth', firstPartyAgeOrIncDate, false),
+                  ...buildAddressAnnotatedFields(
+                    'First Party',
+                    firstPartyAddress,
+                    firstPartyAddressDetails,
+                    false
+                  ),
                   fieldEntry('First Party Email Address', firstPartyEmail, false),
-                  fieldEntry('First Party Complete Permanent Address', firstPartyAddress, false),
-                  ...buildAddressAnnotatedFields('First Party', firstPartyAddress, firstPartyAddressDetails, false),
                   fieldEntry('First Party Mobile Number', firstPartyMobile, false),
                   ...(isMinorGuardianFlow
                     ? []
-                    : [fieldEntry('First Party PAN Card Number', firstPartyPan, effectiveFirstPartyPan !== 'mandatory')])
+                    : [
+                        fieldEntry(
+                          'First Party PAN Card Number',
+                          firstPartyPan,
+                          effectiveFirstPartyPan !== 'mandatory'
+                        )
+                      ])
                 ]
         },
-        {
-          pageNumber: 3,
-          sectionTitle: isAntiRaggingForm
-            ? 'Page 3: Affidavit Role & Parent / Guardian Details'
-            : isMinorGuardianFlow
-            ? 'Page 3: Parent / Lawful Guardian Details (Minor Applicant)'
-            : isUnilateral
-            ? 'Page 3: 2nd Party Details (Skipped — Unilateral Document)'
-            : `Page 3: 2nd Party Details (${docConfig.secondPartyRole})`,
-          fields: isAntiRaggingForm
-            ? (() => {
-                const roleFields = [
-                  fieldEntry(
-                    'Who is making this affidavit?',
-                    antiRaggingRoleDetails.makerRole,
-                    false,
-                    ['As a student', 'As a parent or guardian']
-                  )
-                ];
-                if (antiRaggingRoleDetails.makerRole === 'As a parent or guardian') {
-                  const pg = antiRaggingRoleDetails.parentGuardian;
-                  const prefix =
-                    pg.relation === 'Fathers'
-                      ? "Father's"
-                      : pg.relation === 'Mothers'
-                      ? "Mother's"
-                      : "Guardian's";
-                  roleFields.push(
-                    fieldEntry('Select Parents / Relationship', pg.relation, false, [
-                      'Fathers',
-                      'Mothers',
-                      'Guardian'
-                    ]),
-                    ...(pg.relation === 'Guardian'
-                      ? [fieldEntry('Relationship with Student', pg.customRelation, false)]
-                      : []),
-                    fieldEntry(`${prefix} Name`, pg.name, false),
-                    fieldEntry(`${prefix} Date of Birth / Age`, pg.dobOrAge, false),
-                    fieldEntry(`${prefix} Phone Number`, pg.phone, false),
-                    fieldEntry(`${prefix} Email Address`, pg.email, false),
-                    checkboxEntry('Same residential address of use', pg.sameAddressAsStudent, true),
-                    fieldEntry(`${prefix} Residential Address`, pg.address, false),
-                    ...(isAntiRaggingMinorStudent
-                      ? [
+        ...(hasPage3
+          ? [
+              {
+                pageNumber: 3,
+                sectionTitle: isAntiRaggingForm
+                  ? 'Page 3: Affidavit Role & Parent / Guardian Details'
+                  : isMinorGuardianFlow
+                  ? 'Page 3: Parent / Lawful Guardian Details (Minor Applicant)'
+                  : `Page 3: 2nd Party Details (${docConfig.secondPartyRole})`,
+                fields: isAntiRaggingForm
+                  ? (() => {
+                      const roleFields = [
+                        fieldEntry(
+                          'Who is making this affidavit?',
+                          antiRaggingRoleDetails.makerRole,
+                          false
+                        )
+                      ];
+                      if (antiRaggingRoleDetails.makerRole === 'As a parent or guardian') {
+                        const pg = antiRaggingRoleDetails.parentGuardian;
+                        const prefix =
+                          pg.relation === 'Fathers'
+                            ? "Father's"
+                            : pg.relation === 'Mothers'
+                            ? "Mother's"
+                            : "Guardian's";
+                        roleFields.push(
+                          fieldEntry('Select Parents / Relationship', pg.relation, false),
+                          ...(pg.relation === 'Guardian'
+                            ? [fieldEntry('Relationship with Student', pg.customRelation, false)]
+                            : []),
+                          fieldEntry(`${prefix} Name`, pg.name, false),
+                          fieldEntry(`${prefix} Date of Birth / Age`, pg.dobOrAge, false),
+                          fieldEntry(`${prefix} Phone Number`, pg.phone, false),
+                          fieldEntry(`${prefix} Email Address`, pg.email, false),
                           checkboxEntry(
-                            ANTI_RAGGING_MINOR_DECLARE_TEXT,
-                            antiRaggingRoleDetails.minorGuardianDeclared,
+                            'Same residential address of use',
+                            pg.sameAddressAsStudent,
+                            true,
+                            'Confirmed: Same residential address as Student (auto-copied)'
+                          ),
+                          ...buildAddressAnnotatedFields(
+                            `${prefix} Residential`,
+                            pg.address,
+                            pg.sameAddressAsStudent ? firstPartyAddressDetails : null,
                             false
-                          )
-                        ]
-                      : [])
-                  );
-                }
-                return roleFields;
-              })()
-            : isMinorGuardianFlow
-            ? (() => {
-                const parentRole = minorGuardianDetails.selectedParent;
-                const activeParent =
-                  parentRole === 'Mothers' ? minorGuardianDetails.mother : minorGuardianDetails.father;
-                const prefix = parentRole === 'Mothers' ? "Mother's" : "Father's";
-                return [
-                  fieldEntry('Select Parents', parentRole, false, ['Fathers', 'Mothers']),
-                  fieldEntry(`${prefix} Name`, activeParent.name, false),
-                  fieldEntry(`${prefix} Date of Birth`, activeParent.dob, false),
-                  fieldEntry(`${prefix} Phone Number`, activeParent.phone, false),
-                  fieldEntry(`${prefix} Email Address`, activeParent.email, false),
-                  checkboxEntry('Same residential address of use', activeParent.sameAddressAsMinor, true),
-                  fieldEntry(`${prefix} Residential Address`, activeParent.address, false),
-                  fieldEntry(`${prefix} PAN Card Number`, activeParent.pan, false),
-                  checkboxEntry(MINOR_GUARDIAN_DECLARE_TEXT, minorGuardianDetails.guardianDeclared, false)
-                ];
-              })()
-            : isUnilateral
-            ? [fieldEntry('Second Party Applicable', 'No — Unilateral Affidavit / Declaration', true)]
-            : secondPartyEntityType === 'Company'
-            ? [
-                fieldEntry('Second Party Entity Type', 'Company / Firm', false, ['Individual', 'Company / Firm']),
-                fieldEntry('Second Party Company / Firm Structure', secondPartyCompanyDetails.subType, false, COMPANY_SUBTYPE_OPTIONS),
-                fieldEntry('Second Party Registered Company / Firm Name', secondPartyName, false),
-                fieldEntry(`Second Party ${getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).label}`, secondPartyCompanyDetails.regNumber, !getCompanyRegFieldMeta(secondPartyCompanyDetails.subType).required),
-                fieldEntry('Second Party Company / Firm GSTIN Number', secondPartyCompanyDetails.gstin, true),
-                fieldEntry('Second Party Company / Firm PAN Card', secondPartyPan, false),
-                fieldEntry('Second Party Date of Incorporation', secondPartyAgeOrIncDate, true),
-                fieldEntry('Second Party Email Address', secondPartyEmail, false),
-                fieldEntry('Second Party Registered Office / Business Address', secondPartyAddress, false),
-                ...buildAddressAnnotatedFields('Second Party', secondPartyAddress, secondPartyAddressDetails, true),
-                fieldEntry('Second Party Authorized Signatory / Proprietor Name', secondPartySignatory, false),
-                fieldEntry('Second Party Signatory Designation', secondPartyDesignation === 'Other' ? secondPartyCustomDesignation : secondPartyDesignation, false, COMPANY_DESIGNATION_OPTIONS),
-                fieldEntry('Second Party Authorized Mobile Number', secondPartyMobile, false),
-                fieldEntry('Second Party Board Resolution / Auth Letter Date', secondPartyCompanyDetails.authLetterDate, true),
-                fieldEntry('Second Party Authorization Ref No.', secondPartyCompanyDetails.authLetterRef, true),
-                checkboxEntry('Second Party Entity Signing Authorization Confirmed', secondPartyEntityAuthConfirmed, false)
-              ]
-            : [
-                fieldEntry('Second Party Entity Type', secondPartyEntityType, false, ['Individual', 'Company']),
-                fieldEntry('Second Party Full Legal Name', secondPartyName, false),
-                fieldEntry("Second Party Father's / Husband's Name", secondPartyFatherName, true),
-                fieldEntry('Second Party Age / Date of Birth', secondPartyAgeOrIncDate, true),
-                fieldEntry('Second Party Email Address', secondPartyEmail, false),
-                fieldEntry('Second Party Complete Permanent Address', secondPartyAddress, false),
-                ...buildAddressAnnotatedFields('Second Party', secondPartyAddress, secondPartyAddressDetails, false),
-                fieldEntry('Second Party Mobile Number', secondPartyMobile, false),
-                fieldEntry('Second Party PAN Card Number', secondPartyPan, effectiveSecondPartyPan !== 'mandatory')
-              ]
-        },
+                          ),
+                          ...(isAntiRaggingMinorStudent
+                            ? [
+                                checkboxEntry(
+                                  'Lawful Guardian Execution Declaration',
+                                  antiRaggingRoleDetails.minorGuardianDeclared,
+                                  false,
+                                  `Agreed & Confirmed: ${ANTI_RAGGING_MINOR_DECLARE_TEXT}`
+                                )
+                              ]
+                            : [])
+                        );
+                      }
+                      return roleFields;
+                    })()
+                  : isMinorGuardianFlow
+                  ? (() => {
+                      const parentRole = minorGuardianDetails.selectedParent;
+                      const activeParent =
+                        parentRole === 'Mothers'
+                          ? minorGuardianDetails.mother
+                          : minorGuardianDetails.father;
+                      const prefix = parentRole === 'Mothers' ? "Mother's" : "Father's";
+                      return [
+                        fieldEntry('Select Parents', parentRole, false),
+                        fieldEntry(`${prefix} Name`, activeParent.name, false),
+                        fieldEntry(`${prefix} Date of Birth`, activeParent.dob, false),
+                        fieldEntry(`${prefix} Phone Number`, activeParent.phone, false),
+                        fieldEntry(`${prefix} Email Address`, activeParent.email, false),
+                        checkboxEntry(
+                          'Same residential address of use',
+                          activeParent.sameAddressAsMinor,
+                          true,
+                          'Confirmed: Same residential address as Minor (auto-copied)'
+                        ),
+                        ...buildAddressAnnotatedFields(
+                          `${prefix} Residential`,
+                          activeParent.address,
+                          activeParent.sameAddressAsMinor ? firstPartyAddressDetails : null,
+                          false
+                        ),
+                        fieldEntry(`${prefix} PAN Card Number`, activeParent.pan, false),
+                        checkboxEntry(
+                          'Lawful Guardian Execution Declaration',
+                          minorGuardianDetails.guardianDeclared,
+                          false,
+                          `Agreed & Confirmed: ${MINOR_GUARDIAN_DECLARE_TEXT}`
+                        )
+                      ];
+                    })()
+                  : secondPartyEntityType === 'Company'
+                  ? buildCompanyPartyFields({
+                      prefix: 'Second Party',
+                      companyDetails: secondPartyCompanyDetails,
+                      entityName: secondPartyName,
+                      signatoryName: secondPartySignatory,
+                      designation: secondPartyDesignation,
+                      customDesignation: secondPartyCustomDesignation,
+                      incorporationDate: secondPartyAgeOrIncDate,
+                      registeredAddress: secondPartyAddress,
+                      addressDetails: secondPartyAddressDetails,
+                      email: secondPartyEmail,
+                      mobile: secondPartyMobile,
+                      companyPan: secondPartyPan,
+                      entityAuthConfirmed: secondPartyEntityAuthConfirmed
+                    })
+                  : [
+                      fieldEntry('Second Party Entity Type', secondPartyEntityType, false),
+                      fieldEntry('Second Party Full Legal Name', secondPartyName, false),
+                      fieldEntry("Second Party Father's / Husband's Name", secondPartyFatherName, false),
+                      fieldEntry('Second Party Age / Date of Birth', secondPartyAgeOrIncDate, false),
+                      ...buildAddressAnnotatedFields(
+                        'Second Party',
+                        secondPartyAddress,
+                        secondPartyAddressDetails,
+                        false
+                      ),
+                      fieldEntry('Second Party Email Address', secondPartyEmail, false),
+                      fieldEntry('Second Party Mobile Number', secondPartyMobile, false),
+                      fieldEntry(
+                        'Second Party PAN Card Number',
+                        secondPartyPan,
+                        effectiveSecondPartyPan !== 'mandatory'
+                      )
+                    ]
+              }
+            ]
+          : []),
         {
           pageNumber: 4,
           sectionTitle: 'Page 4: Core Legal Scope & Custom Terms',
@@ -1817,8 +1891,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   contentRightsDetails.natureOfContent === 'Others'
                     ? `Others: ${contentRightsDetails.natureOfContentCustom}`
                     : contentRightsDetails.natureOfContent,
-                  false,
-                  CONTENT_NATURE_OPTIONS
+                  false
                 ),
                 fieldEntry('Content Title', contentRightsDetails.contentTitle, true),
                 fieldEntry('Content Description', contentRightsDetails.contentDescription, true),
@@ -1831,13 +1904,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : 'Buyer and other people can also use it (Non-Exclusive)',
                   false
                 ),
-                fieldEntry('Right to Modify', contentRightsDetails.rightToModify, false, RIGHT_TO_MODIFY_OPTIONS),
+                fieldEntry('Right to Modify', contentRightsDetails.rightToModify, false),
                 fieldEntry(
                   'Total Payment / Fee Amount (₹)',
                   contentRightsDetails.paymentAmount ? `₹${contentRightsDetails.paymentAmount}` : '',
                   true
                 ),
-                fieldEntry('How will the payment be made?', contentRightsDetails.paymentMadeHow, false, PAYMENT_MADE_HOW_OPTIONS),
+                fieldEntry('How will the payment be made?', contentRightsDetails.paymentMadeHow, false),
                 fieldEntry(
                   'When should the payment be cleared?',
                   contentRightsDetails.paymentClearedWhen === 'immediate'
@@ -1847,8 +1920,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `Custom: ${contentRightsDetails.paymentClearedCustom}`,
                   false
                 ),
-                fieldEntry('Taxes / GST', contentRightsDetails.taxesIncluded, false, TAXES_OPTIONS),
-                fieldEntry('Late Fees Applicable', contentRightsDetails.hasLateFee, false, ['Yes', 'No']),
+                fieldEntry('Taxes / GST', contentRightsDetails.taxesIncluded, false),
+                fieldEntry('Late Fees Applicable', contentRightsDetails.hasLateFee, false),
                 ...(contentRightsDetails.hasLateFee === 'Yes'
                   ? [
                       fieldEntry(
@@ -1865,22 +1938,21 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       )
                     ]
                   : []),
-                fieldEntry('Originality and Third Party Claim', contentRightsDetails.originalityClaim, false, ORIGINALITY_CLAIM_OPTIONS),
+                fieldEntry('Originality and Third Party Claim', contentRightsDetails.originalityClaim, false),
                 fieldEntry('Content Format and File Proof (Content Link)', contentRightsDetails.contentLink, true),
-                fieldEntry('Usage / Platform Limit', contentRightsDetails.usagePlatforms.join(', '), false, USAGE_PLATFORM_OPTIONS),
+                fieldEntry('Usage / Platform Limit', contentRightsDetails.usagePlatforms.join(', '), false),
                 fieldEntry(
                   'Time Period / Validity',
                   contentRightsDetails.usageTimePeriod === 'Custom'
                     ? `Custom: ${contentRightsDetails.usageTimePeriodCustom}`
                     : contentRightsDetails.usageTimePeriod,
-                  false,
-                  TIME_PERIOD_OPTIONS
+                  false
                 ),
-                fieldEntry('Reuse / Release Restriction', contentRightsDetails.reuseRestriction, false, REUSE_RESTRICTION_OPTIONS),
-                fieldEntry('Take Down / Removal if Dispute Happens', contentRightsDetails.takeDownOnDispute, false, ['Yes', 'No']),
-                fieldEntry('Creator Name Credit', contentRightsDetails.creatorNameCredit, false, CREATOR_NAME_OPTIONS),
-                fieldEntry('Confidentiality / Project Privacy', contentRightsDetails.confidentiality, false, CONFIDENTIALITY_OPTIONS),
-                fieldEntry('Agreement Validity', formatAgreementValidity(contentRightsDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
+                fieldEntry('Reuse / Release Restriction', contentRightsDetails.reuseRestriction, false),
+                fieldEntry('Take Down / Removal if Dispute Happens', contentRightsDetails.takeDownOnDispute, false),
+                fieldEntry('Creator Name Credit', contentRightsDetails.creatorNameCredit, false),
+                fieldEntry('Confidentiality / Project Privacy', contentRightsDetails.confidentiality, false),
+                fieldEntry('Agreement Validity', formatAgreementValidity(contentRightsDetails.agreementValidity), false),
                 fieldEntry(
                   'Termination / Cancellation Notice',
                   contentRightsDetails.terminationNoticeType === 'immediate'
@@ -1890,18 +1962,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `${contentRightsDetails.terminationNoticeNumber} ${contentRightsDetails.terminationNoticeUnit} notice`,
                   false
                 ),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                fieldEntry(
-                  'Custom Terms Added',
-                  customTerms.length > 0
-                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
-                    : '',
-                  true
-                )
+                buildSignatoryCheckbox(),
+                fieldEntry('Custom Terms Added', formattedCustomTerms, true)
               ]
             : isCopyrightTransferForm
             ? [
@@ -1910,8 +1972,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   copyrightTransferDetails.contentType === 'Other'
                     ? `Other: ${copyrightTransferDetails.contentTypeCustom}`
                     : copyrightTransferDetails.contentType,
-                  false,
-                  COPYRIGHT_CONTENT_TYPES
+                  false
                 ),
                 fieldEntry('Work Title', copyrightTransferDetails.workTitle, true),
                 fieldEntry('Project Name', copyrightTransferDetails.projectName, true),
@@ -1933,36 +1994,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `Yes, it was published earlier (${copyrightTransferDetails.pastUseDetails})`,
                   false
                 ),
-                fieldEntry(
-                  'When Does Transfer Take Effect?',
-                  copyrightTransferDetails.transferEffectTiming,
-                  false,
-                  TRANSFER_EFFECT_OPTIONS
-                ),
-                fieldEntry(
-                  'Raw / Source File',
-                  copyrightTransferDetails.rawSourceFile,
-                  false,
-                  RAW_SOURCE_FILE_OPTIONS
-                ),
-                fieldEntry(
-                  'Editing, Changes and Re-transfer',
-                  copyrightTransferDetails.editingAndRetransfer,
-                  false,
-                  EDITING_RETRANSFER_OPTIONS
-                ),
-                fieldEntry(
-                  'Name Mention',
-                  copyrightTransferDetails.nameMention,
-                  false,
-                  NAME_MENTION_OPTIONS
-                ),
+                fieldEntry('When Does Transfer Take Effect?', copyrightTransferDetails.transferEffectTiming, false),
+                fieldEntry('Raw / Source File', copyrightTransferDetails.rawSourceFile, false),
+                fieldEntry('Editing, Changes and Re-transfer', copyrightTransferDetails.editingAndRetransfer, false),
+                fieldEntry('Name Mention', copyrightTransferDetails.nameMention, false),
                 fieldEntry(
                   'Total Payment / Fee Amount (₹)',
                   copyrightTransferDetails.paymentAmount ? `₹${copyrightTransferDetails.paymentAmount}` : '',
                   true
                 ),
-                fieldEntry('How will the payment be made?', copyrightTransferDetails.paymentMadeHow, false, PAYMENT_MADE_HOW_OPTIONS),
+                fieldEntry('How will the payment be made?', copyrightTransferDetails.paymentMadeHow, false),
                 fieldEntry(
                   'When should the payment be cleared?',
                   copyrightTransferDetails.paymentClearedWhen === 'immediate'
@@ -1972,8 +2013,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `Custom: ${copyrightTransferDetails.paymentClearedCustom}`,
                   false
                 ),
-                fieldEntry('Taxes / GST', copyrightTransferDetails.taxesIncluded, false, TAXES_OPTIONS),
-                fieldEntry('Late Fees Applicable', copyrightTransferDetails.hasLateFee, false, ['Yes', 'No']),
+                fieldEntry('Taxes / GST', copyrightTransferDetails.taxesIncluded, false),
+                fieldEntry('Late Fees Applicable', copyrightTransferDetails.hasLateFee, false),
                 ...(copyrightTransferDetails.hasLateFee === 'Yes'
                   ? [
                       fieldEntry(
@@ -1990,9 +2031,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       )
                     ]
                   : []),
-                fieldEntry('Originality and Third Party Claim', copyrightTransferDetails.originalityClaim, false, ORIGINALITY_CLAIM_OPTIONS),
-                fieldEntry('AI Generated Content Disclosure', copyrightTransferDetails.aiDisclosure, false, AI_DISCLOSURE_OPTIONS),
-                fieldEntry('Existing Commitments / Conflict', copyrightTransferDetails.existingCommitments, false, EXISTING_COMMITMENTS_OPTIONS),
+                fieldEntry('Originality and Third Party Claim', copyrightTransferDetails.originalityClaim, false),
+                fieldEntry('AI Generated Content Disclosure', copyrightTransferDetails.aiDisclosure, false),
+                fieldEntry('Existing Commitments / Conflict', copyrightTransferDetails.existingCommitments, false),
                 fieldEntry(
                   'Delivery Proof / Acceptance',
                   copyrightTransferDetails.deliveryAcceptance === 'on_delivery'
@@ -2002,10 +2043,10 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : 'Only after written confirmation from the buyer',
                   false
                 ),
-                fieldEntry('Refund / Cancellation if Work is Not Done', copyrightTransferDetails.refundCancellation, false, REFUND_CANCELLATION_OPTIONS),
-                fieldEntry('Moral / Respectful Use Condition', copyrightTransferDetails.moralRespectfulUse, false, MORAL_RESPECTFUL_USE_OPTIONS),
-                fieldEntry('Confidentiality / Project Privacy', copyrightTransferDetails.confidentiality, false, CONFIDENTIALITY_OPTIONS),
-                fieldEntry('Agreement Validity', formatAgreementValidity(copyrightTransferDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
+                fieldEntry('Refund / Cancellation if Work is Not Done', copyrightTransferDetails.refundCancellation, false),
+                fieldEntry('Moral / Respectful Use Condition', copyrightTransferDetails.moralRespectfulUse, false),
+                fieldEntry('Confidentiality / Project Privacy', copyrightTransferDetails.confidentiality, false),
+                fieldEntry('Agreement Validity', formatAgreementValidity(copyrightTransferDetails.agreementValidity), false),
                 ...(isUttarPradesh
                   ? (() => {
                       const upInfo = calculateCopyrightTransferUPStampDuty(copyrightTransferDetails);
@@ -2015,18 +2056,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       ];
                     })()
                   : []),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                fieldEntry(
-                  'Custom Terms Added',
-                  customTerms.length > 0
-                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
-                    : '',
-                  true
-                )
+                buildSignatoryCheckbox(),
+                fieldEntry('Custom Terms Added', formattedCustomTerms, true)
               ]
             : isCreatorSponsorshipForm
             ? [
@@ -2035,35 +2066,35 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   creatorDetails.workType === 'Custom / Other'
                     ? `Custom / Other: ${creatorDetails.workTypeCustom}`
                     : creatorDetails.workType,
-                  false,
-                  WORK_TYPE_OPTIONS
+                  false
                 ),
                 fieldEntry('Describe your work or video', creatorDetails.workDescription, true),
                 fieldEntry(
                   'How much is the total payment?',
-                  creatorDetails.totalPayment
-                    ? `₹${creatorDetails.totalPayment}${creatorDetails.addExtraGst ? ` (+ ${creatorDetails.gstRate} Extra GST)` : ''}`
-                    : creatorDetails.addExtraGst
-                    ? `+ ${creatorDetails.gstRate} Extra GST`
-                    : '',
-                  true
+                  creatorDetails.totalPayment ? `₹${creatorDetails.totalPayment}` : '',
+                  false
                 ),
-                fieldEntry('Add extra GST', creatorDetails.addExtraGst ? `Yes (${creatorDetails.gstRate})` : 'No', true),
+                checkboxEntry(
+                  'Add extra GST?',
+                  creatorDetails.addExtraGst,
+                  true,
+                  creatorDetails.addExtraGst
+                    ? `Agreed & Confirmed: Add extra GST (${creatorDetails.gstRate})`
+                    : ''
+                ),
                 fieldEntry(
                   'Payment receive',
                   creatorDetails.paymentReceive === 'Custom'
                     ? `Custom: ${creatorDetails.paymentReceiveCustom}`
                     : creatorDetails.paymentReceive,
-                  false,
-                  PAYMENT_RECEIVE_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Validity of live video',
                   creatorDetails.liveVideoValidity === 'Custom'
                     ? `Custom: ${creatorDetails.liveVideoCustomNumber} ${creatorDetails.liveVideoCustomUnit}`
                     : creatorDetails.liveVideoValidity,
-                  false,
-                  LIVE_VIDEO_VALIDITY_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Platform',
@@ -2074,67 +2105,39 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         : p
                     )
                     .join(', '),
-                  false,
-                  PLATFORM_OPTIONS.map((p) => p.label)
+                  false
                 ),
                 fieldEntry(
                   'Territory',
                   creatorDetails.territory === 'Specific State / City Only'
                     ? `Specific State / City Only: ${creatorDetails.territorySpecific}`
                     : creatorDetails.territory,
-                  false,
-                  TERRITORY_OPTIONS
+                  false
                 ),
-                fieldEntry(
-                  'Cancelling the Agreement',
-                  creatorDetails.cancellingAgreement,
-                  false,
-                  CANCELLING_AGREEMENT_OPTIONS
-                ),
-                fieldEntry(
-                  'Content Approval',
-                  creatorDetails.contentApproval,
-                  false,
-                  CONTENT_APPROVAL_OPTIONS
-                ),
+                fieldEntry('Cancelling the Agreement', creatorDetails.cancellingAgreement, false),
+                fieldEntry('Content Approval', creatorDetails.contentApproval, false),
                 fieldEntry(
                   'Exclusivity / Competitor',
                   creatorDetails.exclusivityOption === 'yes'
                     ? 'Yes, creator can work with anyone anytime'
                     : `No, creator cannot promote competing brand during ${creatorDetails.exclusivityNumber} ${creatorDetails.exclusivityUnit} and after the campaign`,
-                  false,
-                  [
-                    'Yes, creator can work with anyone anytime',
-                    'No, creator cannot promote competing brand during [duration] and after the campaign'
-                  ]
+                  false
                 ),
-                fieldEntry(
-                  'Usage Rights / Paid Ads',
-                  creatorDetails.usageRightsPaidAds,
-                  false,
-                  USAGE_RIGHTS_OPTIONS
-                ),
+                fieldEntry('Usage Rights / Paid Ads', creatorDetails.usageRightsPaidAds, false),
                 fieldEntry(
                   'Video Modification',
                   creatorDetails.videoModificationOption === 'unlimited'
                     ? 'Unlimited'
                     : `Maximum ${creatorDetails.videoModificationCount} edits`,
-                  false,
-                  ['Maximum [1-100] edits', 'Unlimited']
+                  false
                 ),
-                fieldEntry(
-                  'Breach of Contract and Penalties',
-                  creatorDetails.breachPenalty,
-                  false,
-                  BREACH_PENALTY_OPTIONS
-                ),
+                fieldEntry('Breach of Contract and Penalties', creatorDetails.breachPenalty, false),
                 fieldEntry(
                   'Legal Problems or Copyright Problem — Who is Responsible?',
                   creatorDetails.legalCopyrightResponsibility,
-                  false,
-                  LEGAL_COPYRIGHT_OPTIONS
+                  false
                 ),
-                fieldEntry('Late Payment Fees', creatorDetails.latePayment.hasLateFee, false, ['Yes', 'No']),
+                fieldEntry('Late Payment Fees', creatorDetails.latePayment.hasLateFee, false),
                 ...(creatorDetails.latePayment.hasLateFee === 'Yes'
                   ? [
                       fieldEntry(
@@ -2151,19 +2154,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       )
                     ]
                   : []),
-                fieldEntry('Agreement Validity', formatAgreementValidity(agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                fieldEntry(
-                  'Custom Terms Added',
-                  customTerms.length > 0
-                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
-                    : '',
-                  true
-                )
+                fieldEntry('Agreement Validity', formatAgreementValidity(agreementValidity), false),
+                buildSignatoryCheckbox(),
+                fieldEntry('Custom Terms Added', formattedCustomTerms, true)
               ]
             : isFreelancerForm
             ? [
@@ -2172,15 +2165,18 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   freelancerDetails.workKind === 'Other Work'
                     ? `Other Work: ${freelancerDetails.workKindCustom}`
                     : freelancerDetails.workKind,
-                  false,
-                  FREELANCER_WORK_KINDS
+                  false
                 ),
                 fieldEntry('What Work Will You Do', freelancerDetails.workTaskText, false),
                 fieldEntry('Description', freelancerDetails.workDescription, true),
                 fieldEntry('Finish & Delivery Time', `${freelancerDetails.finishNumber} ${freelancerDetails.finishUnit}`, false),
-                fieldEntry('Extra Changes', freelancerDetails.extraChanges, false, FREELANCER_EXTRA_CHANGES_OPTIONS),
-                fieldEntry('Total Agreed Fee (₹)', freelancerDetails.paymentAmount ? `₹${freelancerDetails.paymentAmount}` : '', true),
-                fieldEntry('Payment Method', freelancerDetails.paymentHow, false, FREELANCER_PAYMENT_HOW_OPTIONS),
+                fieldEntry('Extra Changes', freelancerDetails.extraChanges, false),
+                fieldEntry(
+                  'Total Agreed Fee (₹)',
+                  freelancerDetails.paymentAmount ? `₹${freelancerDetails.paymentAmount}` : '',
+                  true
+                ),
+                fieldEntry('Payment Method', freelancerDetails.paymentHow, false),
                 fieldEntry(
                   'When Payment Comes',
                   freelancerDetails.paymentWhenType === 'before_start'
@@ -2190,11 +2186,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `Within ${freelancerDetails.paymentWhenNumber} ${freelancerDetails.paymentWhenUnit} of getting the bill.`,
                   false
                 ),
-                fieldEntry('Taxes / GST', freelancerDetails.taxesOption, false, FREELANCER_TAXES_OPTIONS),
-                fieldEntry('Late Payment Fees', freelancerDetails.hasLateFee, false, ['Yes', 'No']),
+                fieldEntry('Taxes / GST', freelancerDetails.taxesOption, false),
+                fieldEntry('Late Payment Fees', freelancerDetails.hasLateFee, false),
                 ...(freelancerDetails.hasLateFee === 'Yes'
                   ? [
-                      fieldEntry('Grace Period', `${freelancerDetails.lateFeeGraceNumber} ${freelancerDetails.lateFeeGraceUnit}`, false),
+                      fieldEntry(
+                        'Grace Period',
+                        `${freelancerDetails.lateFeeGraceNumber} ${freelancerDetails.lateFeeGraceUnit}`,
+                        false
+                      ),
                       fieldEntry(
                         'Late Fee Charge',
                         freelancerDetails.lateFeeType === 'Fixed'
@@ -2204,7 +2204,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       )
                     ]
                   : []),
-                fieldEntry('Who Owns the Work', freelancerDetails.workOwnership, false, FREELANCER_OWNERSHIP_OPTIONS),
+                fieldEntry('Who Owns the Work', freelancerDetails.workOwnership, false),
                 fieldEntry(
                   'Canceling Notice Period',
                   freelancerDetails.cancelNoticeType === 'stop_immediately'
@@ -2214,37 +2214,36 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : `${freelancerDetails.cancelNoticeNumber} ${freelancerDetails.cancelNoticeUnit} notice.`,
                   false
                 ),
-                fieldEntry('Early Stop Money Rule', freelancerDetails.cancelMoneyRule, false, FREELANCER_CANCEL_MONEY_OPTIONS),
-                fieldEntry('Keep Things Private', freelancerDetails.keepPrivate, false, FREELANCER_CONFIDENTIALITY_OPTIONS),
-                fieldEntry('Tools and Materials', freelancerDetails.toolsAndMaterials, false, FREELANCER_TOOLS_OPTIONS),
-                fieldEntry('Extra Cost or Expenses', freelancerDetails.extraCostExpenses, false, FREELANCER_EXTRA_COST_OPTIONS),
-                fieldEntry('Work Completion Confirmation', freelancerDetails.workDoneConfirmation, false, FREELANCER_DONE_CONFIRMATION_OPTIONS),
-                fieldEntry('Agreement Validity', formatAgreementValidity(freelancerDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                fieldEntry('Has Own Rules?', freelancerDetails.hasOwnRules, false, ['Yes', 'No']),
-                fieldEntry(
-                  'Your Own Rules List',
-                  freelancerDetails.hasOwnRules === 'Yes'
-                    ? getEffectiveOwnRules(freelancerDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
-                    : 'None',
-                  freelancerDetails.hasOwnRules !== 'Yes'
-                )
+                fieldEntry('Early Stop Money Rule', freelancerDetails.cancelMoneyRule, false),
+                fieldEntry('Keep Things Private', freelancerDetails.keepPrivate, false),
+                fieldEntry('Tools and Materials', freelancerDetails.toolsAndMaterials, false),
+                fieldEntry('Extra Cost or Expenses', freelancerDetails.extraCostExpenses, false),
+                fieldEntry('Work Completion Confirmation', freelancerDetails.workDoneConfirmation, false),
+                fieldEntry('Agreement Validity', formatAgreementValidity(freelancerDetails.agreementValidity), false),
+                buildSignatoryCheckbox(),
+                fieldEntry('Has Own Rules?', freelancerDetails.hasOwnRules, false),
+                ...(freelancerDetails.hasOwnRules === 'Yes'
+                  ? [
+                      fieldEntry(
+                        'Your Own Rules List',
+                        getEffectiveOwnRules(freelancerDetails)
+                          .map((r, i) => `${i + 1}. ${r}`)
+                          .join(' | '),
+                        false
+                      )
+                    ]
+                  : [])
               ]
             : isNdaForm
             ? [
-                fieldEntry('Who Shares Secret Information?', ndaDetails.whoSharesSecret, false, NDA_WHO_SHARES_OPTIONS),
+                fieldEntry('Who Shares Secret Information?', ndaDetails.whoSharesSecret, false),
                 fieldEntry(
                   'What is Secret (Categories)',
                   ndaDetails.secretCategories.join(', ') +
                     (ndaDetails.secretCategories.includes('Other Secret Information') && ndaDetails.secretOtherDetail
                       ? ` (${ndaDetails.secretOtherDetail})`
                       : ''),
-                  false,
-                  NDA_WHAT_IS_SECRET_OPTIONS
+                  false
                 ),
                 fieldEntry('Secret Topic', ndaDetails.secretTopicTitle, false),
                 fieldEntry('Secret Project Description', ndaDetails.secretProjectDescription, false),
@@ -2253,76 +2252,51 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   ndaDetails.sharePurposeType === 'Other reason'
                     ? `Other reason: ${ndaDetails.sharePurposeOther}`
                     : ndaDetails.sharePurposeType,
-                  false,
-                  NDA_WHY_SHARED_OPTIONS
+                  false
                 ),
                 fieldEntry('Purpose Details', ndaDetails.sharePurposeDetails, false),
-                fieldEntry(
-                  'How Secret Information Must Be Handled',
-                  ndaDetails.handlingRules.join(' | '),
-                  false,
-                  NDA_HANDLING_RULES_OPTIONS
-                ),
+                fieldEntry('How Secret Information Must Be Handled', ndaDetails.handlingRules.join(' | '), false),
                 fieldEntry('Extra Care Rules', ndaDetails.handlingExtraRules, true),
-                fieldEntry('Share with Team or Staff', ndaDetails.shareWithTeam, false, NDA_SHARE_WITH_TEAM_OPTIONS),
-                fieldEntry(
-                  'What is Not Secret?',
-                  ndaDetails.notSecretExclusions.join(' | '),
-                  false,
-                  NDA_NOT_SECRET_OPTIONS
-                ),
+                fieldEntry('Share with Team or Staff', ndaDetails.shareWithTeam, false),
+                fieldEntry('What is Not Secret?', ndaDetails.notSecretExclusions.join(' | '), false),
                 fieldEntry('How long to hide secret information', formatNdaSecretDuration(ndaDetails), false),
                 fieldEntry(
                   'Return or delete secret files',
                   ndaDetails.returnOrDeleteFiles === 'Custom'
                     ? `Custom: ${ndaDetails.returnOrDeleteCustom}`
                     : ndaDetails.returnOrDeleteFiles,
-                  false,
-                  NDA_RETURN_DELETE_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'If NDA breaks',
                   ndaDetails.breachConsequence === 'Pay a fixed penalty amount'
                     ? `${ndaDetails.breachConsequence} (Fixed Penalty: ₹${ndaDetails.breachFixedPenaltyAmount})`
                     : ndaDetails.breachConsequence,
-                  false,
-                  NDA_BREACH_OPTIONS
-                ),
-                fieldEntry('Official notice and proof', ndaDetails.officialNoticeMethod, false, NDA_NOTICE_OPTIONS),
-                fieldEntry(
-                  'Specific Notice Address',
-                  ndaDetails.specificNoticeAddress,
-                  ndaDetails.officialNoticeMethod !== 'Specific email or address for notice'
-                ),
-                fieldEntry(
-                  'Only written terms and changes',
-                  ndaDetails.writtenTermsRules.join(' | '),
-                  false,
-                  NDA_WRITTEN_TERMS_OPTIONS
-                ),
-                fieldEntry('Agreement Validity', formatAgreementValidity(ndaDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
                   false
                 ),
-                fieldEntry('Has Own Rules?', ndaDetails.hasOwnRules, false, ['Yes', 'No']),
-                fieldEntry(
-                  'Your Extra Rules List',
-                  ndaDetails.hasOwnRules === 'Yes'
-                    ? getEffectiveNdaOwnRules(ndaDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
-                    : 'None',
-                  ndaDetails.hasOwnRules !== 'Yes'
-                )
+                fieldEntry('Official notice and proof', ndaDetails.officialNoticeMethod, false),
+                ...(ndaDetails.officialNoticeMethod === 'Specific email or address for notice'
+                  ? [fieldEntry('Specific Notice Address', ndaDetails.specificNoticeAddress, false)]
+                  : []),
+                fieldEntry('Only written terms and changes', ndaDetails.writtenTermsRules.join(' | '), false),
+                fieldEntry('Agreement Validity', formatAgreementValidity(ndaDetails.agreementValidity), false),
+                buildSignatoryCheckbox(),
+                fieldEntry('Has Own Rules?', ndaDetails.hasOwnRules, false),
+                ...(ndaDetails.hasOwnRules === 'Yes'
+                  ? [
+                      fieldEntry(
+                        'Your Extra Rules List',
+                        getEffectiveNdaOwnRules(ndaDetails)
+                          .map((r, i) => `${i + 1}. ${r}`)
+                          .join(' | '),
+                        false
+                      )
+                    ]
+                  : [])
               ]
             : isVideoAudioForm
             ? [
-                fieldEntry(
-                  'What video or audio is included?',
-                  videoAudioDetails.mediaTypes.join(', '),
-                  false,
-                  VIDEO_AUDIO_MEDIA_TYPES
-                ),
+                fieldEntry('What video or audio is included?', videoAudioDetails.mediaTypes.join(', '), false),
                 fieldEntry('Recording Details (Date, Place, Topic/Title)', videoAudioDetails.mediaDetails, false),
                 fieldEntry(
                   'How it can be used?',
@@ -2330,79 +2304,59 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     (videoAudioDetails.usageTypes.includes('Other uses') && videoAudioDetails.usageCustom
                       ? ` (${videoAudioDetails.usageCustom})`
                       : ''),
-                  false,
-                  VIDEO_AUDIO_USAGE_TYPES
+                  false
                 ),
                 fieldEntry(
                   'Where it can be used',
                   videoAudioDetails.territoryType === 'Specific country or region'
                     ? `Specific country or region: ${videoAudioDetails.territoryCustom}`
                     : videoAudioDetails.territoryType,
-                  false,
-                  VIDEO_AUDIO_TERRITORY_OPTIONS
+                  false
                 ),
                 fieldEntry('How long it can be used', formatVideoAudioDuration(videoAudioDetails), false),
                 fieldEntry(
                   'Payment or free release',
                   videoAudioDetails.releasePaymentType === 'paid'
-                    ? `Paid release — ₹${videoAudioDetails.paymentAmount}`
+                    ? 'Paid release'
                     : 'Free release (no payment)',
-                  false,
-                  ['Paid release', 'Free release (no payment)']
+                  false
                 ),
-                fieldEntry(
-                  'When payment will be made',
-                  videoAudioDetails.paymentWhen,
-                  videoAudioDetails.releasePaymentType !== 'paid',
-                  VIDEO_AUDIO_WHEN_PAID_OPTIONS
-                ),
-                fieldEntry(
-                  'How payment will be counted as paid',
-                  videoAudioDetails.paymentCountedHow,
-                  videoAudioDetails.releasePaymentType !== 'paid',
-                  VIDEO_AUDIO_HOW_COUNTED_OPTIONS
-                ),
-                fieldEntry('Editing and changes', videoAudioDetails.editingAllowed, false, VIDEO_AUDIO_EDITING_OPTIONS),
+                ...(videoAudioDetails.releasePaymentType === 'paid'
+                  ? [
+                      fieldEntry(
+                        'Agreed Payment Amount (₹)',
+                        videoAudioDetails.paymentAmount ? `₹${videoAudioDetails.paymentAmount}` : '',
+                        false
+                      ),
+                      fieldEntry('When payment will be made', videoAudioDetails.paymentWhen, false),
+                      fieldEntry('How payment will be counted as paid', videoAudioDetails.paymentCountedHow, false)
+                    ]
+                  : []),
+                fieldEntry('Editing and changes', videoAudioDetails.editingAllowed, false),
                 fieldEntry(
                   'Showing your name or identity',
                   videoAudioDetails.identityDisplay === 'Other'
                     ? `Other: ${videoAudioDetails.identityCustom}`
                     : videoAudioDetails.identityDisplay,
-                  false,
-                  VIDEO_AUDIO_IDENTITY_OPTIONS
-                ),
-                fieldEntry(
-                  'No claim or objection confirmation',
-                  videoAudioDetails.rightsConfirmChecks.join(' | '),
-                  false,
-                  VIDEO_AUDIO_RIGHTS_CONFIRM_OPTIONS
-                ),
-                fieldEntry(
-                  'Official notice method',
-                  videoAudioDetails.officialNoticeMethod,
-                  false,
-                  VIDEO_AUDIO_NOTICE_OPTIONS
-                ),
-                fieldEntry(
-                  'Written rules confirmation',
-                  videoAudioDetails.writtenRulesChecks.join(' | '),
-                  false,
-                  VIDEO_AUDIO_WRITTEN_RULES_OPTIONS
-                ),
-                fieldEntry('Agreement Validity', formatAgreementValidity(videoAudioDetails.agreementValidity), false, AGREEMENT_VALIDITY_OPTIONS_LABELS),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
                   false
                 ),
-                fieldEntry('Has Own Rules?', videoAudioDetails.hasOwnRules, false, ['Yes', 'No']),
-                fieldEntry(
-                  'Your Extra Rules List',
-                  videoAudioDetails.hasOwnRules === 'Yes'
-                    ? getEffectiveVideoAudioOwnRules(videoAudioDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
-                    : 'None',
-                  videoAudioDetails.hasOwnRules !== 'Yes'
-                )
+                fieldEntry('No claim or objection confirmation', videoAudioDetails.rightsConfirmChecks.join(' | '), false),
+                fieldEntry('Official notice method', videoAudioDetails.officialNoticeMethod, false),
+                fieldEntry('Written rules confirmation', videoAudioDetails.writtenRulesChecks.join(' | '), false),
+                fieldEntry('Agreement Validity', formatAgreementValidity(videoAudioDetails.agreementValidity), false),
+                buildSignatoryCheckbox(),
+                fieldEntry('Has Own Rules?', videoAudioDetails.hasOwnRules, false),
+                ...(videoAudioDetails.hasOwnRules === 'Yes'
+                  ? [
+                      fieldEntry(
+                        'Your Extra Rules List',
+                        getEffectiveVideoAudioOwnRules(videoAudioDetails)
+                          .map((r, i) => `${i + 1}. ${r}`)
+                          .join(' | '),
+                        false
+                      )
+                    ]
+                  : [])
               ]
             : isProprietorshipForm
             ? [
@@ -2418,8 +2372,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   proprietorshipDetails.territory === 'Specific State / City'
                     ? `Specific State / City: ${proprietorshipDetails.territorySpecific}`
                     : proprietorshipDetails.territory,
-                  false,
-                  PROPRIETORSHIP_TERRITORY_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Applicable Platform',
@@ -2428,230 +2381,126 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : proprietorshipDetails.applicablePlatform === 'Other platform or medium'
                     ? `Other platform or medium: ${proprietorshipDetails.platformOtherDetail}`
                     : proprietorshipDetails.applicablePlatform,
-                  false,
-                  PROPRIETORSHIP_PLATFORM_OPTIONS
-                ),
-                fieldEntry(
-                  'Cancel and Notice Period',
-                  formatProprietorshipCancelNotice(proprietorshipDetails),
                   false
                 ),
-                fieldEntry(
-                  'Official Notice Method',
-                  proprietorshipDetails.officialNoticeMethod,
-                  false,
-                  PROPRIETORSHIP_NOTICE_METHOD_OPTIONS
-                ),
-                fieldEntry(
-                  'Only Written Rules & Changes',
-                  proprietorshipDetails.writtenRulesChecks.join(' | '),
-                  false,
-                  PROPRIETORSHIP_WRITTEN_RULES_OPTIONS
-                ),
+                fieldEntry('Cancel and Notice Period', formatProprietorshipCancelNotice(proprietorshipDetails), false),
+                fieldEntry('Official Notice Method', proprietorshipDetails.officialNoticeMethod, false),
+                fieldEntry('Only Written Rules & Changes', proprietorshipDetails.writtenRulesChecks.join(' | '), false),
                 checkboxEntry(
-                  PROPRIETORSHIP_TRUTH_CONFIRM_LABEL,
+                  'Declaration Truth Confirmation',
                   proprietorshipDetails.truthConfirmed,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${PROPRIETORSHIP_TRUTH_CONFIRM_LABEL}`
                 ),
                 checkboxEntry(
-                  PROPRIETORSHIP_RESPONSIBILITY_LABEL,
+                  'Declaration Responsibility Confirmation',
                   proprietorshipDetails.responsibilityAccepted,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${PROPRIETORSHIP_RESPONSIBILITY_LABEL}`
                 ),
-                fieldEntry(
+                checkboxEntry(
                   'Extra Note',
-                  proprietorshipDetails.hasExtraNote ? proprietorshipDetails.extraNoteText : '',
-                  true
+                  proprietorshipDetails.hasExtraNote,
+                  true,
+                  'Confirmed: Extra Note included below'
                 ),
+                ...(proprietorshipDetails.hasExtraNote
+                  ? [fieldEntry('Extra Note Details', proprietorshipDetails.extraNoteText, false)]
+                  : []),
                 fieldEntry(
                   'Declaration Validity',
                   formatAgreementValidity(proprietorshipDetails.declarationValidity),
-                  false,
-                  AGREEMENT_VALIDITY_OPTIONS_LABELS
-                ),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
                   false
                 ),
+                buildSignatoryCheckbox(),
                 checkboxEntry(
-                  `Sole Ownership / No Partners (${PROPRIETORSHIP_SOLE_OWNERSHIP_LABEL})`,
+                  'Sole Ownership / No Partners Declaration',
                   proprietorshipDetails.soleOwnershipDeclared,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${PROPRIETORSHIP_SOLE_OWNERSHIP_LABEL}`
                 )
               ]
             : isFounderForm
             ? (() => {
-                const founderBusinessMeta = getFounderBusinessTypeMetadata(
-                  founderDetails.businessType
-                );
+                const founderBusinessMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
                 return [
-                fieldEntry(
-                  'Business Type & Stamp Duty',
-                  founderDetails.businessType,
-                  false,
-                  [...FOUNDER_BUSINESS_TYPE_OPTIONS]
-                ),
-                fieldEntry(
-                  'business_structure',
-                  founderBusinessMeta.business_structure,
-                  false
-                ),
-                fieldEntry(
-                  'applicable_stamp_duty_up',
-                  founderBusinessMeta.applicable_stamp_duty_up,
-                  false
-                ),
-                fieldEntry(
-                  'agreement_nature',
-                  founderBusinessMeta.agreement_nature,
-                  false
-                ),
-                fieldEntry(
-                  'Name & Registered Status',
-                  founderDetails.nameRegisteredStatus,
-                  false,
-                  [...FOUNDER_NAME_STATUS_OPTIONS]
-                ),
-                ...(founderDetails.nameRegisteredStatus !==
-                'Not finalized yet — will decide the name later'
-                  ? [
-                      fieldEntry(
-                        'Business / Project Name',
-                        founderDetails.businessProjectName,
-                        false
-                      )
-                    ]
-                  : []),
-                fieldEntry('Business / Project Details', founderDetails.businessProjectDetails, false),
-                fieldEntry('Work / Product / Category', formatFounderWorkCategory(founderDetails), false),
-                fieldEntry(
-                  'Where to Sell / Provide Service',
-                  formatFounderSellingTerritory(founderDetails),
-                  false,
-                  [...FOUNDER_SELLING_TERRITORY_OPTIONS]
-                ),
-                fieldEntry('Ownership & Share Split', formatFounderSplitSummary(founderDetails), false),
-                fieldEntry('Founder Role', founderDetails.founderRoleDetails, false),
-                fieldEntry('Co-Founder Role', founderDetails.coFounderRoleDetails, false),
-                fieldEntry(
-                  'Money, Investment & Expenses Mode',
-                  founderDetails.moneyContributionMode,
-                  false,
-                  FOUNDER_MONEY_MODES
-                ),
-                ...(founderDetails.moneyContributionMode === 'Both put in agreed money or share'
-                  ? [
-                      fieldEntry('Founder Money / Share (₹)', founderDetails.founderMoneyAmount, false),
-                      fieldEntry('Co-Founder Money / Share (₹)', founderDetails.coFounderMoneyAmount, false),
-                      fieldEntry('How Money Will Be Counted', founderDetails.moneyCountedMethods.join(', '), false),
-                      fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
-                    ]
-                  : founderDetails.moneyContributionMode === 'One puts money, other puts work / time'
-                  ? [
-                      fieldEntry(
-                        'Who Puts Money',
-                        founderDetails.whoPutsMoney,
-                        false,
-                        [...FOUNDER_WHO_PUTS_MONEY_OPTIONS]
-                      ),
-                      fieldEntry('Amount (₹) & Work / Time Details', founderDetails.oneMoneyOtherWorkDetails, false),
-                      fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
-                    ]
-                  : [fieldEntry('Expense Share / Investment Condition', founderDetails.expenseShareCondition, false)]),
-                fieldEntry(
-                  'Leaving or Exit Rule',
-                  formatFounderExitRuleSummary(founderDetails),
-                  false
-                ),
-                fieldEntry(
-                  'Removing a Founder for No Work or Breach',
-                  founderDetails.founderRemovalRule,
-                  false,
-                  FOUNDER_REMOVAL_OPTIONS
-                ),
-                fieldEntry(
-                  'Time Commitment & Competing Work',
-                  founderDetails.timeCommitmentRule,
-                  false,
-                  FOUNDER_TIME_COMMITMENT_OPTIONS
-                ),
-                fieldEntry(
-                  'Big Decisions & Spending Approval',
-                  founderDetails.bigDecisionRulesSelected.join(' | '),
-                  false,
-                  FOUNDER_BIG_DECISION_OPTIONS
-                ),
-                fieldEntry(
-                  'Amount / Decision Limit',
-                  founderDetails.spendingLimitDecisionDetails,
-                  true
-                ),
-                checkboxEntry(
-                  FOUNDER_CONFIDENTIALITY_KEEP_PRIVATE_LABEL,
-                  founderDetails.confidentialityKeepPrivate,
-                  false
-                ),
-                checkboxEntry(
-                  FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL,
-                  founderDetails.confidentialityNoMisuse,
-                  false
-                ),
-                fieldEntry(
-                  'Confidentiality Extra Details',
-                  founderDetails.hasConfidentialityExtra ? founderDetails.confidentialityExtraDetails : '',
-                  true
-                ),
-                fieldEntry(
-                  'Handling Dispute',
-                  founderDetails.disputeResolutionMethod,
-                  false,
-                  FOUNDER_DISPUTE_OPTIONS
-                ),
-                fieldEntry(
-                  'Only Written Rules & Amendments',
-                  founderDetails.writtenRulesChecks.join(' | '),
-                  false,
-                  FOUNDER_WRITTEN_RULES_OPTIONS
-                ),
-                fieldEntry(
-                  'Official Notice Method',
-                  founderDetails.officialNoticeMethod,
-                  false,
-                  FOUNDER_NOTICE_OPTIONS
-                ),
-                fieldEntry(
-                  'Agreement Validity',
-                  formatAgreementValidity(founderDetails.agreementValidity),
-                  false,
-                  AGREEMENT_VALIDITY_OPTIONS_LABELS
-                ),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                fieldEntry(
-                  'Custom Terms Added',
-                  customTerms.length > 0
-                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
-                    : '',
-                  true
-                )
-              ];
+                  fieldEntry('Business Type & Stamp Duty', founderDetails.businessType, false),
+                  fieldEntry('Business Structure', founderBusinessMeta.business_structure, false),
+                  fieldEntry('Applicable Stamp Duty (UP)', founderBusinessMeta.applicable_stamp_duty_up, false),
+                  fieldEntry('Agreement Nature', founderBusinessMeta.agreement_nature, false),
+                  fieldEntry('Name & Registered Status', founderDetails.nameRegisteredStatus, false),
+                  ...(founderDetails.nameRegisteredStatus !==
+                  'Not finalized yet — will decide the name later'
+                    ? [fieldEntry('Business / Project Name', founderDetails.businessProjectName, false)]
+                    : []),
+                  fieldEntry('Business / Project Details', founderDetails.businessProjectDetails, false),
+                  fieldEntry('Work / Product / Category', formatFounderWorkCategory(founderDetails), false),
+                  fieldEntry('Where to Sell / Provide Service', formatFounderSellingTerritory(founderDetails), false),
+                  fieldEntry('Ownership & Share Split', formatFounderSplitSummary(founderDetails), false),
+                  fieldEntry('Founder Role', founderDetails.founderRoleDetails, false),
+                  fieldEntry('Co-Founder Role', founderDetails.coFounderRoleDetails, false),
+                  fieldEntry('Money, Investment & Expenses Mode', founderDetails.moneyContributionMode, false),
+                  ...(founderDetails.moneyContributionMode === 'Both put in agreed money or share'
+                    ? [
+                        fieldEntry('Founder Money / Share (₹)', founderDetails.founderMoneyAmount, false),
+                        fieldEntry('Co-Founder Money / Share (₹)', founderDetails.coFounderMoneyAmount, false),
+                        fieldEntry('How Money Will Be Counted', founderDetails.moneyCountedMethods.join(', '), false),
+                        fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
+                      ]
+                    : founderDetails.moneyContributionMode === 'One puts money, other puts work / time'
+                    ? [
+                        fieldEntry('Who Puts Money', founderDetails.whoPutsMoney, false),
+                        fieldEntry('Amount (₹) & Work / Time Details', founderDetails.oneMoneyOtherWorkDetails, false),
+                        fieldEntry('Added Money Treated As', formatFounderMoneyTreatment(founderDetails), false)
+                      ]
+                    : [fieldEntry('Expense Share / Investment Condition', founderDetails.expenseShareCondition, false)]),
+                  fieldEntry('Leaving or Exit Rule', formatFounderExitRuleSummary(founderDetails), false),
+                  fieldEntry('Removing a Founder for No Work or Breach', founderDetails.founderRemovalRule, false),
+                  fieldEntry('Time Commitment & Competing Work', founderDetails.timeCommitmentRule, false),
+                  fieldEntry(
+                    'Big Decisions & Spending Approval',
+                    founderDetails.bigDecisionRulesSelected.join(' | '),
+                    false
+                  ),
+                  fieldEntry('Amount / Decision Limit', founderDetails.spendingLimitDecisionDetails, true),
+                  checkboxEntry(
+                    'Confidentiality — Keep Business Information Private',
+                    founderDetails.confidentialityKeepPrivate,
+                    false,
+                    `Agreed & Confirmed: ${FOUNDER_CONFIDENTIALITY_KEEP_PRIVATE_LABEL}`
+                  ),
+                  checkboxEntry(
+                    'Confidentiality — No Sharing or Misuse of Business Secrets',
+                    founderDetails.confidentialityNoMisuse,
+                    false,
+                    `Agreed & Confirmed: ${FOUNDER_CONFIDENTIALITY_NO_MISUSE_LABEL}`
+                  ),
+                  ...(founderDetails.hasConfidentialityExtra
+                    ? [fieldEntry('Confidentiality Extra Details', founderDetails.confidentialityExtraDetails, true)]
+                    : []),
+                  fieldEntry('Handling Dispute', founderDetails.disputeResolutionMethod, false),
+                  fieldEntry('Only Written Rules & Amendments', founderDetails.writtenRulesChecks.join(' | '), false),
+                  fieldEntry('Official Notice Method', founderDetails.officialNoticeMethod, false),
+                  fieldEntry('Agreement Validity', formatAgreementValidity(founderDetails.agreementValidity), false),
+                  buildSignatoryCheckbox(),
+                  fieldEntry('Custom Terms Added', formattedCustomTerms, true)
+                ];
               })()
             : isEquipmentLeaseForm
             ? [
-                fieldEntry(
-                  'Lease Period (Max 11 Months)',
-                  equipmentLeaseDetails.leasePeriod,
-                  false,
-                  EQUIPMENT_LEASE_PERIOD_OPTIONS
-                ),
+                fieldEntry('Lease Period (Max 11 Months)', equipmentLeaseDetails.leasePeriod, false),
                 fieldEntry('Equipment / Machinery Type', equipmentLeaseDetails.equipmentType, false),
                 fieldEntry('Main Work / Function', equipmentLeaseDetails.mainWorkFunction, false),
-                fieldEntry('Vehicle / Registration / Serial / Model Number', equipmentLeaseDetails.serialModelNumber, false),
-                fieldEntry('Other Identification Marks / Accessories', equipmentLeaseDetails.otherMarksAccessories, true),
+                fieldEntry(
+                  'Vehicle / Registration / Serial / Model Number',
+                  equipmentLeaseDetails.serialModelNumber,
+                  false
+                ),
+                fieldEntry(
+                  'Other Identification Marks / Accessories',
+                  equipmentLeaseDetails.otherMarksAccessories,
+                  true
+                ),
                 fieldEntry('Number of Units / Quantity', equipmentLeaseDetails.quantityUnits, false),
                 fieldEntry(
                   'Condition at Handover',
@@ -2660,25 +2509,61 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : equipmentLeaseDetails.conditionAtHandover === 'Needs Repair / As Is'
                     ? `Needs Repair / As Is — ${equipmentLeaseDetails.conditionRepairExplain}`
                     : equipmentLeaseDetails.conditionAtHandover,
-                  false,
-                  EQUIPMENT_CONDITION_OPTIONS
+                  false
                 ),
                 fieldEntry('Purpose of Lease / Allowed Work', equipmentLeaseDetails.allowedWorkPurpose, false),
                 fieldEntry('Which work is not allowed?', equipmentLeaseDetails.disallowedWork, false),
                 fieldEntry('Lease Start Date', equipmentLeaseDetails.leaseStartDate, false),
                 fieldEntry('Location / Site Area', equipmentLeaseDetails.locationSiteArea, false),
-                fieldEntry('Lease Rent and Payment Terms', formatEquipmentRentSummary(equipmentLeaseDetails), false),
+                ...(equipmentLeaseDetails.rentMode === 'fixed_periodic'
+                  ? [
+                      fieldEntry('Lease Rent Mode', 'Fixed Amount per Day / Week / Month / Year', false),
+                      fieldEntry('Rent Amount (₹)', `₹${equipmentLeaseDetails.fixedRentAmount}`, false),
+                      fieldEntry('Payment Cycle', equipmentLeaseDetails.fixedRentPeriod, false),
+                      fieldEntry(
+                        'How will payment be counted?',
+                        equipmentLeaseDetails.rentPaymentCountedHow.join(' | '),
+                        false
+                      )
+                    ]
+                  : equipmentLeaseDetails.rentMode === 'lumpsum'
+                  ? [
+                      fieldEntry('Lease Rent Mode', 'Lumpsum / Project Based', false),
+                      fieldEntry('Total Amount (₹)', `₹${equipmentLeaseDetails.lumpsumAmount}`, false),
+                      fieldEntry('Payment Date', equipmentLeaseDetails.lumpsumPaymentDate, false),
+                      fieldEntry(
+                        'How will payment be counted?',
+                        equipmentLeaseDetails.rentPaymentCountedHow.join(' | '),
+                        false
+                      )
+                    ]
+                  : [
+                      fieldEntry('Lease Rent Mode', 'Free / No Rent', false),
+                      fieldEntry('Condition for Rent-Free Use', equipmentLeaseDetails.freeRentCondition, true)
+                    ]),
                 fieldEntry(
                   'Security Deposit or Advance',
                   equipmentLeaseDetails.securityDepositType === 'none'
                     ? 'No Security Deposit or Advance'
-                    : `₹${equipmentLeaseDetails.securityDepositAmount} | Return: ${
-                        equipmentLeaseDetails.depositRefundPolicy === 'Custom return condition'
-                          ? equipmentLeaseDetails.depositRefundCustom
-                          : equipmentLeaseDetails.depositRefundPolicy
-                      }`,
+                    : 'Yes, Amount Taken',
                   false
                 ),
+                ...(equipmentLeaseDetails.securityDepositType === 'yes_taken'
+                  ? [
+                      fieldEntry(
+                        'Security Deposit Amount (₹)',
+                        `₹${equipmentLeaseDetails.securityDepositAmount}`,
+                        false
+                      ),
+                      fieldEntry(
+                        'Deposit Return Rule',
+                        equipmentLeaseDetails.depositRefundPolicy === 'Custom return condition'
+                          ? `Custom return condition: ${equipmentLeaseDetails.depositRefundCustom}`
+                          : equipmentLeaseDetails.depositRefundPolicy,
+                        false
+                      )
+                    ]
+                  : []),
                 fieldEntry(
                   'Maintenance, Repair and Running Cost',
                   equipmentLeaseDetails.maintenanceResponsibility === 'Custom Arrangement'
@@ -2688,25 +2573,23 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       equipmentLeaseDetails.maintenanceSpecialCondition.trim()
                     ? `${equipmentLeaseDetails.maintenanceResponsibility} | Special Condition: ${equipmentLeaseDetails.maintenanceSpecialCondition.trim()}`
                     : equipmentLeaseDetails.maintenanceResponsibility,
-                  false,
-                  EQUIPMENT_MAINTENANCE_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Damage, Loss or Theft Responsibility',
                   equipmentLeaseDetails.damageResponsibilities.join(' | ') +
-                    (equipmentLeaseDetails.hasDamageExtraDetails && equipmentLeaseDetails.damageExtraDetails.trim()
+                    (equipmentLeaseDetails.hasDamageExtraDetails &&
+                    equipmentLeaseDetails.damageExtraDetails.trim()
                       ? ` | Extra details: ${equipmentLeaseDetails.damageExtraDetails.trim()}`
                       : ''),
-                  false,
-                  EQUIPMENT_DAMAGE_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'No Sub-Leasing or Transfer to Others',
                   equipmentLeaseDetails.subLeaseRule === 'Allowed only with written consent of Owner'
                     ? `Allowed only with written consent of Owner (${equipmentLeaseDetails.subLeasePermissionCondition})`
                     : equipmentLeaseDetails.subLeaseRule,
-                  false,
-                  EQUIPMENT_SUBLEASE_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Cancellation Notice Period',
@@ -2719,8 +2602,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     (equipmentLeaseDetails.returnConditionNote.trim()
                       ? ` | Note: ${equipmentLeaseDetails.returnConditionNote.trim()}`
                       : ''),
-                  false,
-                  EQUIPMENT_RETURN_CONDITION_OPTIONS
+                  false
                 ),
                 fieldEntry(
                   'Handling a Dispute',
@@ -2729,110 +2611,123 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     equipmentLeaseDetails.disputeCityState.trim()
                     ? `${equipmentLeaseDetails.disputeMethod} (${equipmentLeaseDetails.disputeCityState.trim()})`
                     : equipmentLeaseDetails.disputeMethod,
-                  false,
-                  EQUIPMENT_DISPUTE_OPTIONS
+                  false
                 ),
-                fieldEntry(
-                  'Only Written Rules',
-                  equipmentLeaseDetails.writtenRulesChecks.join(' | '),
-                  false,
-                  EQUIPMENT_WRITTEN_RULES_OPTIONS
-                ),
-                fieldEntry(
-                  'Official Notice Methods',
-                  equipmentLeaseDetails.noticeMethods.join(' | '),
-                  false,
-                  EQUIPMENT_NOTICE_METHOD_OPTIONS
-                ),
+                fieldEntry('Only Written Rules', equipmentLeaseDetails.writtenRulesChecks.join(' | '), false),
+                fieldEntry('Official Notice Methods', equipmentLeaseDetails.noticeMethods.join(' | '), false),
                 fieldEntry(
                   'Agreement Validity',
                   formatAgreementValidity(equipmentLeaseDetails.agreementValidity),
-                  false,
-                  AGREEMENT_VALIDITY_OPTIONS_LABELS
-                ),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
                   false
                 ),
-                fieldEntry('Has Own Rules?', equipmentLeaseDetails.hasOwnRules, false, ['Yes', 'No']),
-                fieldEntry(
-                  'Your Extra Rules List',
-                  equipmentLeaseDetails.hasOwnRules === 'Yes'
-                    ? getEffectiveEquipmentLeaseOwnRules(equipmentLeaseDetails).map((r, i) => `${i + 1}. ${r}`).join(' | ')
-                    : 'None',
-                  equipmentLeaseDetails.hasOwnRules !== 'Yes'
-                )
+                buildSignatoryCheckbox(),
+                fieldEntry('Has Own Rules?', equipmentLeaseDetails.hasOwnRules, false),
+                ...(equipmentLeaseDetails.hasOwnRules === 'Yes'
+                  ? [
+                      fieldEntry(
+                        'Your Extra Rules List',
+                        getEffectiveEquipmentLeaseOwnRules(equipmentLeaseDetails)
+                          .map((r, i) => `${i + 1}. ${r}`)
+                          .join(' | '),
+                        false
+                      )
+                    ]
+                  : [])
               ]
             : isGeneralConsentForm
             ? [
-                fieldEntry('What this consent is for (Clear scope of consent)', generalConsentDetails.consentScope, false),
-                fieldEntry('What is not included (Limits or excluded things)', generalConsentDetails.excludedLimits, true),
+                fieldEntry(
+                  'What this consent is for (Clear scope of consent)',
+                  generalConsentDetails.consentScope,
+                  false
+                ),
+                fieldEntry(
+                  'What is not included (Limits or excluded things)',
+                  generalConsentDetails.excludedLimits,
+                  true
+                ),
                 fieldEntry('Start Date', generalConsentDetails.startDate, false),
                 fieldEntry(
                   'Stop or taking back',
                   generalConsentDetails.stopTakingBackChoice ===
                     'Yes, can be stopped or taken back with written notice'
-                    ? `Yes (${generalConsentDetails.stopNoticeHowWorks})`
+                    ? `${generalConsentDetails.stopTakingBackChoice} (${generalConsentDetails.stopNoticeHowWorks})`
                     : generalConsentDetails.stopTakingBackChoice,
-                  false,
-                  [...CONSENT_STOP_OPTIONS]
+                  false
                 ),
                 fieldEntry('Key Conditions', generalConsentDetails.keyConditions, false),
                 fieldEntry(
                   'Record, Data, and Privacy',
                   generalConsentDetails.privacyChoice ===
                     'Yes, specific details, records, or access are involved'
-                    ? `Yes (${generalConsentDetails.privacySharedDetails})`
+                    ? `${generalConsentDetails.privacyChoice} (${generalConsentDetails.privacySharedDetails})`
                     : generalConsentDetails.privacyChoice,
-                  false,
-                  [...CONSENT_PRIVACY_OPTIONS]
+                  false
                 ),
-                fieldEntry(
-                  'Money or Payment Check',
-                  formatGeneralConsentMoneySummary(generalConsentDetails),
-                  false,
-                  [...CONSENT_MONEY_OPTIONS]
-                ),
+                fieldEntry('Money or Payment Check', generalConsentDetails.moneyChoice, false),
+                ...(generalConsentDetails.moneyChoice === 'Yes, payment or cost is involved'
+                  ? [
+                      fieldEntry('Payment Amount (₹)', `₹${generalConsentDetails.paymentAmount}`, false),
+                      fieldEntry(
+                        'Who Pays',
+                        generalConsentDetails.whoPays === 'Other'
+                          ? `Other: ${generalConsentDetails.whoPaysOther}`
+                          : generalConsentDetails.whoPays,
+                        false
+                      ),
+                      fieldEntry(
+                        'When Payment Is Made',
+                        generalConsentDetails.whenPaid === 'Custom / as agreed'
+                          ? `Custom / as agreed: ${generalConsentDetails.whenPaidCustom}`
+                          : generalConsentDetails.whenPaid,
+                        false
+                      ),
+                      fieldEntry(
+                        'How It Is Paid & Counted as Complete',
+                        generalConsentDetails.paymentCountedHow,
+                        false
+                      ),
+                      fieldEntry('Taxes Included or Extra', generalConsentDetails.taxesOption, false)
+                    ]
+                  : []),
                 fieldEntry(
                   'Agreement Validity',
                   formatAgreementValidity(generalConsentDetails.agreementValidity),
-                  false,
-                  AGREEMENT_VALIDITY_OPTIONS_LABELS
-                ),
-                fieldEntry(
-                  'Execution City & State',
-                  `${generalConsentDetails.executionCity}, ${generalConsentDetails.executionState}`,
                   false
+                ),
+                fieldEntry('Execution State / UT', generalConsentDetails.executionState, false),
+                fieldEntry('Execution City / Place', generalConsentDetails.executionCity, false),
+                buildSignatoryCheckbox(),
+                checkboxEntry(
+                  'Consent Declaration — Free Will & Legal Right',
+                  generalConsentDetails.confirmFreeWill,
+                  false,
+                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.freeWill}`
                 ),
                 checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
+                  'Consent Declaration — Lawful Use Confirmation',
+                  generalConsentDetails.confirmLawfulUse,
+                  false,
+                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.lawfulUse}`
                 ),
-                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.freeWill, generalConsentDetails.confirmFreeWill, false),
-                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.lawfulUse, generalConsentDetails.confirmLawfulUse, false),
-                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.breachLiability, generalConsentDetails.confirmBreachLiability, false),
-                checkboxEntry(CONSENT_DECLARATION_CHECKBOXES.finalAgree, generalConsentDetails.confirmFinalAgree, false)
+                checkboxEntry(
+                  'Consent Declaration — Breach & Loss Liability',
+                  generalConsentDetails.confirmBreachLiability,
+                  false,
+                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.breachLiability}`
+                ),
+                checkboxEntry(
+                  'Consent Declaration — Final Confirmation & Agreement',
+                  generalConsentDetails.confirmFinalAgree,
+                  false,
+                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.finalAgree}`
+                )
               ]
             : isDeclarationLetterForm
             ? [
-                fieldEntry(
-                  'Type of Declaration',
-                  formatDeclarationTypeLabel(declarationLetterDetails),
-                  false,
-                  [...DECLARATION_TYPE_OPTIONS]
-                ),
-                fieldEntry(
-                  'Full Declaration Detail',
-                  declarationLetterDetails.declarationFullDetail,
-                  false
-                ),
-                fieldEntry(
-                  'Start Date or Time Period',
-                  formatDeclarationPeriodSummary(declarationLetterDetails),
-                  false
-                ),
+                fieldEntry('Type of Declaration', formatDeclarationTypeLabel(declarationLetterDetails), false),
+                fieldEntry('Full Declaration Detail', declarationLetterDetails.declarationFullDetail, false),
+                fieldEntry('Start Date or Time Period', formatDeclarationPeriodSummary(declarationLetterDetails), false),
                 fieldEntry(
                   'Application / Bill / Account / Reference Number',
                   declarationLetterDetails.referenceNumber,
@@ -2843,90 +2738,57 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   declarationLetterDetails.addressedTo,
                   false
                 ),
-                fieldEntry(
-                  'Exact Reason / Purpose',
-                  declarationLetterDetails.purposeReason,
-                  false
-                ),
-                fieldEntry(
-                  'Supporting Proof or Record',
-                  declarationLetterDetails.supportingProof,
-                  true
-                ),
-                fieldEntry(
-                  'Signing Capacity',
-                  declarationLetterDetails.signingCapacity,
-                  false,
-                  [...DECLARATION_SIGNING_CAPACITY_OPTIONS]
-                ),
+                fieldEntry('Exact Reason / Purpose', declarationLetterDetails.purposeReason, false),
+                fieldEntry('Supporting Proof or Record', declarationLetterDetails.supportingProof, true),
+                fieldEntry('Signing Capacity', declarationLetterDetails.signingCapacity, false),
                 fieldEntry(
                   'Notice, Dispute, or Case Check',
                   declarationLetterDetails.disputeCheckChoice ===
                     'Yes, there is a notice, issue, or case'
-                    ? `Yes (${declarationLetterDetails.disputeDetails})`
+                    ? `${declarationLetterDetails.disputeCheckChoice} (${declarationLetterDetails.disputeDetails})`
                     : declarationLetterDetails.disputeCheckChoice,
-                  false,
-                  [...DECLARATION_DISPUTE_CHECK_OPTIONS]
-                ),
-                fieldEntry(
-                  'City & State of Signing',
-                  `${declarationLetterDetails.signingCity}, ${declarationLetterDetails.signingState}`,
                   false
                 ),
+                fieldEntry('Signing State / UT', declarationLetterDetails.signingState, false),
+                fieldEntry('Signing City / Place', declarationLetterDetails.signingCity, false),
                 checkboxEntry(
-                  DECLARATION_AUTHORITY_CHECKBOX_TEXT,
+                  'Declaration Truth & Signing Authority Confirmation',
                   declarationLetterDetails.confirmDeclarationAuthority,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DECLARATION_AUTHORITY_CHECKBOX_TEXT}`
                 ),
                 checkboxEntry(
-                  DECLARATION_LETTER_CHECKBOXES.freeWill,
+                  'Declaration Point — Free Will & Authority',
                   declarationLetterDetails.confirmFreeWill,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DECLARATION_LETTER_CHECKBOXES.freeWill}`
                 ),
                 checkboxEntry(
-                  DECLARATION_LETTER_CHECKBOXES.trueFacts,
+                  'Declaration Point — True Facts & No Concealment',
                   declarationLetterDetails.confirmTrueFacts,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DECLARATION_LETTER_CHECKBOXES.trueFacts}`
                 ),
                 checkboxEntry(
-                  DECLARATION_LETTER_CHECKBOXES.updateAndLiability,
+                  'Declaration Point — Duty to Update & Legal Liability',
                   declarationLetterDetails.confirmUpdateAndLiability,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DECLARATION_LETTER_CHECKBOXES.updateAndLiability}`
                 ),
                 checkboxEntry(
-                  DECLARATION_LETTER_CHECKBOXES.finalAgree,
+                  'Declaration Point — Final Confirmation & Signature',
                   declarationLetterDetails.confirmFinalAgree,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DECLARATION_LETTER_CHECKBOXES.finalAgree}`
                 )
               ]
             : isOldVehicleDeclarationForm
             ? [
-                fieldEntry(
-                  'Role of Seller and Buyer',
-                  oldVehicleDeclarationDetails.partyRole,
-                  false,
-                  [...OLD_VEHICLE_ROLE_OPTIONS]
-                ),
-                fieldEntry(
-                  'Vehicle Number / RC No.',
-                  oldVehicleDeclarationDetails.vehicleNumber,
-                  false
-                ),
-                fieldEntry(
-                  'Chassis Number',
-                  oldVehicleDeclarationDetails.chassisNumber,
-                  false
-                ),
-                fieldEntry(
-                  'Engine Number',
-                  oldVehicleDeclarationDetails.engineNumber,
-                  false
-                ),
-                fieldEntry(
-                  'Brand, Model, Year & Color',
-                  oldVehicleDeclarationDetails.brandModelYearColor,
-                  false
-                ),
+                fieldEntry('Role of Seller and Buyer', oldVehicleDeclarationDetails.partyRole, false),
+                fieldEntry('Vehicle Number / RC No.', oldVehicleDeclarationDetails.vehicleNumber, false),
+                fieldEntry('Chassis Number', oldVehicleDeclarationDetails.chassisNumber, false),
+                fieldEntry('Engine Number', oldVehicleDeclarationDetails.engineNumber, false),
+                fieldEntry('Brand, Model, Year & Color', oldVehicleDeclarationDetails.brandModelYearColor, false),
                 fieldEntry(
                   'Agreed Price & Payment Status',
                   oldVehicleDeclarationDetails.agreedPriceAndPaymentStatus,
@@ -2951,45 +2813,36 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   'Vehicle Condition, Dues, and Case Check',
                   oldVehicleDeclarationDetails.conditionChoice ===
                     'Yes, there is a loan, tax due, fault, or case detail'
-                    ? `Yes (${oldVehicleDeclarationDetails.conditionIssueDetails})`
+                    ? `${oldVehicleDeclarationDetails.conditionChoice} (${oldVehicleDeclarationDetails.conditionIssueDetails})`
                     : oldVehicleDeclarationDetails.conditionChoice,
-                  false,
-                  [...OLD_VEHICLE_CONDITION_OPTIONS]
-                ),
-                fieldEntry(
-                  'City Where Signed',
-                  oldVehicleDeclarationDetails.cityWhereSigned,
                   false
                 ),
-                fieldEntry(
-                  'City / Court Place for Disputes',
-                  oldVehicleDeclarationDetails.disputeCourtPlace,
-                  false
-                ),
+                fieldEntry('City Where Signed', oldVehicleDeclarationDetails.cityWhereSigned, false),
+                fieldEntry('City / Court Place for Disputes', oldVehicleDeclarationDetails.disputeCourtPlace, false),
+                buildSignatoryCheckbox(),
                 checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
-                  false
-                ),
-                checkboxEntry(
-                  OLD_VEHICLE_DECLARATION_CHECKBOXES.handoverLiability,
+                  'Vehicle Declaration — Pre & Post Handover Liability',
                   oldVehicleDeclarationDetails.confirmHandoverLiability,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${OLD_VEHICLE_DECLARATION_CHECKBOXES.handoverLiability}`
                 ),
                 checkboxEntry(
-                  OLD_VEHICLE_DECLARATION_CHECKBOXES.rtoAndNoHiding,
+                  'Vehicle Declaration — RTO Transfer & Full Disclosure',
                   oldVehicleDeclarationDetails.confirmRtoAndNoHiding,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${OLD_VEHICLE_DECLARATION_CHECKBOXES.rtoAndNoHiding}`
                 ),
                 checkboxEntry(
-                  OLD_VEHICLE_DECLARATION_CHECKBOXES.breachLiability,
+                  'Vehicle Declaration — Breach & False Detail Liability',
                   oldVehicleDeclarationDetails.confirmBreachLiability,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${OLD_VEHICLE_DECLARATION_CHECKBOXES.breachLiability}`
                 ),
                 checkboxEntry(
-                  OLD_VEHICLE_DECLARATION_CHECKBOXES.finalAgree,
+                  'Vehicle Declaration — Final Confirmation & Signature',
                   oldVehicleDeclarationDetails.confirmFinalAgree,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${OLD_VEHICLE_DECLARATION_CHECKBOXES.finalAgree}`
                 )
               ]
             : isUsedElectronicsForm
@@ -2998,110 +2851,39 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 const isPartial =
                   usedElectronicsDetails.paymentStatus ===
                   'Partial advance paid, balance pending';
+                const isPhoneOrTab = isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory);
                 return [
-                  fieldEntry(
-                    'Gadget Category',
-                    getEffectiveGadgetName(usedElectronicsDetails),
-                    false,
-                    [...USED_ELECTRONICS_GADGET_CATEGORIES]
-                  ),
-                  fieldEntry(
-                    'Brand Name',
-                    getEffectiveBrandName(usedElectronicsDetails),
-                    false,
-                    [...USED_ELECTRONICS_BRANDS]
-                  ),
-                  fieldEntry(
-                    'Model Name & Variant',
-                    usedElectronicsDetails.modelNameAndVariant,
-                    false
-                  ),
+                  fieldEntry('Gadget Category', getEffectiveGadgetName(usedElectronicsDetails), false),
+                  fieldEntry('Brand Name', getEffectiveBrandName(usedElectronicsDetails), false),
+                  fieldEntry('Model Name & Variant', usedElectronicsDetails.modelNameAndVariant, false),
                   fieldEntry(
                     'Verified Functional Checkpoints',
                     usedElectronicsDetails.deviceCheckpoints.join(', '),
-                    true,
-                    getAdaptiveDeviceChecks(usedElectronicsDetails.gadgetCategory)
+                    true
                   ),
-                  fieldEntry(
-                    'Serial Number',
-                    usedElectronicsDetails.serialNumber,
-                    isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
-                  ),
-                  fieldEntry(
-                    'IMEI Number',
-                    usedElectronicsDetails.imeiNumber,
-                    !isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
-                  ),
-                  ...(isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory)
-                    ? [
-                        fieldEntry(
-                          'Secondary IMEI (IMEI 2)',
-                          usedElectronicsDetails.secondaryImei,
-                          true
-                        )
-                      ]
+                  fieldEntry('Serial Number', usedElectronicsDetails.serialNumber, isPhoneOrTab),
+                  fieldEntry('IMEI Number', usedElectronicsDetails.imeiNumber, !isPhoneOrTab),
+                  ...(isPhoneOrTab
+                    ? [fieldEntry('Secondary IMEI (IMEI 2)', usedElectronicsDetails.secondaryImei, true)]
                     : []),
-                  fieldEntry(
-                    'Device Color',
-                    getEffectiveDeviceColor(usedElectronicsDetails),
-                    false
-                  ),
+                  fieldEntry('Device Color', getEffectiveDeviceColor(usedElectronicsDetails), false),
                   fieldEntry(
                     'Physical & Working Condition',
                     usedElectronicsDetails.conditionDefectDetails.trim()
                       ? `${usedElectronicsDetails.physicalCondition} (${usedElectronicsDetails.conditionDefectDetails.trim()})`
                       : usedElectronicsDetails.physicalCondition,
-                    false,
-                    [...USED_ELECTRONICS_CONDITION_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Accessories Included',
-                    usedElectronicsDetails.accessoriesIncluded.join(', '),
-                    false,
-                    getAdaptiveAccessories(usedElectronicsDetails.gadgetCategory)
-                  ),
-                  fieldEntry(
-                    'Device Ownership Origin',
-                    usedElectronicsDetails.ownershipOrigin,
-                    false,
-                    [...USED_ELECTRONICS_ORIGIN_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Original Purchase Invoice Status',
-                    usedElectronicsDetails.invoiceStatus,
-                    false,
-                    [...USED_ELECTRONICS_INVOICE_STATUS_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Active Loan / EMI / Finance Status',
-                    usedElectronicsDetails.loanEmiStatus,
-                    false,
-                    [...USED_ELECTRONICS_LOAN_STATUS_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Account & Lock Removal Status',
-                    usedElectronicsDetails.accountLockStatus,
-                    false,
-                    [...USED_ELECTRONICS_ACCOUNT_LOCK_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Total Sale Amount (INR)',
-                    `₹${usedElectronicsDetails.totalSaleAmount}`,
                     false
                   ),
-                  fieldEntry(
-                    'Payment Status',
-                    usedElectronicsDetails.paymentStatus,
-                    false,
-                    [...USED_ELECTRONICS_PAYMENT_STATUS_OPTIONS]
-                  ),
+                  fieldEntry('Accessories Included', usedElectronicsDetails.accessoriesIncluded.join(', '), false),
+                  fieldEntry('Device Ownership Origin', usedElectronicsDetails.ownershipOrigin, false),
+                  fieldEntry('Original Purchase Invoice Status', usedElectronicsDetails.invoiceStatus, false),
+                  fieldEntry('Active Loan / EMI / Finance Status', usedElectronicsDetails.loanEmiStatus, false),
+                  fieldEntry('Account & Lock Removal Status', usedElectronicsDetails.accountLockStatus, false),
+                  fieldEntry('Total Sale Amount (INR)', `₹${usedElectronicsDetails.totalSaleAmount}`, false),
+                  fieldEntry('Payment Status', usedElectronicsDetails.paymentStatus, false),
                   ...(isPartial
                     ? [
-                        fieldEntry(
-                          'Advance Amount Paid (INR)',
-                          `₹${usedElectronicsDetails.advanceAmountPaid}`,
-                          false
-                        ),
+                        fieldEntry('Advance Amount Paid (INR)', `₹${usedElectronicsDetails.advanceAmountPaid}`, false),
                         fieldEntry(
                           'Remaining Balance Due (INR)',
                           remBalance !== null ? `₹${remBalance}` : 'Pending',
@@ -3114,66 +2896,47 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         )
                       ]
                     : []),
-                  fieldEntry(
-                    'Payment Method',
-                    usedElectronicsDetails.paymentMethod,
-                    false,
-                    [...USED_ELECTRONICS_PAYMENT_METHODS]
-                  ),
+                  fieldEntry('Payment Method', usedElectronicsDetails.paymentMethod, false),
                   ...(needsTransactionReference(usedElectronicsDetails.paymentMethod)
-                    ? [
-                        fieldEntry(
-                          'Transaction ID / UTR Number',
-                          usedElectronicsDetails.transactionOrUtrId,
-                          true
-                        )
-                      ]
+                    ? [fieldEntry('Transaction ID / UTR Number', usedElectronicsDetails.transactionOrUtrId, true)]
                     : []),
-                  fieldEntry(
-                    'Handover & Agreement Date',
-                    usedElectronicsDetails.handoverDate,
-                    false
-                  ),
-                  fieldEntry(
-                    'Handover City / Location',
-                    usedElectronicsDetails.handoverCity,
-                    false
-                  ),
+                  fieldEntry('Handover & Agreement Date', usedElectronicsDetails.handoverDate, false),
+                  fieldEntry('Handover City / Location', usedElectronicsDetails.handoverCity, false),
                   fieldEntry(
                     'Warranty & Return Policy',
                     formatUsedElectronicsWarrantyText(usedElectronicsDetails),
-                    false,
-                    [...USED_ELECTRONICS_WARRANTY_OPTIONS]
+                    false
                   ),
                   checkboxEntry(
-                    USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL,
+                    'Responsibility After Handover — Who holds legal responsibility once physical handover is completed?',
                     usedElectronicsDetails.responsibilityAfterHandoverConfirmed,
-                    false
+                    false,
+                    `Agreed & Confirmed: ${USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL}`
                   ),
+                  buildSignatoryCheckbox(),
                   checkboxEntry(
-                    `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                    signatoryAuthorized,
-                    false
-                  ),
-                  checkboxEntry(
-                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.ownershipNonStolen,
+                    "Electronics Declaration — Seller's Ownership & Non-Stolen Warranty",
                     usedElectronicsDetails.confirmOwnershipNonStolen,
-                    false
+                    false,
+                    `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.ownershipNonStolen}`
                   ),
                   checkboxEntry(
-                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.buyerInspection,
+                    "Electronics Declaration — Buyer's Inspection & Satisfaction",
                     usedElectronicsDetails.confirmBuyerInspection,
-                    false
+                    false,
+                    `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.buyerInspection}`
                   ),
                   checkboxEntry(
-                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.dataPrivacyClearance,
+                    'Electronics Declaration — Data & Privacy Clearance',
                     usedElectronicsDetails.confirmDataPrivacyClearance,
-                    false
+                    false,
+                    `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.dataPrivacyClearance}`
                   ),
                   checkboxEntry(
-                    USED_ELECTRONICS_DECLARATION_CHECKBOXES.platformNeutrality,
+                    'Electronics Declaration — Platform Neutrality Clause',
                     usedElectronicsDetails.confirmPlatformNeutrality,
-                    false
+                    false,
+                    `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.platformNeutrality}`
                   )
                 ];
               })()
@@ -3189,33 +2952,37 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     nameChangeDetails.reasonOtherDetail.trim()
                     ? `Other Reason: ${nameChangeDetails.reasonOtherDetail.trim()}`
                     : nameChangeDetails.reasonForChange,
-                  false,
-                  [...NAME_CHANGE_REASON_OPTIONS]
+                  false
                 ),
                 fieldEntry('Proof Document Name', nameChangeDetails.proofDocumentName, false),
                 fieldEntry('ID / Document Type and Number', nameChangeDetails.existingIdTypeAndNumber, false),
                 checkboxEntry(
                   'Supporting Proof — Document Details Selected',
                   nameChangeDetails.showProofDetails,
-                  true
+                  true,
+                  'Confirmed: Supporting document details added below'
                 ),
-                fieldEntry(
-                  'Document Details (Point-by-Point)',
-                  nameChangeDetails.showProofDetails ? nameChangeDetails.proofDetails : '',
-                  !nameChangeDetails.showProofDetails
-                ),
+                ...(nameChangeDetails.showProofDetails
+                  ? [fieldEntry('Document Details (Point-by-Point)', nameChangeDetails.proofDetails, false)]
+                  : []),
                 checkboxEntry(
                   'Supporting Proof — Upload Document Selected',
                   nameChangeDetails.showProofUpload,
-                  true
+                  true,
+                  'Confirmed: Supporting proof document upload selected'
                 ),
-                fieldEntry(
-                  'Uploaded Proof Document',
-                  nameChangeDetails.showProofUpload && nameChangeProofFile
-                    ? `${nameChangeProofFile.fileName} (${Math.max(1, Math.round(nameChangeProofFile.sizeBytes / 1024))} KB)`
-                    : '',
-                  !nameChangeDetails.showProofUpload
-                ),
+                ...(nameChangeDetails.showProofUpload && nameChangeProofFile
+                  ? [
+                      fieldEntry(
+                        'Uploaded Proof Document',
+                        `${nameChangeProofFile.fileName} (${Math.max(
+                          1,
+                          Math.round(nameChangeProofFile.sizeBytes / 1024)
+                        )} KB)`,
+                        false
+                      )
+                    ]
+                  : []),
                 fieldEntry('Where Name Will Be Updated', nameChangeDetails.whereNameWillBeUpdated, true),
                 fieldEntry(
                   'Purpose of Affidavit',
@@ -3224,42 +2991,36 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     nameChangeDetails.purposeSpecificDetail.trim()
                     ? `${nameChangeDetails.purposeOfAffidavit}: ${nameChangeDetails.purposeSpecificDetail.trim()}`
                     : nameChangeDetails.purposeOfAffidavit,
-                  false,
-                  [...NAME_CHANGE_PURPOSE_OPTIONS]
+                  false
                 ),
-                fieldEntry(
-                  'Newspaper or Official Notice',
-                  nameChangeDetails.newspaperNoticeChoice,
-                  false,
-                  [...NAME_CHANGE_NEWSPAPER_OPTIONS]
-                ),
-                fieldEntry(
-                  'Newspaper / Notice Detail',
-                  nameChangeDetails.newspaperNoticeChoice ===
-                    'Yes, I will publish it in a newspaper or official notice if required.'
-                    ? nameChangeDetails.newspaperNoticeDetail
-                    : '',
-                  true
-                ),
+                fieldEntry('Newspaper or Official Notice', nameChangeDetails.newspaperNoticeChoice, false),
+                ...(nameChangeDetails.newspaperNoticeChoice ===
+                'Yes, I will publish it in a newspaper or official notice if required.'
+                  ? [fieldEntry('Newspaper / Notice Detail', nameChangeDetails.newspaperNoticeDetail, true)]
+                  : []),
                 checkboxEntry(
-                  NAME_CHANGE_DECLARATION_POINTS.goodFaith,
+                  'Name Change Declaration — Good Faith & No Fraud',
                   nameChangeDetails.confirmGoodFaithNoFraud,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${NAME_CHANGE_DECLARATION_POINTS.goodFaith}`
                 ),
                 checkboxEntry(
-                  NAME_CHANGE_DECLARATION_POINTS.samePerson,
+                  'Name Change Declaration — Same Person Identity',
                   nameChangeDetails.confirmSamePerson,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${NAME_CHANGE_DECLARATION_POINTS.samePerson}`
                 ),
                 checkboxEntry(
-                  NAME_CHANGE_DECLARATION_POINTS.renounceFormer,
+                  'Name Change Declaration — Renounce Former Name',
                   nameChangeDetails.confirmRenounceFormerName,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${NAME_CHANGE_DECLARATION_POINTS.renounceFormer}`
                 ),
                 checkboxEntry(
-                  NAME_CHANGE_DECLARATION_POINTS.trueAndAgree,
+                  'Name Change Declaration — True Information & Agreement',
                   nameChangeDetails.confirmTrueAndAgreeTerms,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${NAME_CHANGE_DECLARATION_POINTS.trueAndAgree}`
                 ),
                 fieldEntry('Verification Place (State / UT)', nameChangeDetails.verificationState, false),
                 fieldEntry('Verification Place (City / Place)', nameChangeDetails.verificationCity, false)
@@ -3268,25 +3029,46 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ? [
                 fieldEntry('ID or Document Name (Wrong Address)', addressProofDetails.wrongDocName, false),
                 fieldEntry('ID or Document Number (Wrong Address)', addressProofDetails.wrongDocNumber, false),
-                fieldEntry('Where Will You Submit This? (Office / Bank / Dept)', addressProofDetails.submitOfficeBankName, true),
+                fieldEntry(
+                  'Where Will You Submit This? (Office / Bank / Dept)',
+                  addressProofDetails.submitOfficeBankName,
+                  true
+                ),
                 fieldEntry(
                   'Wrong or Old Address Input Mode',
-                  addressProofDetails.wrongAddressMode === 'direct_type' ? 'Direct Type Address' : 'Step by Step Address',
-                  false,
-                  ['Step by Step Address', 'Direct Type Address']
+                  addressProofDetails.wrongAddressMode === 'direct_type'
+                    ? 'Direct Type Address'
+                    : 'Step by Step Address',
+                  false
                 ),
-                fieldEntry('Wrong or Old Address', getEffectiveWrongAddress(addressProofDetails), false),
+                ...(addressProofDetails.wrongAddressMode === 'direct_type'
+                  ? [fieldEntry('Wrong or Old Full Address', addressProofDetails.wrongAddressDirectText, false)]
+                  : buildAddressAnnotatedFields(
+                      'Wrong or Old',
+                      addressProofDetails.wrongAddressStepText,
+                      addressProofDetails.wrongAddressStepDetails,
+                      false
+                    )),
                 fieldEntry(
                   'Correct Address Input Mode',
-                  addressProofDetails.correctAddressMode === 'direct_type' ? 'Direct Type Address' : 'Step by Step Address',
-                  false,
-                  ['Step by Step Address', 'Direct Type Address']
+                  addressProofDetails.correctAddressMode === 'direct_type'
+                    ? 'Direct Type Address'
+                    : 'Step by Step Address',
+                  false
                 ),
-                fieldEntry('Correct Full Address', getEffectiveCorrectAddress(addressProofDetails), false),
+                ...(addressProofDetails.correctAddressMode === 'direct_type'
+                  ? [fieldEntry('Correct Full Address', addressProofDetails.correctAddressDirectText, false)]
+                  : buildAddressAnnotatedFields(
+                      'Correct',
+                      addressProofDetails.correctAddressStepText,
+                      addressProofDetails.correctAddressStepDetails,
+                      false
+                    )),
                 checkboxEntry(
-                  'Proof: ID Card (Aadhaar / Voter ID / Passport / Driving Licence)',
+                  'Proof of Correct Address — ID Card (Aadhaar / Voter ID / Passport / Driving Licence)',
                   addressProofDetails.hasIdCardProof,
-                  true
+                  true,
+                  'Confirmed: ID Card proof selected (details provided below)'
                 ),
                 ...(addressProofDetails.hasIdCardProof
                   ? [
@@ -3295,21 +3077,35 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     ]
                   : []),
                 checkboxEntry(
-                  'Proof: Bills or Agreements (Electricity / Water / Gas / Rent Agreement / Property Paper)',
+                  'Proof of Correct Address — Bills or Agreements (Electricity / Water / Gas / Rent Agreement / Property Paper)',
                   addressProofDetails.hasBillOrAgreementProof,
-                  true
+                  true,
+                  'Confirmed: Bills or Agreements proof selected (details provided below)'
                 ),
                 ...(addressProofDetails.hasBillOrAgreementProof
                   ? [
                       fieldEntry('Bills or Agreements Proof Details', addressProofDetails.billOrAgreementDetails, true),
-                      fieldEntry('Bills or Agreements Document / Account / Consumer Number', addressProofDetails.billOrAgreementNumber, false)
+                      fieldEntry(
+                        'Bills or Agreements Document / Account / Consumer Number',
+                        addressProofDetails.billOrAgreementNumber,
+                        false
+                      )
                     ]
                   : []),
-                checkboxEntry('Proof: Other Address Proof', addressProofDetails.hasOtherAddressProof, true),
+                checkboxEntry(
+                  'Proof of Correct Address — Other Address Proof',
+                  addressProofDetails.hasOtherAddressProof,
+                  true,
+                  'Confirmed: Other Address Proof selected (details provided below)'
+                ),
                 ...(addressProofDetails.hasOtherAddressProof
                   ? [
                       fieldEntry('Other Proof Name & Details', addressProofDetails.otherAddressProofDetails, false),
-                      fieldEntry('Other Proof Document / Identification Number', addressProofDetails.otherAddressProofNumber, false)
+                      fieldEntry(
+                        'Other Proof Document / Identification Number',
+                        addressProofDetails.otherAddressProofNumber,
+                        false
+                      )
                     ]
                   : []),
                 fieldEntry(
@@ -3318,23 +3114,25 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     addressProofDetails.reasonOtherDetail.trim()
                     ? `Other Reason: ${addressProofDetails.reasonOtherDetail.trim()}`
                     : addressProofDetails.reasonForChange,
-                  false,
-                  [...ADDRESS_PROOF_REASON_OPTIONS]
+                  false
                 ),
                 checkboxEntry(
-                  ADDRESS_PROOF_DECLARATION_POINTS.honestUse,
+                  'Address Proof Declaration — Honest Use & No Fraud',
                   addressProofDetails.confirmHonestUse,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${ADDRESS_PROOF_DECLARATION_POINTS.honestUse}`
                 ),
                 checkboxEntry(
-                  ADDRESS_PROOF_DECLARATION_POINTS.samePerson,
+                  'Address Proof Declaration — Same Person Identity',
                   addressProofDetails.confirmSamePerson,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${ADDRESS_PROOF_DECLARATION_POINTS.samePerson}`
                 ),
                 checkboxEntry(
-                  ADDRESS_PROOF_DECLARATION_POINTS.trueAndAgree,
+                  'Address Proof Declaration — True Details & Agreement',
                   addressProofDetails.confirmTrueAndAgree,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${ADDRESS_PROOF_DECLARATION_POINTS.trueAndAgree}`
                 ),
                 fieldEntry('Verification Place (State / UT)', addressProofDetails.verificationState, false),
                 fieldEntry('Verification Place (City / Place)', addressProofDetails.verificationCity, false)
@@ -3343,24 +3141,38 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ? [
                 fieldEntry('ID or Document Name (Wrong DOB)', dobCorrectionDetails.wrongDocName, false),
                 fieldEntry('ID or Document Number (Wrong DOB)', dobCorrectionDetails.wrongDocNumber, false),
-                fieldEntry('Where Will You Submit This? (Office / School / Sport / Bank / Dept)', dobCorrectionDetails.submitOfficeOrDeptName, true),
+                fieldEntry(
+                  'Where Will You Submit This? (Office / School / Sport / Bank / Dept)',
+                  dobCorrectionDetails.submitOfficeOrDeptName,
+                  true
+                ),
                 fieldEntry('Wrong Date of Birth', dobCorrectionDetails.wrongDob, false),
                 fieldEntry('Correct Date of Birth', dobCorrectionDetails.correctDob, false),
                 checkboxEntry(
-                  'Proof: Birth certificate or municipal record',
+                  'Proof of Real Date of Birth — Birth certificate or municipal record',
                   dobCorrectionDetails.hasBirthCertificateProof,
-                  true
+                  true,
+                  'Confirmed: Birth certificate or municipal record proof selected (details provided below)'
                 ),
                 ...(dobCorrectionDetails.hasBirthCertificateProof
                   ? [
-                      fieldEntry('Birth certificate / registration details', dobCorrectionDetails.birthCertificateDetails, false),
-                      fieldEntry('Birth certificate specific number', dobCorrectionDetails.birthCertificateNumber, true)
+                      fieldEntry(
+                        'Birth certificate / registration details',
+                        dobCorrectionDetails.birthCertificateDetails,
+                        false
+                      ),
+                      fieldEntry(
+                        'Birth certificate specific number',
+                        dobCorrectionDetails.birthCertificateNumber,
+                        true
+                      )
                     ]
                   : []),
                 checkboxEntry(
-                  'Proof: School certificate / marksheet / passport / or government ID',
+                  'Proof of Real Date of Birth — School certificate / marksheet / passport / or government ID',
                   dobCorrectionDetails.hasSchoolOrGovtIdProof,
-                  true
+                  true,
+                  'Confirmed: School certificate / marksheet / passport / government ID proof selected (details provided below)'
                 ),
                 ...(dobCorrectionDetails.hasSchoolOrGovtIdProof
                   ? [
@@ -3368,7 +3180,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       fieldEntry('School / Govt ID document number', dobCorrectionDetails.schoolOrGovtDocNumber, false)
                     ]
                   : []),
-                checkboxEntry('Proof: Other proof', dobCorrectionDetails.hasOtherProof, true),
+                checkboxEntry(
+                  'Proof of Real Date of Birth — Other proof',
+                  dobCorrectionDetails.hasOtherProof,
+                  true,
+                  'Confirmed: Other proof selected (details provided below)'
+                ),
                 ...(dobCorrectionDetails.hasOtherProof
                   ? [
                       fieldEntry('Other proof name', dobCorrectionDetails.otherProofName, false),
@@ -3381,8 +3198,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     dobCorrectionDetails.reasonOtherDetail.trim()
                     ? `Other reason: ${dobCorrectionDetails.reasonOtherDetail.trim()}`
                     : dobCorrectionDetails.reasonForWrongDob,
-                  false,
-                  [...DOB_CORRECTION_REASON_OPTIONS]
+                  false
                 ),
                 fieldEntry(
                   'Purpose of Date of Birth change',
@@ -3393,33 +3209,32 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         : p
                     )
                     .join(' | '),
-                  false,
-                  [...DOB_CORRECTION_PURPOSE_OPTIONS]
+                  false
                 ),
-                fieldEntry(
-                  'Important Note / Details (Authority Request)',
-                  dobCorrectionDetails.importantAuthorityNote,
-                  true
-                ),
+                fieldEntry('Important Note / Details (Authority Request)', dobCorrectionDetails.importantAuthorityNote, true),
                 checkboxEntry(
-                  DOB_CORRECTION_DECLARATION_POINTS.samePersonAndNoCheat,
+                  'DOB Declaration — Same Person & No Unfair Benefit',
                   dobCorrectionDetails.confirmSamePersonAndNoCheat,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DOB_CORRECTION_DECLARATION_POINTS.samePersonAndNoCheat}`
                 ),
                 checkboxEntry(
-                  DOB_CORRECTION_DECLARATION_POINTS.noHiddenDispute,
+                  'DOB Declaration — No Hidden Record or Dispute',
                   dobCorrectionDetails.confirmNoHiddenDispute,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DOB_CORRECTION_DECLARATION_POINTS.noHiddenDispute}`
                 ),
                 checkboxEntry(
-                  DOB_CORRECTION_DECLARATION_POINTS.giveUpWrongDob,
+                  'DOB Declaration — Permanently Give Up Wrong DOB',
                   dobCorrectionDetails.confirmGiveUpWrongDob,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DOB_CORRECTION_DECLARATION_POINTS.giveUpWrongDob}`
                 ),
                 checkboxEntry(
-                  DOB_CORRECTION_DECLARATION_POINTS.trueAndAgree,
+                  'DOB Declaration — True Details & Agreement',
                   dobCorrectionDetails.confirmTrueAndAgree,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${DOB_CORRECTION_DECLARATION_POINTS.trueAndAgree}`
                 ),
                 fieldEntry('Verification City (State / UT)', dobCorrectionDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', dobCorrectionDetails.verificationCity, false)
@@ -3432,24 +3247,19 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Date of Loss', lossOfDocumentDetails.dateOfLoss, false),
                 fieldEntry('Lost Document Place', lossOfDocumentDetails.lostPlace, false),
                 fieldEntry('How the Document Was Lost', lossOfDocumentDetails.howLostDescription, false),
-                fieldEntry(
-                  'Search and Police Report Status',
-                  lossOfDocumentDetails.searchAndPoliceStatus,
-                  false,
-                  [...LOSS_POLICE_REPORT_OPTIONS]
-                ),
-                fieldEntry(
-                  'Police Station / NCR / Lost Report Reference',
-                  lossOfDocumentDetails.policeReportReference,
-                  true
-                ),
-                fieldEntry('Search Reason or Note', lossOfDocumentDetails.searchReasonOrNote, true),
-                fieldEntry(
-                  'Purpose of Affidavit',
-                  lossOfDocumentDetails.purposes.join(' | '),
-                  false,
-                  [...LOSS_PURPOSE_OPTIONS]
-                ),
+                fieldEntry('Search and Police Report Status', lossOfDocumentDetails.searchAndPoliceStatus, false),
+                ...(lossOfDocumentDetails.searchAndPoliceStatus === LOSS_POLICE_REPORT_OPTIONS[0]
+                  ? [
+                      fieldEntry(
+                        'Police Station / NCR / Lost Report Reference',
+                        lossOfDocumentDetails.policeReportReference,
+                        true
+                      )
+                    ]
+                  : lossOfDocumentDetails.searchAndPoliceStatus === LOSS_POLICE_REPORT_OPTIONS[1]
+                  ? [fieldEntry('Search Reason or Note', lossOfDocumentDetails.searchReasonOrNote, true)]
+                  : []),
+                fieldEntry('Purpose of Affidavit', lossOfDocumentDetails.purposes.join(' | '), false),
                 fieldEntry(
                   'Office, Bank, School, or Department Name',
                   lossOfDocumentDetails.officeBankSchoolDeptName,
@@ -3459,24 +3269,28 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Verification City (State / UT)', lossOfDocumentDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', lossOfDocumentDetails.verificationCity, false),
                 checkboxEntry(
-                  LOSS_DECLARATION_POINTS.notSecurityOrHeld,
+                  'Loss Declaration — Document Not Held as Security / Pledge',
                   lossOfDocumentDetails.confirmNotSecurityOrHeld,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${LOSS_DECLARATION_POINTS.notSecurityOrHeld}`
                 ),
                 checkboxEntry(
-                  LOSS_DECLARATION_POINTS.ifFoundLater,
+                  'Loss Declaration — Duty If Document Found Later',
                   lossOfDocumentDetails.confirmIfFoundLater,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${LOSS_DECLARATION_POINTS.ifFoundLater}`
                 ),
                 checkboxEntry(
-                  LOSS_DECLARATION_POINTS.honestIntent,
+                  'Loss Declaration — Honest Intent & No Concealment',
                   lossOfDocumentDetails.confirmHonestIntent,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${LOSS_DECLARATION_POINTS.honestIntent}`
                 ),
                 checkboxEntry(
-                  LOSS_DECLARATION_POINTS.trueAndAgree,
+                  'Loss Declaration — True Details & Agreement',
                   lossOfDocumentDetails.confirmTrueAndAgree,
-                  false
+                  false,
+                  `Agreed & Confirmed: ${LOSS_DECLARATION_POINTS.trueAndAgree}`
                 )
               ]
             : isAntiRaggingForm
@@ -3488,12 +3302,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Roll Number', antiRaggingDetails.rollNumber, true),
                 fieldEntry('Admission / Application No.', antiRaggingDetails.admissionOrApplicationNumber, true),
                 fieldEntry('Admission Date', antiRaggingDetails.admissionDate, true),
-                fieldEntry(
-                  'Hostel and Stay Details',
-                  antiRaggingDetails.stayType,
-                  false,
-                  [...ANTI_RAGGING_STAY_OPTIONS]
-                ),
+                fieldEntry('Hostel and Stay Details', antiRaggingDetails.stayType, false),
                 ...(antiRaggingDetails.stayType === ANTI_RAGGING_STAY_OPTIONS[1]
                   ? [
                       fieldEntry('Hostel Name', antiRaggingDetails.hostelName, true),
@@ -3505,43 +3314,67 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       fieldEntry('Area / Locality', antiRaggingDetails.pgStayArea, true)
                     ]
                   : []),
-                fieldEntry(
-                  'Past Conduct and Case Check',
-                  antiRaggingDetails.pastConductStatus,
-                  false,
-                  [...ANTI_RAGGING_PAST_CONDUCT_OPTIONS]
-                ),
-                fieldEntry(
-                  'Past Conduct / Case Full Details',
-                  antiRaggingDetails.pastConductStatus === ANTI_RAGGING_PAST_CONDUCT_OPTIONS[1]
-                    ? antiRaggingDetails.pastConductDetails
-                    : '',
-                  antiRaggingDetails.pastConductStatus !== ANTI_RAGGING_PAST_CONDUCT_OPTIONS[1]
-                ),
+                fieldEntry('Past Conduct and Case Check', antiRaggingDetails.pastConductStatus, false),
+                ...(antiRaggingDetails.pastConductStatus === ANTI_RAGGING_PAST_CONDUCT_OPTIONS[1]
+                  ? [fieldEntry('Past Conduct / Case Full Details', antiRaggingDetails.pastConductDetails, false)]
+                  : []),
                 fieldEntry('Verification City (State / UT)', antiRaggingDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', antiRaggingDetails.verificationCity, false),
-                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.noRaggingPromise, antiRaggingDetails.confirmNoRaggingPromise, false),
-                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.knowRulesAndPunishment, antiRaggingDetails.confirmKnowRulesAndPunishment, false),
-                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.agreeStrictAction, antiRaggingDetails.confirmAgreeStrictAction, false),
-                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.followAndReport, antiRaggingDetails.confirmFollowAndReport, false),
-                checkboxEntry(ANTI_RAGGING_DECLARATION_POINTS.trueAndAgree, antiRaggingDetails.confirmTrueAndAgree, false)
+                checkboxEntry(
+                  'Anti-Ragging Undertaking — Zero Participation Promise',
+                  antiRaggingDetails.confirmNoRaggingPromise,
+                  false,
+                  `Agreed & Confirmed: ${ANTI_RAGGING_DECLARATION_POINTS.noRaggingPromise}`
+                ),
+                checkboxEntry(
+                  'Anti-Ragging Undertaking — Awareness of UGC & College Rules',
+                  antiRaggingDetails.confirmKnowRulesAndPunishment,
+                  false,
+                  `Agreed & Confirmed: ${ANTI_RAGGING_DECLARATION_POINTS.knowRulesAndPunishment}`
+                ),
+                checkboxEntry(
+                  'Anti-Ragging Undertaking — Acceptance of Strict Punishment & Legal Action',
+                  antiRaggingDetails.confirmAgreeStrictAction,
+                  false,
+                  `Agreed & Confirmed: ${ANTI_RAGGING_DECLARATION_POINTS.agreeStrictAction}`
+                ),
+                checkboxEntry(
+                  'Anti-Ragging Undertaking — Follow Instructions & Report Incidents',
+                  antiRaggingDetails.confirmFollowAndReport,
+                  false,
+                  `Agreed & Confirmed: ${ANTI_RAGGING_DECLARATION_POINTS.followAndReport}`
+                ),
+                checkboxEntry(
+                  'Anti-Ragging Undertaking — True Details & Agreement',
+                  antiRaggingDetails.confirmTrueAndAgree,
+                  false,
+                  `Agreed & Confirmed: ${ANTI_RAGGING_DECLARATION_POINTS.trueAndAgree}`
+                )
               ]
             : isGapYearForm
             ? [
                 fieldEntry('Gap Start Date / Period', gapYearDetails.gapStartDate, false),
                 fieldEntry('Gap End Date / Period', gapYearDetails.gapEndDate, false),
-                fieldEntry('Last Course / Class / Job & School / College / Company / End Year', gapYearDetails.lastEducationOrWork, false),
+                fieldEntry(
+                  'Last Course / Class / Job & School / College / Company / End Year',
+                  gapYearDetails.lastEducationOrWork,
+                  false
+                ),
                 fieldEntry('Last Education / Work Place', gapYearDetails.lastEducationOrWorkPlace, false),
                 fieldEntry(
                   'Reason for Gap',
                   gapYearDetails.reasonForGap === GAP_YEAR_REASON_OPTIONS[3]
                     ? `${gapYearDetails.reasonForGap}: ${gapYearDetails.reasonClearDetail}`
                     : gapYearDetails.reasonForGap,
-                  false,
-                  [...GAP_YEAR_REASON_OPTIONS]
+                  false
                 ),
                 fieldEntry('What You Did During Gap', gapYearDetails.activitiesDuringGap, false),
-                checkboxEntry('Any Proof or Document Available', gapYearDetails.hasProofAvailable, true),
+                checkboxEntry(
+                  'Any Proof or Document Available',
+                  gapYearDetails.hasProofAvailable,
+                  true,
+                  'Confirmed: Proof or supporting document available (details provided below)'
+                ),
                 ...(gapYearDetails.hasProofAvailable
                   ? [
                       fieldEntry('Document / Proof Name', gapYearDetails.proofDocumentName, false),
@@ -3549,80 +3382,136 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     ]
                   : []),
                 fieldEntry('College, Company, and Purpose', gapYearDetails.collegeJobAndPurpose, false),
-                fieldEntry(
-                  'Any Ban or Past Case Check',
-                  gapYearDetails.pastCaseOrBanStatus,
-                  false,
-                  [...GAP_YEAR_PAST_CASE_OPTIONS]
-                ),
-                fieldEntry(
-                  'Past Case / Ban Full Details',
-                  gapYearDetails.pastCaseOrBanStatus === GAP_YEAR_PAST_CASE_OPTIONS[1]
-                    ? gapYearDetails.pastCaseOrBanDetails
-                    : '',
-                  gapYearDetails.pastCaseOrBanStatus !== GAP_YEAR_PAST_CASE_OPTIONS[1]
-                ),
+                fieldEntry('Any Ban or Past Case Check', gapYearDetails.pastCaseOrBanStatus, false),
+                ...(gapYearDetails.pastCaseOrBanStatus === GAP_YEAR_PAST_CASE_OPTIONS[1]
+                  ? [fieldEntry('Past Case / Ban Full Details', gapYearDetails.pastCaseOrBanDetails, false)]
+                  : []),
                 fieldEntry('Verification City (State / UT)', gapYearDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', gapYearDetails.verificationCity, false),
-                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.noConflictingCourse, gapYearDetails.confirmNoConflictingCourse, false),
-                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.genuineGapNoCheat, gapYearDetails.confirmGenuineGapNoCheat, false),
-                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.noHiddenFactConsequences, gapYearDetails.confirmNoHiddenFactConsequences, false),
-                checkboxEntry(GAP_YEAR_DECLARATION_POINTS.trueAndAgree, gapYearDetails.confirmTrueAndAgree, false)
+                checkboxEntry(
+                  'Gap Year Declaration — No Conflicting Regular Course',
+                  gapYearDetails.confirmNoConflictingCourse,
+                  false,
+                  `Agreed & Confirmed: ${GAP_YEAR_DECLARATION_POINTS.noConflictingCourse}`
+                ),
+                checkboxEntry(
+                  'Gap Year Declaration — Genuine Gap & No Unfair Benefit',
+                  gapYearDetails.confirmGenuineGapNoCheat,
+                  false,
+                  `Agreed & Confirmed: ${GAP_YEAR_DECLARATION_POINTS.genuineGapNoCheat}`
+                ),
+                checkboxEntry(
+                  'Gap Year Declaration — No Hidden Facts & Cancellation Liability',
+                  gapYearDetails.confirmNoHiddenFactConsequences,
+                  false,
+                  `Agreed & Confirmed: ${GAP_YEAR_DECLARATION_POINTS.noHiddenFactConsequences}`
+                ),
+                checkboxEntry(
+                  'Gap Year Declaration — True Details & Agreement',
+                  gapYearDetails.confirmTrueAndAgree,
+                  false,
+                  `Agreed & Confirmed: ${GAP_YEAR_DECLARATION_POINTS.trueAndAgree}`
+                )
               ]
             : isIncomeForm
             ? [
                 fieldEntry('Income Year / Period Mode', incomeDetails.periodMode, false),
                 fieldEntry('Income Year / Time Period', formatIncomePeriodSummary(incomeDetails), false),
-                checkboxEntry('Source: Job or Salary', incomeDetails.hasJobSalary, true),
+                checkboxEntry(
+                  'Source: Job or Salary',
+                  incomeDetails.hasJobSalary,
+                  true,
+                  'Confirmed: Source of Income includes Job or Salary (details provided below)'
+                ),
                 ...(incomeDetails.hasJobSalary
                   ? [fieldEntry('Employer / Company Name or Details', incomeDetails.jobSalaryDetails, false)]
                   : []),
-                checkboxEntry('Source: Business / Shop / Firm / Work or Freelance', incomeDetails.hasBusinessWork, true),
+                checkboxEntry(
+                  'Source: Business / Shop / Firm / Work or Freelance',
+                  incomeDetails.hasBusinessWork,
+                  true,
+                  'Confirmed: Source of Income includes Business / Shop / Firm / Work or Freelance (details provided below)'
+                ),
                 ...(incomeDetails.hasBusinessWork
                   ? [fieldEntry('Business / Firm / Work Name or Details', incomeDetails.businessWorkDetails, false)]
                   : []),
-                checkboxEntry('Source: Rent / Property / Bank Interest or Investments', incomeDetails.hasRentInvestments, true),
+                checkboxEntry(
+                  'Source: Rent / Property / Bank Interest or Investments',
+                  incomeDetails.hasRentInvestments,
+                  true,
+                  'Confirmed: Source of Income includes Rent / Property / Bank Interest or Investments (details provided below)'
+                ),
                 ...(incomeDetails.hasRentInvestments
-                  ? [fieldEntry('Rent / Property / Investment Source Details', incomeDetails.rentInvestmentsDetails, false)]
+                  ? [
+                      fieldEntry(
+                        'Rent / Property / Investment Source Details',
+                        incomeDetails.rentInvestmentsDetails,
+                        false
+                      )
+                    ]
                   : []),
-                checkboxEntry('Source: Other Incomes / No Regular Income', incomeDetails.hasOtherIncome, true),
+                checkboxEntry(
+                  'Source: Other Incomes / No Regular Income',
+                  incomeDetails.hasOtherIncome,
+                  true,
+                  'Confirmed: Other Incomes / No Regular Income selected (details provided below)'
+                ),
                 ...(incomeDetails.hasOtherIncome
                   ? [fieldEntry('Other Incomes Full Details', incomeDetails.otherIncomeDetails, false)]
                   : []),
                 fieldEntry('Total Income (₹)', `₹${incomeDetails.totalIncomeRupees}`, false),
-                fieldEntry('Income Basis', formatIncomeBasisSummary(incomeDetails), false, [...INCOME_BASIS_OPTIONS]),
+                fieldEntry('Income Basis', formatIncomeBasisSummary(incomeDetails), false),
                 fieldEntry('Income Proof Details', incomeDetails.incomeProofDetails, false),
-                fieldEntry('Tax Return / ITR Status', incomeDetails.taxReturnStatus, false, [...INCOME_TAX_STATUS_OPTIONS]),
+                fieldEntry('Tax Return / ITR Status', incomeDetails.taxReturnStatus, false),
                 ...(incomeDetails.taxReturnStatus === INCOME_TAX_STATUS_OPTIONS[0]
                   ? [fieldEntry('ITR / Acknowledgment / Tax Details', incomeDetails.itrOrTaxDetails, false)]
                   : incomeDetails.taxReturnStatus === INCOME_TAX_STATUS_OPTIONS[1]
                   ? [fieldEntry('Reason for No Tax Return Filed', incomeDetails.noTaxReturnReason, false)]
                   : []),
-                fieldEntry('Purpose and Department (Office / Court / Bank)', incomeDetails.purposeAndDepartment, false),
-                fieldEntry('Family or Household Income Scope', incomeDetails.familyIncomeMode, false, [...INCOME_FAMILY_MODE_OPTIONS]),
+                fieldEntry(
+                  'Purpose and Department (Office / Court / Bank)',
+                  incomeDetails.purposeAndDepartment,
+                  false
+                ),
+                fieldEntry('Family or Household Income Scope', incomeDetails.familyIncomeMode, false),
                 ...(incomeDetails.familyIncomeMode === INCOME_FAMILY_MODE_OPTIONS[1]
                   ? [fieldEntry('Family Member Details and Income', incomeDetails.familyIncomeDetails, false)]
                   : []),
                 fieldEntry('Dependents / Family Note', incomeDetails.dependentsFamilyNote, true),
-                fieldEntry('Tax Notice / Dispute Status', incomeDetails.taxNoticeDisputeStatus, false, [...INCOME_DISPUTE_OPTIONS]),
+                fieldEntry('Tax Notice / Dispute Status', incomeDetails.taxNoticeDisputeStatus, false),
                 ...(incomeDetails.taxNoticeDisputeStatus === INCOME_DISPUTE_OPTIONS[1]
                   ? [fieldEntry('Tax Notice / Dispute Full Details', incomeDetails.taxNoticeDisputeDetails, false)]
                   : []),
                 fieldEntry('Verification City (State / UT)', incomeDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', incomeDetails.verificationCity, false),
-                checkboxEntry(INCOME_DECLARATION_POINTS.trueAndAllSources, incomeDetails.confirmTrueAndAllSources, false),
-                checkboxEntry(INCOME_DECLARATION_POINTS.noFraudPurpose, incomeDetails.confirmNoFraudPurpose, false),
-                checkboxEntry(INCOME_DECLARATION_POINTS.acceptLegalActionIfFalse, incomeDetails.confirmAcceptLegalActionIfFalse, false),
-                checkboxEntry(INCOME_DECLARATION_POINTS.trueAndAgree, incomeDetails.confirmTrueAndAgree, false)
+                checkboxEntry(
+                  'Income Declaration — True Income & All Sources Disclosed',
+                  incomeDetails.confirmTrueAndAllSources,
+                  false,
+                  `Agreed & Confirmed: ${INCOME_DECLARATION_POINTS.trueAndAllSources}`
+                ),
+                checkboxEntry(
+                  'Income Declaration — No Fraud or Illegal Purpose',
+                  incomeDetails.confirmNoFraudPurpose,
+                  false,
+                  `Agreed & Confirmed: ${INCOME_DECLARATION_POINTS.noFraudPurpose}`
+                ),
+                checkboxEntry(
+                  'Income Declaration — Legal Action & Liability Acceptance',
+                  incomeDetails.confirmAcceptLegalActionIfFalse,
+                  false,
+                  `Agreed & Confirmed: ${INCOME_DECLARATION_POINTS.acceptLegalActionIfFalse}`
+                ),
+                checkboxEntry(
+                  'Income Declaration — True Details & Agreement',
+                  incomeDetails.confirmTrueAndAgree,
+                  false,
+                  `Agreed & Confirmed: ${INCOME_DECLARATION_POINTS.trueAndAgree}`
+                )
               ]
             : isUnemploymentForm
             ? [
-                fieldEntry(
-                  'Current Work Status',
-                  unemploymentDetails.currentWorkStatus,
-                  false,
-                  [...UNEMPLOYMENT_WORK_STATUS_OPTIONS]
-                ),
+                fieldEntry('Current Work Status', unemploymentDetails.currentWorkStatus, false),
                 ...(unemploymentDetails.currentWorkStatus === UNEMPLOYMENT_WORK_STATUS_OPTIONS[1]
                   ? [fieldEntry('Current Situation Details', unemploymentDetails.currentSituationDetail, false)]
                   : []),
@@ -3630,45 +3519,57 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Last Company / Office Name', unemploymentDetails.lastCompanyName, true),
                 fieldEntry('Last Role / Designation', unemploymentDetails.lastRoleDesignation, true),
                 fieldEntry('Last Working Date', unemploymentDetails.lastWorkingDate, true),
-                fieldEntry(
-                  'Reason for Unemployment',
-                  unemploymentDetails.reasonForUnemployment,
-                  false,
-                  [...UNEMPLOYMENT_REASON_OPTIONS]
-                ),
+                fieldEntry('Reason for Unemployment', unemploymentDetails.reasonForUnemployment, false),
                 ...(unemploymentDetails.reasonForUnemployment === UNEMPLOYMENT_REASON_OPTIONS[3]
                   ? [fieldEntry('Other Reason Details', unemploymentDetails.otherReasonDetail, false)]
                   : []),
-                fieldEntry('Company, Department, Bank, Court, or Scheme Name', unemploymentDetails.recipientEntityName, false),
-                fieldEntry('Exact Reason / Purpose', unemploymentDetails.exactPurposeReason, false),
                 fieldEntry(
-                  'Side Income or Business Check',
-                  unemploymentDetails.sideIncomeStatus,
-                  false,
-                  [...UNEMPLOYMENT_SIDE_INCOME_OPTIONS]
+                  'Company, Department, Bank, Court, or Scheme Name',
+                  unemploymentDetails.recipientEntityName,
+                  false
                 ),
+                fieldEntry('Exact Reason / Purpose', unemploymentDetails.exactPurposeReason, false),
+                fieldEntry('Side Income or Business Check', unemploymentDetails.sideIncomeStatus, false),
                 ...(unemploymentDetails.sideIncomeStatus === UNEMPLOYMENT_SIDE_INCOME_OPTIONS[1]
                   ? [fieldEntry('Side Income / Business Full Details', unemploymentDetails.sideIncomeDetails, false)]
                   : []),
-                fieldEntry(
-                  'Job Bond, Notice & Exit Check',
-                  unemploymentDetails.bondOrDisputeStatus,
-                  false,
-                  [...UNEMPLOYMENT_BOND_DISPUTE_OPTIONS]
-                ),
+                fieldEntry('Job Bond, Notice & Exit Check', unemploymentDetails.bondOrDisputeStatus, false),
                 ...(unemploymentDetails.bondOrDisputeStatus === UNEMPLOYMENT_BOND_DISPUTE_OPTIONS[1]
                   ? [fieldEntry('Job Bond / Notice / Dispute Details', unemploymentDetails.bondOrDisputeDetails, false)]
                   : []),
                 fieldEntry('Verification City (State / UT)', unemploymentDetails.verificationState, false),
                 fieldEntry('Verification City (City / Place)', unemploymentDetails.verificationCity, false),
-                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.noActivePayrollOrRestriction, unemploymentDetails.confirmNoActivePayrollOrRestriction, false),
-                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.trueWorkStatusShared, unemploymentDetails.confirmTrueWorkStatusShared, false),
-                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.honestStatementConsequences, unemploymentDetails.confirmHonestStatementConsequences, false),
-                checkboxEntry(UNEMPLOYMENT_DECLARATION_POINTS.trueAndAgree, unemploymentDetails.confirmTrueAndAgree, false)
+                checkboxEntry(
+                  'Unemployment Declaration — No Active Payroll or Non-Compete Restriction',
+                  unemploymentDetails.confirmNoActivePayrollOrRestriction,
+                  false,
+                  `Agreed & Confirmed: ${UNEMPLOYMENT_DECLARATION_POINTS.noActivePayrollOrRestriction}`
+                ),
+                checkboxEntry(
+                  'Unemployment Declaration — True Work Status & Past Job Facts',
+                  unemploymentDetails.confirmTrueWorkStatusShared,
+                  false,
+                  `Agreed & Confirmed: ${UNEMPLOYMENT_DECLARATION_POINTS.trueWorkStatusShared}`
+                ),
+                checkboxEntry(
+                  'Unemployment Declaration — Honest Statement & Legal Consequences',
+                  unemploymentDetails.confirmHonestStatementConsequences,
+                  false,
+                  `Agreed & Confirmed: ${UNEMPLOYMENT_DECLARATION_POINTS.honestStatementConsequences}`
+                ),
+                checkboxEntry(
+                  'Unemployment Declaration — True Details & Agreement',
+                  unemploymentDetails.confirmTrueAndAgree,
+                  false,
+                  `Agreed & Confirmed: ${UNEMPLOYMENT_DECLARATION_POINTS.trueAndAgree}`
+                )
               ]
             : isFirstChildForm
             ? (() => {
-                const buildParentSectionFields = (parents: OtherParentsDetails, rel: ParentDeponentRelation) => {
+                const buildParentSectionFields = (
+                  parents: OtherParentsDetails,
+                  rel: ParentDeponentRelation
+                ) => {
                   const mRel = getEffectiveSingleParentRelations(parents.mother);
                   const fRel = getEffectiveSingleParentRelations(parents.father);
                   if (rel === 'Fathers') {
@@ -3701,44 +3602,56 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 return [
                   ...buildParentSectionFields(firstChildDetails.otherParents, firstChildRelation),
                   fieldEntry('Child Full Name', firstChildDetails.childFullName, true),
-                  fieldEntry('Birth Date or Expected Period', firstChildDetails.birthDateOrExpectedPeriod, false),
                   fieldEntry(
-                    'Has the baby been born yet?',
-                    firstChildDetails.babyBornStatus,
-                    false,
-                    [...FIRST_CHILD_BABY_BORN_OPTIONS]
+                    'Birth Date or Expected Period',
+                    firstChildDetails.birthDateOrExpectedPeriod,
+                    false
                   ),
-                  fieldEntry(
-                    'Gender of Child',
-                    firstChildDetails.babyBornStatus === FIRST_CHILD_BABY_BORN_OPTIONS[0]
-                      ? firstChildDetails.childGender
-                      : 'Not Born Yet',
-                    firstChildDetails.babyBornStatus !== FIRST_CHILD_BABY_BORN_OPTIONS[0]
-                  ),
+                  fieldEntry('Has the baby been born yet?', firstChildDetails.babyBornStatus, false),
+                  ...(firstChildDetails.babyBornStatus === FIRST_CHILD_BABY_BORN_OPTIONS[0]
+                    ? [fieldEntry('Gender of Child', firstChildDetails.childGender, false)]
+                    : []),
                   fieldEntry('Hospital Name', firstChildDetails.hospitalName, false),
                   fieldEntry('Birth Place / City', firstChildDetails.birthPlace, false),
                   fieldEntry('Birth Slip Number', firstChildDetails.birthSlipNumber, true),
-                  fieldEntry(
-                    'Earlier Child or Family Check',
-                    firstChildDetails.earlierChildStatus,
-                    false,
-                    [...FIRST_CHILD_EARLIER_CHECK_OPTIONS]
-                  ),
-                  fieldEntry(
-                    'Earlier Child / Special Situation Details',
-                    firstChildDetails.earlierChildStatus === FIRST_CHILD_EARLIER_CHECK_OPTIONS[1]
-                      ? firstChildDetails.earlierChildDetails
-                      : '',
-                    firstChildDetails.earlierChildStatus !== FIRST_CHILD_EARLIER_CHECK_OPTIONS[1]
-                  ),
+                  fieldEntry('Earlier Child or Family Check', firstChildDetails.earlierChildStatus, false),
+                  ...(firstChildDetails.earlierChildStatus === FIRST_CHILD_EARLIER_CHECK_OPTIONS[1]
+                    ? [
+                        fieldEntry(
+                          'Earlier Child / Special Situation Details',
+                          firstChildDetails.earlierChildDetails,
+                          false
+                        )
+                      ]
+                    : []),
                   fieldEntry('Purpose (Exact Reason)', firstChildDetails.purposeExactReason, false),
                   fieldEntry('Scheme or Office Name', firstChildDetails.schemeOrOfficeName, false),
                   fieldEntry('Verification City', firstChildDetails.verificationCity, false),
                   fieldEntry('Verification State / UT', firstChildDetails.verificationState, false),
-                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.confirmFirstChild, firstChildDetails.confirmFirstChild, false),
-                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat, firstChildDetails.confirmNoHiddenFactOrCheat, false),
-                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.acceptActionIfFalse, firstChildDetails.confirmAcceptActionIfFalse, false),
-                  checkboxEntry(FIRST_CHILD_DECLARATION_POINTS.trueAndAgree, firstChildDetails.confirmTrueAndAgree, false)
+                  checkboxEntry(
+                    'First Child Declaration — Confirmation of First Child Status',
+                    firstChildDetails.confirmFirstChild,
+                    false,
+                    `Agreed & Confirmed: ${FIRST_CHILD_DECLARATION_POINTS.confirmFirstChild}`
+                  ),
+                  checkboxEntry(
+                    'First Child Declaration — No Hidden Earlier Child or Marriage Facts',
+                    firstChildDetails.confirmNoHiddenFactOrCheat,
+                    false,
+                    `Agreed & Confirmed: ${FIRST_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat}`
+                  ),
+                  checkboxEntry(
+                    'First Child Declaration — Cancellation & Legal Liability Acceptance',
+                    firstChildDetails.confirmAcceptActionIfFalse,
+                    false,
+                    `Agreed & Confirmed: ${FIRST_CHILD_DECLARATION_POINTS.acceptActionIfFalse}`
+                  ),
+                  checkboxEntry(
+                    'First Child Declaration — True Details & Agreement',
+                    firstChildDetails.confirmTrueAndAgree,
+                    false,
+                    `Agreed & Confirmed: ${FIRST_CHILD_DECLARATION_POINTS.trueAndAgree}`
+                  )
                 ];
               })()
             : isSingleGirlChildForm
@@ -3776,557 +3689,168 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   fieldEntry("Girl Child's Full Name", singleGirlChildDetails.girlChildFullName, false),
                   fieldEntry('Girl Child Date of Birth', singleGirlChildDetails.girlChildDob, false),
                   fieldEntry('School / College Name', singleGirlChildDetails.schoolCollegeName, false),
-                  fieldEntry('Class and Roll Number / Admission Number', singleGirlChildDetails.classAndRollOrAdmissionNo, true),
                   fieldEntry(
-                    'Single Girl Child Status',
-                    singleGirlChildDetails.singleGirlChildStatus,
-                    false,
-                    [...SINGLE_GIRL_CHILD_STATUS_OPTIONS]
+                    'Class and Roll Number / Admission Number',
+                    singleGirlChildDetails.classAndRollOrAdmissionNo,
+                    true
                   ),
-                  fieldEntry(
-                    'How She Qualifies Under the Rules',
-                    singleGirlChildDetails.singleGirlChildStatus === SINGLE_GIRL_CHILD_STATUS_OPTIONS[1]
-                      ? singleGirlChildDetails.singleGirlRuleQualification
-                      : '',
-                    singleGirlChildDetails.singleGirlChildStatus !== SINGLE_GIRL_CHILD_STATUS_OPTIONS[1]
-                  ),
+                  fieldEntry('Single Girl Child Status', singleGirlChildDetails.singleGirlChildStatus, false),
+                  ...(singleGirlChildDetails.singleGirlChildStatus === SINGLE_GIRL_CHILD_STATUS_OPTIONS[1]
+                    ? [
+                        fieldEntry(
+                          'How She Qualifies Under the Rules',
+                          singleGirlChildDetails.singleGirlRuleQualification,
+                          false
+                        )
+                      ]
+                    : []),
                   fieldEntry(
                     'Family and Other Child Check',
                     singleGirlChildDetails.familyAndOtherChildStatus,
-                    false,
-                    [...SINGLE_GIRL_FAMILY_CHECK_OPTIONS]
+                    false
                   ),
+                  ...(singleGirlChildDetails.familyAndOtherChildStatus === SINGLE_GIRL_FAMILY_CHECK_OPTIONS[1]
+                    ? [
+                        fieldEntry(
+                          'Family / Past Marriage / Rules Details',
+                          singleGirlChildDetails.familyAndOtherChildDetails,
+                          false
+                        )
+                      ]
+                    : []),
                   fieldEntry(
-                    'Family / Past Marriage / Rules Details',
-                    singleGirlChildDetails.familyAndOtherChildStatus === SINGLE_GIRL_FAMILY_CHECK_OPTIONS[1]
-                      ? singleGirlChildDetails.familyAndOtherChildDetails
-                      : '',
-                    singleGirlChildDetails.familyAndOtherChildStatus !== SINGLE_GIRL_FAMILY_CHECK_OPTIONS[1]
+                    'Purpose & Scholarship / Scheme / School / Board / Office',
+                    singleGirlChildDetails.purposeAndRecipientDetails,
+                    false
                   ),
-                  fieldEntry('Purpose & Scholarship / Scheme / School / Board / Office', singleGirlChildDetails.purposeAndRecipientDetails, false),
                   fieldEntry('Verification City', singleGirlChildDetails.verificationCity, false),
                   fieldEntry('Verification State / UT', singleGirlChildDetails.verificationState, false),
-                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.confirmSingleGirlChild, singleGirlChildDetails.confirmSingleGirlChild, false),
-                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat, singleGirlChildDetails.confirmNoHiddenFactOrCheat, false),
-                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.acceptActionIfFalse, singleGirlChildDetails.confirmAcceptActionIfFalse, false),
-                  checkboxEntry(SINGLE_GIRL_CHILD_DECLARATION_POINTS.trueAndAgree, singleGirlChildDetails.confirmTrueAndAgree, false)
+                  checkboxEntry(
+                    'Single Girl Child Declaration — Confirmation of Only Child Status',
+                    singleGirlChildDetails.confirmSingleGirlChild,
+                    false,
+                    `Agreed & Confirmed: ${SINGLE_GIRL_CHILD_DECLARATION_POINTS.confirmSingleGirlChild}`
+                  ),
+                  checkboxEntry(
+                    'Single Girl Child Declaration — No Hidden Child or Family Facts',
+                    singleGirlChildDetails.confirmNoHiddenFactOrCheat,
+                    false,
+                    `Agreed & Confirmed: ${SINGLE_GIRL_CHILD_DECLARATION_POINTS.noHiddenFactOrCheat}`
+                  ),
+                  checkboxEntry(
+                    'Single Girl Child Declaration — Scholarship Recovery & Legal Liability',
+                    singleGirlChildDetails.confirmAcceptActionIfFalse,
+                    false,
+                    `Agreed & Confirmed: ${SINGLE_GIRL_CHILD_DECLARATION_POINTS.acceptActionIfFalse}`
+                  ),
+                  checkboxEntry(
+                    'Single Girl Child Declaration — True Details & Agreement',
+                    singleGirlChildDetails.confirmTrueAndAgree,
+                    false,
+                    `Agreed & Confirmed: ${SINGLE_GIRL_CHILD_DECLARATION_POINTS.trueAndAgree}`
+                  )
                 ];
               })()
             : [
-                fieldEntry(docConfig.coreSectionTitle || 'Scope / Statement / Core Clauses', scopeOfWork, true),
-                fieldEntry('Consideration / Financial Terms', considerationAmount, true),
-                fieldEntry('Duration / Validity Months', durationMonths, true),
-                fieldEntry('Territory / Jurisdiction Scope', exclusivityTerritory, true),
-                fieldEntry('Notice Period / Termination Clause', noticePeriod, true),
-                ...(!isRentOrLeaseDoc
-                  ? [
-                      fieldEntry(
-                        'Agreement Validity',
-                        formatAgreementValidity(agreementValidity),
-                        false,
-                        AGREEMENT_VALIDITY_OPTIONS_LABELS
-                      )
-                    ]
-                  : []),
-                checkboxEntry(
-                  `${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').title} (${getSignatoryAuthorityCopy(firstPartyEntityType === 'Company').checkboxLabel})`,
-                  signatoryAuthorized,
+                fieldEntry(
+                  docConfig.coreSectionTitle || 'Deliverables & Scope of Work',
+                  scopeOfWork,
                   false
                 ),
-                fieldEntry(
-                  'Custom Terms Added',
-                  customTerms.length > 0
-                    ? customTerms.map((t, i) => `${i + 1}. ${t.title || 'Untitled'}: ${t.description}`).join(' | ')
-                    : '',
-                  true
-                )
+                fieldEntry('Financial Consideration / Fee (₹)', considerationAmount, false),
+                fieldEntry('Validity / Duration', durationMonths, false),
+                fieldEntry('Territory / Platforms', exclusivityTerritory, false),
+                fieldEntry('Termination / Notice Period', noticePeriod, false),
+                ...(!isRentOrLeaseDoc
+                  ? [fieldEntry('Agreement Validity', formatAgreementValidity(agreementValidity), false)]
+                  : []),
+                buildSignatoryCheckbox(),
+                fieldEntry('Custom Terms Added', formattedCustomTerms, true)
               ]
         },
         {
           pageNumber: 5,
           sectionTitle: requireWitnesses
             ? 'Page 5: Witnesses & Delivery Details'
-            : 'Page 5: Delivery Details (Witnesses Not Applicable)',
+            : 'Page 5: Delivery Details',
           fields: [
             ...(requireWitnesses
               ? [
                   fieldEntry('Witness 1 Full Legal Name', w1Name, false),
                   fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
                   fieldEntry('Witness 1 Email Address', w1Email, false),
-                  fieldEntry('Witness 1 Profession / Job Title', w1Profession, true),
-                  fieldEntry('Witness 1 Residential Address', w1Address, false),
                   fieldEntry('Witness 1 Mobile Number', w1Mobile, false),
-                  checkboxEntry('Witness 1 is above 18+', w1Above18, false),
+                  fieldEntry('Witness 1 Profession / Job Title', w1Profession, true),
+                  ...buildAddressAnnotatedFields('Witness 1 Residential', w1Address, undefined, false, 'standard'),
+                  checkboxEntry(
+                    'Witness 1 Age Confirmation',
+                    w1Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  ),
                   fieldEntry('Witness 2 Full Legal Name', w2Name, false),
                   fieldEntry("Witness 2 Father's / Husband's Name", w2FatherName, false),
                   fieldEntry('Witness 2 Email Address', w2Email, false),
-                  fieldEntry('Witness 2 Profession / Job Title', w2Profession, true),
-                  fieldEntry('Witness 2 Residential Address', w2Address, false),
                   fieldEntry('Witness 2 Mobile Number', w2Mobile, false),
-                  checkboxEntry('Witness 2 is above 18+', w2Above18, false)
+                  fieldEntry('Witness 2 Profession / Job Title', w2Profession, true),
+                  ...buildAddressAnnotatedFields('Witness 2 Residential', w2Address, undefined, false, 'standard'),
+                  checkboxEntry(
+                    'Witness 2 Age Confirmation',
+                    w2Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  )
                 ]
-              : [
-                  fieldEntry('Witnesses Applicable', 'No — Unilateral Affidavit / Proprietorship Declaration Deed', true)
-                ]),
+              : []),
             fieldEntry(
-              'Delivery Mode Selected',
+              'Delivery Preference Selection',
               deliveryType === 'physical'
                 ? 'Physical Courier Delivery (+₹50)'
                 : deliveryType === 'hybrid'
-                ? 'Standard Selection — Mixed (Digital + Physical Both) (+₹50)'
+                ? 'Standard Selection — Mixed (Digitally + Physically Both) (+₹50)'
                 : 'Digital Delivery Only (Free)',
-              false,
-              [
-                'Digital Delivery Only (Free)',
-                'Physical Courier Delivery (+₹50)',
-                'Standard Selection — Mixed (Digital + Physical Both) (+₹50)'
-              ]
+              false
             ),
-            fieldEntry('Shipping Recipient Name', shippingRecipientName, deliveryType === 'digital'),
-            fieldEntry('Shipping Delivery Phone', shippingPhone, deliveryType === 'digital'),
-            fieldEntry('Shipping Street Address', shippingAddress, deliveryType === 'digital'),
-            fieldEntry('Shipping Pincode', shippingPincode, deliveryType === 'digital'),
+            ...(deliveryType !== 'digital'
+              ? [
+                  fieldEntry('Shipping Recipient Name', shippingRecipientName, false),
+                  fieldEntry('Shipping Delivery Phone Number', shippingPhone, false),
+                  ...buildAddressAnnotatedFields('Shipping', shippingAddress, undefined, false, 'standard')
+                ]
+              : []),
             fieldEntry('Total Amount Payable Post-Delivery', `₹${pricing.totalPayable}`, false)
           ]
         }
       ];
 
-      // 1. Gather complete sensitive details for zero-database encryption
-      const sensitivePayload = {
+      // 1. Gather clean canonical details for client-side encryption (zero redundant duplicates)
+      const sensitiveData = {
         orderId: newOrderId,
         submissionOverview,
-        submittedDate: submissionOverview.submittedDate,
-        submittedTime: submissionOverview.submittedTime,
-        requestType: submissionOverview.requestType,
-        mainCategory: submissionOverview.mainCategory,
-        subCategory: submissionOverview.subCategory,
-        docTitle: selectedDocTitle,
+        documentTitle: selectedDocTitle,
+        formName: selectedDocTitle,
         category: resolvedMainCategory,
         state: selectedState,
-        paidBy,
-        stampDutyAmount: activeStampValue,
-        isUnilateral,
-        firstPartyAddressDetails,
-        secondPartyAddressDetails: isUnilateral ? null : secondPartyAddressDetails,
-        verificationDate: todayISO,
-        ...(isFounderForm
-          ? (() => {
-              const founderMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
-              return {
-                business_structure: founderMeta.business_structure,
-                applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
-                agreement_nature: founderMeta.agreement_nature
-              };
-            })()
-          : {}),
-        firstParty: {
-          entityType: firstPartyEntityType,
-          ...(isFirstChildForm
-            ? {
-                relationToFirstChild: firstChildRelation,
-                otherRelationWithChild: firstChildRelation === 'Others' ? firstChildOtherRelation : ''
-              }
-            : isSingleGirlChildForm
-            ? {
-                relationToGirlChild: singleGirlChildRelation,
-                otherRelationWithGirlChild: singleGirlChildRelation === 'Others' ? singleGirlChildOtherRelation : ''
-              }
-            : {}),
-          companyDetails: firstPartyEntityType === 'Company' ? firstPartyCompanyDetails : null,
-          name: firstPartyName,
-          signatory: firstPartySignatory,
-          designation: firstPartyDesignation === 'Other' ? firstPartyCustomDesignation : firstPartyDesignation,
-          fatherName: firstPartyFatherName,
-          ageOrIncDate: firstPartyAgeOrIncDate,
-          address: firstPartyAddress,
-          addressDetails: firstPartyAddressDetails,
-          email: firstPartyEmail,
-          mobile: firstPartyMobile,
-          pan: isMinorGuardianFlow ? '' : firstPartyPan,
-          entityAuthConfirmed: firstPartyEntityType === 'Company' ? firstPartyEntityAuthConfirmed : undefined
-        },
-        minorGuardian: isMinorGuardianFlow ? minorGuardianDetails : null,
-        antiRaggingRole: isAntiRaggingForm ? antiRaggingRoleDetails : null,
-        secondParty: isUnilateral ? null : {
-          entityType: secondPartyEntityType,
-          companyDetails: secondPartyEntityType === 'Company' ? secondPartyCompanyDetails : null,
-          name: secondPartyName,
-          signatory: secondPartySignatory,
-          designation: secondPartyDesignation === 'Other' ? secondPartyCustomDesignation : secondPartyDesignation,
-          fatherName: secondPartyFatherName,
-          ageOrIncDate: secondPartyAgeOrIncDate,
-          address: secondPartyAddress,
-          addressDetails: secondPartyAddressDetails,
-          email: secondPartyEmail,
-          mobile: secondPartyMobile,
-          pan: secondPartyPan,
-          entityAuthConfirmed: secondPartyEntityType === 'Company' ? secondPartyEntityAuthConfirmed : undefined
-        },
-        documentDetails: isContentRightsForm
-          ? {
-              scopeOfWork: `${contentRightsDetails.natureOfContent}${contentRightsDetails.contentTitle ? ` — ${contentRightsDetails.contentTitle}` : ''}`,
-              considerationAmount: contentRightsDetails.paymentAmount ? `₹${contentRightsDetails.paymentAmount}` : '',
-              durationMonths: formatAgreementValidity(contentRightsDetails.agreementValidity),
-              exclusivityTerritory: contentRightsDetails.usagePlatforms.join(', '),
-              noticePeriod:
-                contentRightsDetails.terminationNoticeType === 'immediate'
-                  ? 'Immediate'
-                  : contentRightsDetails.terminationNoticeType === '7_days'
-                  ? '7 days notice'
-                  : `${contentRightsDetails.terminationNoticeNumber} ${contentRightsDetails.terminationNoticeUnit} notice`,
-              contentRightsDetails,
-              signatoryAuthorized
-            }
-          : isCopyrightTransferForm
-          ? {
-              scopeOfWork: `${
-                copyrightTransferDetails.contentType === 'Other'
-                  ? copyrightTransferDetails.contentTypeCustom
-                  : copyrightTransferDetails.contentType
-              }${copyrightTransferDetails.workTitle ? ` — ${copyrightTransferDetails.workTitle}` : ''}`,
-              considerationAmount: copyrightTransferDetails.paymentAmount
-                ? `₹${copyrightTransferDetails.paymentAmount}`
-                : '',
-              durationMonths: formatAgreementValidity(copyrightTransferDetails.agreementValidity),
-              exclusivityTerritory:
-                copyrightTransferDetails.transferScope === 'complete_forever'
-                  ? 'Complete transfer forever'
-                  : copyrightTransferDetails.transferScope === 'specific_period'
-                  ? `${copyrightTransferDetails.transferPeriodNumber} ${copyrightTransferDetails.transferPeriodUnit}`
-                  : copyrightTransferDetails.transferSpecificUses,
-              noticePeriod: copyrightTransferDetails.refundCancellation,
-              ...(isUttarPradesh
-                ? {
-                    recommendedUpStampValue: calculateCopyrightTransferUPStampDuty(
-                      copyrightTransferDetails
-                    ).stampValue,
-                    upStampActNote: calculateCopyrightTransferUPStampDuty(
-                      copyrightTransferDetails
-                    ).note
-                  }
-                : {}),
-              copyrightTransferDetails,
-              signatoryAuthorized
-            }
-          : isCreatorSponsorshipForm
-          ? {
-              scopeOfWork: `${
-                creatorDetails.workType === 'Custom / Other'
-                  ? creatorDetails.workTypeCustom
-                  : creatorDetails.workType
-              }${creatorDetails.workDescription ? ` — ${creatorDetails.workDescription}` : ''}`,
-              considerationAmount: creatorDetails.totalPayment
-                ? `₹${creatorDetails.totalPayment}${creatorDetails.addExtraGst ? ` (+ ${creatorDetails.gstRate} Extra GST)` : ''}`
-                : '',
-              durationMonths: formatAgreementValidity(agreementValidity),
-              exclusivityTerritory: `${
-                creatorDetails.territory === 'Specific State / City Only'
-                  ? creatorDetails.territorySpecific
-                  : creatorDetails.territory
-              } | Platforms: ${creatorDetails.platforms.join(', ')}`,
-              noticePeriod: creatorDetails.cancellingAgreement,
-              creatorSponsorshipDetails: creatorDetails,
-              agreementValidity,
-              signatoryAuthorized
-            }
-          : isFreelancerForm
-          ? {
-              scopeOfWork: `${
-                freelancerDetails.workKind === 'Other Work'
-                  ? freelancerDetails.workKindCustom
-                  : freelancerDetails.workKind
-              } — ${freelancerDetails.workTaskText}`,
-              considerationAmount: freelancerDetails.paymentAmount
-                ? `₹${freelancerDetails.paymentAmount}`
-                : '',
-              durationMonths: formatAgreementValidity(freelancerDetails.agreementValidity),
-              exclusivityTerritory: 'As per Freelancer Service Contract',
-              noticePeriod:
-                freelancerDetails.cancelNoticeType === 'stop_immediately'
-                  ? 'Stop right away'
-                  : freelancerDetails.cancelNoticeType === 'cannot_stop'
-                  ? 'Cannot stop early'
-                  : `${freelancerDetails.cancelNoticeNumber} ${freelancerDetails.cancelNoticeUnit} notice`,
-              freelancerDetails: {
-                ...freelancerDetails,
-                ownRules: getEffectiveOwnRules(freelancerDetails)
-              },
-              signatoryAuthorized
-            }
-          : isNdaForm
-          ? {
-              scopeOfWork: `${ndaDetails.secretTopicTitle} — ${ndaDetails.secretProjectDescription}`,
-              considerationAmount: ndaDetails.breachFixedPenaltyAmount
-                ? `Fixed Penalty: ₹${ndaDetails.breachFixedPenaltyAmount}`
-                : 'Non-Disclosure Confidentiality Covenant',
-              durationMonths: formatAgreementValidity(ndaDetails.agreementValidity),
-              exclusivityTerritory: formatNdaSecretDuration(ndaDetails),
-              noticePeriod: ndaDetails.officialNoticeMethod,
-              ndaDetails: {
-                ...ndaDetails,
-                ownRules: getEffectiveNdaOwnRules(ndaDetails)
-              },
-              signatoryAuthorized
-            }
-          : isVideoAudioForm
-          ? {
-              scopeOfWork: `${videoAudioDetails.mediaTypes.join(', ')} — ${videoAudioDetails.mediaDetails}`,
-              considerationAmount:
-                videoAudioDetails.releasePaymentType === 'paid' && videoAudioDetails.paymentAmount
-                  ? `₹${videoAudioDetails.paymentAmount}`
-                  : 'Free Release (No Payment)',
-              durationMonths: formatAgreementValidity(videoAudioDetails.agreementValidity),
-              exclusivityTerritory: `${
-                videoAudioDetails.territoryType === 'Specific country or region'
-                  ? videoAudioDetails.territoryCustom
-                  : videoAudioDetails.territoryType
-              } | Duration: ${formatVideoAudioDuration(videoAudioDetails)}`,
-              noticePeriod: videoAudioDetails.officialNoticeMethod,
-              videoAudioDetails: {
-                ...videoAudioDetails,
-                ownRules: getEffectiveVideoAudioOwnRules(videoAudioDetails)
-              },
-              signatoryAuthorized
-            }
-          : isProprietorshipForm
-          ? {
-              scopeOfWork: `${proprietorshipDetails.businessName ? `${proprietorshipDetails.businessName} — ` : ''}${proprietorshipDetails.declarationFacts}`,
-              considerationAmount: formatProprietorshipFinancialSummary(proprietorshipDetails),
-              durationMonths: formatAgreementValidity(proprietorshipDetails.declarationValidity),
-              exclusivityTerritory: `${
-                proprietorshipDetails.territory === 'Specific State / City'
-                  ? proprietorshipDetails.territorySpecific
-                  : proprietorshipDetails.territory
-              } | Platform: ${
-                proprietorshipDetails.applicablePlatform === 'Specific website, app, or online'
-                  ? proprietorshipDetails.platformWebsiteOrApp
-                  : proprietorshipDetails.applicablePlatform === 'Other platform or medium'
-                  ? proprietorshipDetails.platformOtherDetail
-                  : proprietorshipDetails.applicablePlatform
-              }`,
-              noticePeriod: formatProprietorshipCancelNotice(proprietorshipDetails),
-              proprietorshipDetails,
-              signatoryAuthorized
-            }
-          : isFounderForm
-          ? (() => {
-              const founderMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
-              return {
-                business_structure: founderMeta.business_structure,
-                applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
-                agreement_nature: founderMeta.agreement_nature,
-                scopeOfWork: `${
-                  founderDetails.nameRegisteredStatus !==
-                    'Not finalized yet — will decide the name later' &&
-                  founderDetails.businessProjectName.trim()
-                    ? `${founderDetails.businessProjectName.trim()} — `
-                    : ''
-                }${founderDetails.businessProjectDetails}${
-                  formatFounderWorkCategory(founderDetails)
-                    ? ` (${formatFounderWorkCategory(founderDetails)})`
-                    : ''
-                }`,
-                considerationAmount: `${formatFounderSplitSummary(founderDetails)} | ${founderDetails.moneyContributionMode}${
-                  formatFounderMoneyTreatment(founderDetails)
-                    ? ` (${formatFounderMoneyTreatment(founderDetails)})`
-                    : ''
-                }`,
-                durationMonths: formatAgreementValidity(founderDetails.agreementValidity),
-                exclusivityTerritory: `${formatFounderSellingTerritory(founderDetails)} | ${founderDetails.timeCommitmentRule}`,
-                noticePeriod: formatFounderExitRuleSummary(founderDetails),
-                founderDetails: {
-                  ...founderDetails,
-                  business_structure: founderMeta.business_structure,
-                  applicable_stamp_duty_up: founderMeta.applicable_stamp_duty_up,
-                  agreement_nature: founderMeta.agreement_nature
-                },
-                signatoryAuthorized
-              };
-            })()
-          : isGeneralConsentForm
-          ? {
-              scopeOfWork: generalConsentDetails.consentScope,
-              considerationAmount: formatGeneralConsentMoneySummary(generalConsentDetails),
-              durationMonths: formatAgreementValidity(generalConsentDetails.agreementValidity),
-              exclusivityTerritory: `${generalConsentDetails.executionCity}, ${generalConsentDetails.executionState}`,
-              noticePeriod:
-                generalConsentDetails.stopTakingBackChoice ===
-                'Yes, can be stopped or taken back with written notice'
-                  ? generalConsentDetails.stopNoticeHowWorks
-                  : generalConsentDetails.stopTakingBackChoice,
-              generalConsentDetails,
-              signatoryAuthorized
-            }
-          : isDeclarationLetterForm
-          ? {
-              scopeOfWork: `${formatDeclarationTypeLabel(declarationLetterDetails)}: ${declarationLetterDetails.declarationFullDetail}`,
-              considerationAmount: `Addressed to: ${declarationLetterDetails.addressedTo} | Reason: ${declarationLetterDetails.purposeReason}`,
-              durationMonths: formatDeclarationPeriodSummary(declarationLetterDetails),
-              exclusivityTerritory: `${declarationLetterDetails.signingCity}, ${declarationLetterDetails.signingState}`,
-              noticePeriod:
-                declarationLetterDetails.disputeCheckChoice ===
-                'Yes, there is a notice, issue, or case'
-                  ? declarationLetterDetails.disputeDetails
-                  : declarationLetterDetails.disputeCheckChoice,
-              declarationLetterDetails
-            }
-          : isOldVehicleDeclarationForm
-          ? {
-              scopeOfWork: `${oldVehicleDeclarationDetails.vehicleNumber} (${oldVehicleDeclarationDetails.brandModelYearColor}) — ${oldVehicleDeclarationDetails.partyRole}`,
-              considerationAmount: oldVehicleDeclarationDetails.agreedPriceAndPaymentStatus,
-              durationMonths: oldVehicleDeclarationDetails.handoverDateTimePlace,
-              exclusivityTerritory: `${oldVehicleDeclarationDetails.cityWhereSigned} (Disputes: ${oldVehicleDeclarationDetails.disputeCourtPlace})`,
-              noticePeriod: oldVehicleDeclarationDetails.liabilityAndHandoverTerms,
-              oldVehicleDeclarationDetails,
-              signatoryAuthorized
-            }
-          : isUsedElectronicsForm
-          ? {
-              scopeOfWork: `${getEffectiveBrandName(usedElectronicsDetails)} ${usedElectronicsDetails.modelNameAndVariant} (${getEffectiveGadgetName(usedElectronicsDetails)} | Color: ${getEffectiveDeviceColor(usedElectronicsDetails)}${usedElectronicsDetails.serialNumber.trim() ? ` | SN: ${usedElectronicsDetails.serialNumber.trim()}` : ''}${usedElectronicsDetails.imeiNumber.trim() ? ` | IMEI: ${usedElectronicsDetails.imeiNumber.trim()}` : ''})`,
-              considerationAmount: formatUsedElectronicsPaymentSummary(usedElectronicsDetails),
-              durationMonths: formatUsedElectronicsWarrantyText(usedElectronicsDetails),
-              exclusivityTerritory: `${usedElectronicsDetails.handoverCity} (Handover Date: ${usedElectronicsDetails.handoverDate})`,
-              noticePeriod: `${usedElectronicsDetails.accountLockStatus} | ${usedElectronicsDetails.loanEmiStatus}`,
-              usedElectronicsDetails,
-              signatoryAuthorized
-            }
-          : isNameChangeForm
-          ? {
-              scopeOfWork: `Present Name: ${firstPartyName} -> Adopted New Name: ${formatAdoptedFullName(nameChangeDetails)} (${nameChangeDetails.reasonForChange})`,
-              considerationAmount: 'Not Applicable (Name Change Affidavit)',
-              durationMonths: 'Permanent / Lifetime',
-              exclusivityTerritory: `${nameChangeDetails.verificationCity}, ${nameChangeDetails.verificationState}`,
-              noticePeriod: nameChangeDetails.newspaperNoticeChoice,
-              nameChangeDetails,
-              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
-            }
-          : isAddressProofForm
-          ? {
-              scopeOfWork: `${addressProofDetails.wrongDocName} (${addressProofDetails.wrongDocNumber}): Correct Address "${getEffectiveCorrectAddress(addressProofDetails)}"`,
-              considerationAmount: 'Not Applicable (Address Proof Correction Affidavit)',
-              durationMonths: 'Permanent Record Correction',
-              exclusivityTerritory: `${addressProofDetails.verificationCity}, ${addressProofDetails.verificationState}`,
-              noticePeriod: addressProofDetails.reasonForChange,
-              addressProofDetails,
-              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
-            }
-          : isDobCorrectionForm
-          ? {
-              scopeOfWork: `${dobCorrectionDetails.wrongDocName} (${dobCorrectionDetails.wrongDocNumber}): Wrong DOB ${dobCorrectionDetails.wrongDob} -> Correct DOB ${dobCorrectionDetails.correctDob}`,
-              considerationAmount: 'Not Applicable (Date of Birth Correction Affidavit)',
-              durationMonths: 'Permanent Record Correction',
-              exclusivityTerritory: `${dobCorrectionDetails.verificationCity}, ${dobCorrectionDetails.verificationState}`,
-              noticePeriod: dobCorrectionDetails.reasonForWrongDob,
-              dobCorrectionDetails,
-              minorGuardianDetails: isMinorGuardianFlow ? minorGuardianDetails : null
-            }
-          : isLossOfDocumentForm
-          ? {
-              scopeOfWork: `Lost ${lossOfDocumentDetails.lostDocumentName} (${lossOfDocumentDetails.lostDocumentNumber}) on ${lossOfDocumentDetails.dateOfLoss} at ${lossOfDocumentDetails.lostPlace}`,
-              considerationAmount: 'Not Applicable (Loss of Document Affidavit)',
-              durationMonths: 'Permanent Sworn Declaration',
-              exclusivityTerritory: `${lossOfDocumentDetails.verificationCity}, ${lossOfDocumentDetails.verificationState}`,
-              noticePeriod: lossOfDocumentDetails.searchAndPoliceStatus,
-              lossOfDocumentDetails
-            }
-          : isAntiRaggingForm
-          ? {
-              scopeOfWork: `${antiRaggingDetails.collegeUniversityName} — ${antiRaggingDetails.courseName} (${antiRaggingDetails.classOrYear}, Session ${antiRaggingDetails.session})`,
-              considerationAmount: 'Not Applicable (Anti-Ragging Affidavit)',
-              durationMonths: `Academic Session ${antiRaggingDetails.session}`,
-              exclusivityTerritory: `${antiRaggingDetails.verificationCity}, ${antiRaggingDetails.verificationState}`,
-              noticePeriod: antiRaggingDetails.stayType,
-              antiRaggingDetails,
-              antiRaggingRoleDetails
-            }
-          : isGapYearForm
-          ? {
-              scopeOfWork: `Gap from ${gapYearDetails.gapStartDate} to ${gapYearDetails.gapEndDate} (${gapYearDetails.reasonForGap}) — For ${gapYearDetails.collegeJobAndPurpose}`,
-              considerationAmount: 'Not Applicable (Gap Year Affidavit)',
-              durationMonths: `${gapYearDetails.gapStartDate} to ${gapYearDetails.gapEndDate}`,
-              exclusivityTerritory: `${gapYearDetails.verificationCity}, ${gapYearDetails.verificationState}`,
-              noticePeriod: gapYearDetails.pastCaseOrBanStatus,
-              gapYearDetails
-            }
-          : isIncomeForm
-          ? {
-              scopeOfWork: `Income ₹${incomeDetails.totalIncomeRupees} (${formatIncomeBasisSummary(incomeDetails)}) for ${formatIncomePeriodSummary(incomeDetails)} — Purpose: ${incomeDetails.purposeAndDepartment}`,
-              considerationAmount: `₹${incomeDetails.totalIncomeRupees} (${formatIncomeBasisSummary(incomeDetails)})`,
-              durationMonths: formatIncomePeriodSummary(incomeDetails),
-              exclusivityTerritory: `${incomeDetails.verificationCity}, ${incomeDetails.verificationState}`,
-              noticePeriod: incomeDetails.taxNoticeDisputeStatus,
-              incomeDetails
-            }
-          : isUnemploymentForm
-          ? {
-              scopeOfWork: `Unemployed since ${unemploymentDetails.unemployedSinceDate} (${unemploymentDetails.reasonForUnemployment}) — For ${unemploymentDetails.recipientEntityName}: ${unemploymentDetails.exactPurposeReason}`,
-              considerationAmount: 'Not Applicable (Unemployment Affidavit)',
-              durationMonths: `Since ${unemploymentDetails.unemployedSinceDate}`,
-              exclusivityTerritory: `${unemploymentDetails.verificationCity}, ${unemploymentDetails.verificationState}`,
-              noticePeriod: unemploymentDetails.bondOrDisputeStatus,
-              unemploymentDetails
-            }
-          : isFirstChildForm
-          ? {
-              scopeOfWork: `First Child (${firstChildDetails.childFullName || 'Not Named Yet'}, DOB/Expected: ${firstChildDetails.birthDateOrExpectedPeriod}) at ${firstChildDetails.hospitalName}, ${firstChildDetails.birthPlace} — Purpose: ${firstChildDetails.purposeExactReason} (${firstChildDetails.schemeOrOfficeName})`,
-              considerationAmount: 'Not Applicable (First Child Affidavit)',
-              durationMonths: firstChildDetails.birthDateOrExpectedPeriod,
-              exclusivityTerritory: `${firstChildDetails.verificationCity}, ${firstChildDetails.verificationState}`,
-              noticePeriod: firstChildDetails.earlierChildStatus,
-              firstChildDetails
-            }
-          : isSingleGirlChildForm
-          ? {
-              scopeOfWork: `Single Girl Child (${singleGirlChildDetails.girlChildFullName}, DOB: ${singleGirlChildDetails.girlChildDob}, ${singleGirlChildDetails.schoolCollegeName}) — Purpose: ${singleGirlChildDetails.purposeAndRecipientDetails}`,
-              considerationAmount: 'Not Applicable (Single Girl Child Affidavit)',
-              durationMonths: singleGirlChildDetails.girlChildDob,
-              exclusivityTerritory: `${singleGirlChildDetails.verificationCity}, ${singleGirlChildDetails.verificationState}`,
-              noticePeriod: singleGirlChildDetails.singleGirlChildStatus,
-              singleGirlChildDetails
-            }
-          : {
-              scopeOfWork,
-              considerationAmount,
-              durationMonths,
-              exclusivityTerritory,
-              noticePeriod,
-              agreementValidity: !isRentOrLeaseDoc ? agreementValidity : undefined,
-              signatoryAuthorized
-            },
-        witnesses: requireWitnesses
-          ? [
-              { name: w1Name, fatherName: w1FatherName, email: w1Email, profession: w1Profession, address: w1Address, mobile: w1Mobile, isAbove18: w1Above18 },
-              { name: w2Name, fatherName: w2FatherName, email: w2Email, profession: w2Profession, address: w2Address, mobile: w2Mobile, isAbove18: w2Above18 }
-            ]
-          : [],
-        pricing,
-        delivery: {
-          type: deliveryType,
-          recipientName: deliveryType !== 'digital' ? shippingRecipientName : undefined,
-          shippingAddress: deliveryType !== 'digital' ? shippingAddress : undefined,
-          pincode: deliveryType !== 'digital' ? shippingPincode : undefined,
-          shippingPhone: deliveryType !== 'digital' ? shippingPhone : undefined
-        },
-        customTerms,
-        signatoryAuthorized,
+        clientName: firstPartyName || firstPartySignatory || 'Applicant',
+        clientPhone: firstPartyMobile || '',
+        clientEmail: firstPartyEmail || '',
         sections,
         uploadedDocuments:
           isNameChangeForm && nameChangeDetails.showProofUpload && nameChangeProofFile
             ? [nameChangeProofFile]
             : [],
-        photoUrl:
-          isNameChangeForm &&
-          nameChangeDetails.showProofUpload &&
-          nameChangeProofFile?.mimeType?.startsWith('image/')
-            ? nameChangeProofFile.dataUrl
-            : undefined,
-        declarationsAccepted: true,
+        ...(isNameChangeForm &&
+        nameChangeDetails.showProofUpload &&
+        nameChangeProofFile?.mimeType?.startsWith('image/')
+          ? { photoUrl: nameChangeProofFile.dataUrl }
+          : {}),
+        isUnilateral,
         consentProof,
         timestamp: now.toISOString()
       };
 
       // 2. Client-Side AES-256 Encryption & HMAC Signature (combined order + consentProof)
-      const encResult = encryptFormDataAndSign(sensitivePayload);
+      const encResult = encryptFormDataAndSign(sensitiveData);
       const { encryptedPayload, signature, websiteBUrl } = encResult;
 
       // 3. Directly POST encrypted ciphertext & HMAC signature to Website B API;

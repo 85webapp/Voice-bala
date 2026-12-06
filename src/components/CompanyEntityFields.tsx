@@ -1,6 +1,6 @@
 import React from 'react';
 import { WhiteSelect } from './WhiteSelect';
-import { AddressFieldGroup } from './AddressFieldGroup';
+import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { DateOfBirthPicker, SmartDatePicker } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
@@ -287,6 +287,7 @@ interface CompanyEntityFieldsProps {
   onIncorporationDateChange: (val: string) => void;
   registeredAddress: string;
   onRegisteredAddressChange: (val: string) => void;
+  onRegisteredAddressDetailsChange?: (details: AddressData) => void;
   email: string;
   onEmailChange: (val: string) => void;
   mobile: string;
@@ -315,6 +316,7 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
   onIncorporationDateChange,
   registeredAddress,
   onRegisteredAddressChange,
+  onRegisteredAddressDetailsChange,
   email,
   onEmailChange,
   mobile,
@@ -494,7 +496,10 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
           <AddressFieldGroup
             label={labels.addressLabel}
             value={registeredAddress}
-            onChangeAddress={onRegisteredAddressChange}
+            onChangeAddress={(fullAddr, details) => {
+              onRegisteredAddressChange(fullAddr);
+              if (details) onRegisteredAddressDetailsChange?.(details);
+            }}
             required
             highlightOptionalWord={highlightOptionalWord}
           />
@@ -625,7 +630,10 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
           <AddressFieldGroup
             label={labels.addressLabel}
             value={registeredAddress}
-            onChangeAddress={onRegisteredAddressChange}
+            onChangeAddress={(fullAddr, details) => {
+              onRegisteredAddressChange(fullAddr);
+              if (details) onRegisteredAddressDetailsChange?.(details);
+            }}
             required
             highlightOptionalWord={highlightOptionalWord}
           />
