@@ -34,7 +34,7 @@ export const HeroBanner: React.FC = () => {
           referrerPolicy="no-referrer"
           className="w-full h-auto block select-none"
           loading="eager"
-          decoding="async"
+          decoding="sync"
           fetchPriority="high"
         />
 

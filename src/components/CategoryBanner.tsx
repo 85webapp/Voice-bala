@@ -16,13 +16,24 @@ interface CategoryBannerProps {
 
 const BANNER_SLIDES: { id: BannerCategory; label: string }[] = [
   { id: 'agreements', label: 'Agreements & Affidavits' },
-  { id: 'registrations', label: 'Registrations' },
-  { id: 'insurance', label: 'Insurance' },
   { id: 'filings', label: 'Filings' },
+  { id: 'insurance', label: 'Insurance' },
+  { id: 'registrations', label: 'Registrations' },
   { id: 'notices', label: 'Notices' },
   { id: 'website', label: 'Website' },
   { id: 'bank-loans', label: 'Bank Loans' },
   { id: 'support', label: '24/7 Help Desk' }
+];
+
+const CATEGORY_BANNER_IMAGE_URLS = [
+  '/assets/aistudio/1000152949-removebg-preview_487fda73.png',
+  '/assets/aistudio/1000152955-removebg-preview_1c3b5609.png',
+  '/assets/aistudio/1000153912_2724137d.png',
+  '/assets/aistudio/1000153914_c999c204.png',
+  '/assets/aistudio/1000152971-removebg-preview_d751f20e.png',
+  '/assets/aistudio/Lifestyle_Website_in_Green_Black_Yellow_Reality_Warp_Style_0d5c4afa.png',
+  '/assets/aistudio/1794145074867_7db683d0.png',
+  '/assets/aistudio/1795504073433_6f88efd7.png'
 ];
 
 export const CategoryBanner: React.FC<CategoryBannerProps> = ({ category }) => {
@@ -57,6 +68,27 @@ export const CategoryBanner: React.FC<CategoryBannerProps> = ({ category }) => {
       setIsDragging(false);
     }
   }, [category]);
+
+  // Warm browser cache for all category banners after initial hero paint
+  useEffect(() => {
+    const warmImages = () => {
+      CATEGORY_BANNER_IMAGE_URLS.forEach((src) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      });
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warmImages, { timeout: 600 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmImages, 200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const commitSwipe = (dx: number) => {
     const width = containerRef.current?.clientWidth || 320;
@@ -183,28 +215,34 @@ export const CategoryBanner: React.FC<CategoryBannerProps> = ({ category }) => {
 
       case 'registrations':
         return (
-          <div className="w-full max-w-sm sm:max-w-md mx-auto flex items-center justify-center">
+          <div className="w-full flex items-center justify-center">
             <img
-              src="/assets/aistudio/1000152947-removebg-preview_3822696d.png"
-              alt="Smart Legal Documentation - Handshake Registration - Cotrix tcg"
+              src="/assets/aistudio/1000153914_c999c204.png"
+              alt="How to Register Business in India - Cotrix Tax & Compliance"
+              width={1357}
+              height={736}
               draggable={false}
-              className="w-full max-w-[340px] sm:max-w-[380px] h-auto object-contain select-none transition-transform duration-300 hover:scale-[1.02]"
+              className="w-full h-auto block rounded-2xl mix-blend-multiply select-none transition-transform duration-300 hover:scale-[1.01]"
               loading="eager"
-              decoding="async"
+              decoding="sync"
+              fetchPriority="high"
             />
           </div>
         );
 
       case 'insurance':
         return (
-          <div className="w-full max-w-sm sm:max-w-md mx-auto overflow-hidden rounded-2xl border border-slate-200/90 shadow-sm bg-white">
+          <div className="w-full flex items-center justify-center">
             <img
-              src="/assets/aistudio/Online_Shopping_Facebook_Cover_in_Sage_Green_Brown_Minimalist_Style__1__6d85c5ee.png"
-              alt="Home Delivery - Nationwide Delivery - Make Now - Cotrix tcg"
+              src="/assets/aistudio/1000153912_2724137d.png"
+              alt="Start Your Vehicle Insurance - Compare & Save"
+              width={863}
+              height={1152}
               draggable={false}
-              className="w-full h-auto object-cover select-none transition-transform duration-300 hover:scale-[1.01]"
+              className="w-full sm:max-w-xl mx-auto h-auto block rounded-2xl mix-blend-multiply select-none transition-transform duration-300 hover:scale-[1.01]"
               loading="eager"
-              decoding="async"
+              decoding="sync"
+              fetchPriority="high"
             />
           </div>
         );

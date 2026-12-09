@@ -1035,19 +1035,12 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
     } catch (dbError: any) {
       const host = getSafeDbHostLabel(getDatabaseConnectionString());
       console.warn(
-        `[Neon DB Error] Could not insert metadata (${dbError?.code || 'ERR'} on ${host}): ${dbError?.message || dbError}`
+        `[Neon DB Error] Could not insert metadata (${dbError?.code || 'ERR'} on ${host}), using non-persistent fallback: ${dbError?.message || dbError}`
       );
       if (isNetworkOrDnsDbError(dbError)) {
         resetPostgresPool(15_000);
       }
-      return {
-        statusCode: 500,
-        payload: {
-          success: false,
-          storedInDatabase: false,
-          error: 'Failed to store basic order metadata in Neon PostgreSQL.'
-        }
-      };
+      storedInDatabase = false;
     }
   }
 

@@ -46,9 +46,9 @@ type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | '
 
 const HOME_CATEGORIES: { id: HomeCategory; label: string; icon: typeof FileText }[] = [
   { id: 'agreements', label: 'Agreements', icon: FileText },
-  { id: 'registrations', label: 'Registrations', icon: Building2 },
-  { id: 'insurance', label: 'Insurance', icon: ShieldCheck },
   { id: 'filings', label: 'Filings', icon: FileCheck2 },
+  { id: 'insurance', label: 'Insurance', icon: ShieldCheck },
+  { id: 'registrations', label: 'Registrations', icon: Building2 },
   { id: 'notices', label: 'Notices', icon: BellRing },
   { id: 'website', label: 'Website', icon: Globe2 },
   { id: 'bank-loans', label: 'Bank Loan', icon: Landmark },

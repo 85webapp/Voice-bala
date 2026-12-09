@@ -563,14 +563,14 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href="tel:+912109141007"
+              href="tel:+919286596391"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 border border-emerald-200 text-xs font-bold shadow-xs transition-colors"
             >
               <PhoneCall className="w-3.5 h-3.5 text-emerald-700" />
               Direct Call
             </a>
             <a
-              href={`https://wa.me/912109141007?text=${encodeURIComponent(
+              href={`https://wa.me/919286596391?text=${encodeURIComponent(
                 `Hello! I need 1-hour callback assistance for: ${selectedItem}`
               )}`}
               target="_blank"

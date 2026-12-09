@@ -376,14 +376,14 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href="tel:+912109141007"
+              href="tel:+919286596391"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold border border-slate-300 shadow-2xs transition-colors"
             >
               <Phone className="w-3.5 h-3.5 text-blue-600" />
               <span>Call Support</span>
             </a>
             <a
-              href={`https://wa.me/912109141007?text=${encodeURIComponent(
+              href={`https://wa.me/919286596391?text=${encodeURIComponent(
                 `Hello Cotrix Tax Group, I need assistance with ${selectedTitle}.`
               )}`}
               target="_blank"
@@ -420,7 +420,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
 
           <div className="pt-4 flex flex-wrap justify-center gap-3">
             <a
-              href="tel:1800120000"
+              href="tel:+919286596391"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
               <Phone className="w-4 h-4" />
