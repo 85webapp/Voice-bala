@@ -25,6 +25,14 @@ import {
   formatSingleBoundary
 } from './PropertyBoundariesSection';
 import { WhiteSelect } from './WhiteSelect';
+import { WitnessDetailsCard } from './WitnessDetailsCard';
+import {
+  CheckoutPlanId,
+  calculateDocumentPricing,
+  getPlanDisplayLabel,
+  getPlanOrderDeliveryType
+} from '../data/pricingConfig';
+import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -273,8 +281,28 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     setCustomGstClauses((prev) => prev.filter((c) => c.id !== id));
   };
 
-  // --- PAGE 5: EXECUTION MODE & SUMMARY ---
-  const [deliveryPreference, setDeliveryPreference] = useState<'digital' | 'physical' | 'hybrid'>('digital');
+  // --- PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & SUMMARY ---
+  const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+
+  const [witness1Name, setWitness1Name] = useState('');
+  const [witness1FatherName, setWitness1FatherName] = useState('');
+  const [witness1Profession, setWitness1Profession] = useState('');
+  const [witness1Email, setWitness1Email] = useState('');
+  const [witness1Above18, setWitness1Above18] = useState(false);
+  const [witness1Address, setWitness1Address] = useState('');
+  const [witness1AddressDetails, setWitness1AddressDetails] = useState<AddressData | null>(null);
+  const [witness1Mobile, setWitness1Mobile] = useState('');
+
+  const [witness2Name, setWitness2Name] = useState('');
+  const [witness2FatherName, setWitness2FatherName] = useState('');
+  const [witness2Profession, setWitness2Profession] = useState('');
+  const [witness2Email, setWitness2Email] = useState('');
+  const [witness2Above18, setWitness2Above18] = useState(false);
+  const [witness2Address, setWitness2Address] = useState('');
+  const [witness2AddressDetails, setWitness2AddressDetails] = useState<AddressData | null>(null);
+  const [witness2Mobile, setWitness2Mobile] = useState('');
+
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
@@ -318,26 +346,16 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
   }, [utilityDocUploaded, docOwnerNameString, landlordName]);
 
   // Pricing: ZERO upfront payment!
-  const pricing = useMemo(() => {
-    const stamp = activeStampValue;
-    const eSign = 70;
-    const govtPurchasing = 40;
-    const platformFee = 49;
-    const courierFee = deliveryPreference === 'digital' ? 0 : 50;
-
-    const rawTotal = stamp + eSign + govtPurchasing + platformFee + courierFee;
-    const remainder = rawTotal % 10;
-    const totalPayable = remainder === 9 ? rawTotal : rawTotal + ((9 - remainder + 10) % 10);
-
-    return {
-      stamp,
-      eSign,
-      govtPurchasing,
-      platformFee,
-      courierFee,
-      totalPayable
-    };
-  }, [activeStampValue, deliveryPreference]);
+  const pricing = useMemo(
+    () =>
+      calculateDocumentPricing({
+        docTitleOrId: initialDoc.title || 'Landlord NOC for GST',
+        planId: selectedPlan,
+        stampOverride: activeStampValue,
+        withWitnessSign
+      }),
+    [initialDoc.title, selectedPlan, activeStampValue, withWitnessSign]
+  );
 
   // Page Navigation Validation
   const validateAndProceed = (targetNext: StepId) => {
@@ -515,10 +533,47 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
 
-    if (deliveryPreference !== 'digital') {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (withWitnessSign) {
+      if (!witness1Name.trim() || !witness1FatherName.trim() || !witness1Address.trim()) {
+        showToast('Witness 1 Full Legal Name, Father/Husband Name, and Residential Address are mandatory.', 'warning');
+        return;
+      }
+      if (!witness1Email.trim() || !emailRegex.test(witness1Email.trim())) {
+        showToast('Please enter a valid Email Address for Witness 1.', 'warning');
+        return;
+      }
+      if (witness1Mobile.replace(/\D/g, '').length !== 10) {
+        showToast('Please enter a valid 10-digit Mobile Number for Witness 1.', 'warning');
+        return;
+      }
+      if (!witness1Above18) {
+        showToast('Please confirm that Witness 1 is above 18+.', 'warning');
+        return;
+      }
+
+      if (!witness2Name.trim() || !witness2FatherName.trim() || !witness2Address.trim()) {
+        showToast('Witness 2 Full Legal Name, Father/Husband Name, and Residential Address are mandatory.', 'warning');
+        return;
+      }
+      if (!witness2Email.trim() || !emailRegex.test(witness2Email.trim())) {
+        showToast('Please enter a valid Email Address for Witness 2.', 'warning');
+        return;
+      }
+      if (witness2Mobile.replace(/\D/g, '').length !== 10) {
+        showToast('Please enter a valid 10-digit Mobile Number for Witness 2.', 'warning');
+        return;
+      }
+      if (!witness2Above18) {
+        showToast('Please confirm that Witness 2 is above 18+.', 'warning');
+        return;
+      }
+    }
+
+    if (selectedPlan === 'online_plus_physical') {
       if (!shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please provide physical courier delivery address and 6-digit pincode.', 'warning');
         return;
@@ -621,7 +676,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                   )
                 ]
               : []),
-            fieldEntry('Stamp Paper Value Selection', `₹${pricing.stamp}`, false),
+            fieldEntry('Stamp Paper Value Selection', `₹${pricing.stampValue}`, false),
             fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedStamp}`, false),
             fieldEntry(
               'Stamp Duty Cost Paid By',
@@ -828,18 +883,53 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         },
         {
           pageNumber: 5,
-          sectionTitle: 'Delivery Mode, Courier Address & Fee Breakdown',
+          sectionTitle: withWitnessSign ? 'Witnesses, Plan & Fee Breakdown' : 'Plan Selection & Fee Breakdown',
           fields: [
             fieldEntry(
-              'Delivery & Execution Preference',
-              deliveryPreference === 'digital'
-                ? 'Digital PDF with eSign'
-                : deliveryPreference === 'physical'
-                ? 'Physical Courier on Original Stamp'
-                : 'Standard Selection — Mixed (Digitally + Physically Both)',
+              'With Witness Sign (+₹49 Optional)',
+              withWitnessSign ? 'Yes (+₹49)' : 'No',
               false
             ),
-            ...(deliveryPreference !== 'digital'
+            ...(withWitnessSign
+              ? [
+                  fieldEntry('Witness 1 Full Legal Name', witness1Name, false),
+                  fieldEntry("Witness 1 Father's / Husband's Name", witness1FatherName, false),
+                  fieldEntry('Witness 1 Email Address', witness1Email, false),
+                  fieldEntry('Witness 1 Mobile Number (10 Digits)', witness1Mobile, false),
+                  fieldEntry('Witness 1 Profession / Job Title', witness1Profession, true),
+                  ...buildAddressAnnotatedFields(
+                    'Witness 1 Residential',
+                    witness1Address,
+                    witness1AddressDetails,
+                    false
+                  ),
+                  checkboxEntry(
+                    'Witness 1 Age Confirmation',
+                    witness1Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  ),
+                  fieldEntry('Witness 2 Full Legal Name', witness2Name, false),
+                  fieldEntry("Witness 2 Father's / Husband's Name", witness2FatherName, false),
+                  fieldEntry('Witness 2 Email Address', witness2Email, false),
+                  fieldEntry('Witness 2 Mobile Number (10 Digits)', witness2Mobile, false),
+                  fieldEntry('Witness 2 Profession / Job Title', witness2Profession, true),
+                  ...buildAddressAnnotatedFields(
+                    'Witness 2 Residential',
+                    witness2Address,
+                    witness2AddressDetails,
+                    false
+                  ),
+                  checkboxEntry(
+                    'Witness 2 Age Confirmation',
+                    witness2Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  )
+                ]
+              : []),
+            fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
                     'Courier Shipping',
@@ -885,12 +975,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
         orderId: newOrderId,
-        deliveryType:
-          deliveryPreference === 'hybrid'
-            ? 'Digital + Physical Courier'
-            : deliveryPreference === 'physical'
-              ? 'Physical Hardcopy Courier'
-              : 'Digital Copy'
+        deliveryType: getPlanOrderDeliveryType(selectedPlan)
       };
 
       submitOrderInBackground({
@@ -916,12 +1001,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         applicantName: applicantName || landlordName || 'Applicant',
         applicantPhone: landlordMobile || '9876543210',
         state: selectedState,
-        stampDenomination: `₹${pricing.stamp}`,
-        isPhysicalCourier: deliveryPreference !== 'digital',
-        shippingAddress: deliveryPreference !== 'digital' ? shippingAddress : undefined,
-        pincode: deliveryPreference !== 'digital' ? shippingPincode : undefined,
-        shippingPhone: deliveryPreference !== 'digital' ? shippingPhone : undefined,
-        shippingStatus: deliveryPreference !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
+        stampDenomination: `₹${pricing.stampValue}`,
+        isPhysicalCourier: selectedPlan === 'online_plus_physical',
+        shippingAddress: selectedPlan === 'online_plus_physical' ? shippingAddress : undefined,
+        pincode: selectedPlan === 'online_plus_physical' ? shippingPincode : undefined,
+        shippingPhone: selectedPlan === 'online_plus_physical' ? shippingPhone : undefined,
+        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
       setSubmittedOrder(newOrder);
@@ -975,6 +1060,10 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
               <span className="text-slate-500">State / Jurisdiction:</span>
               <span className="font-bold text-slate-900">{submittedOrder.state}</span>
+            </div>
+            <div className="flex justify-between border-b border-slate-200/80 pb-2">
+              <span className="text-slate-500">Selected Plan:</span>
+              <span className="font-bold text-slate-900">{getPlanDisplayLabel(selectedPlan)}</span>
             </div>
             <div className="flex justify-between pt-1 font-bold text-base text-black">
               <span>Final Payment (Pay After Delivery):</span>
@@ -2290,112 +2379,92 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
           </div>
         )}
 
-        {/* ================= PAGE 5: EXECUTION MODE & SUMMARY ================= */}
+        {/* ================= PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & SUMMARY ================= */}
         {currentPage === '5' && (
           <div className="space-y-5 animate-fadeIn">
-            {/* Delivery Preference */}
-            <div>
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-2">
-                Delivery &amp; Execution Preference
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className={optionCardClass(deliveryPreference === 'digital', '', true)}>
-                  <input
-                    type="radio"
-                    name="deliveryPreference"
-                    checked={deliveryPreference === 'digital'}
-                    onChange={() => setDeliveryPreference('digital')}
-                    className="sr-only"
+            <CheckoutPlansSection
+              pricing={pricing}
+              selectedPlan={selectedPlan}
+              onSelectPlan={setSelectedPlan}
+              withWitnessSign={withWitnessSign}
+              onToggleWitnessSign={setWithWitnessSign}
+              witnessSection={
+                <div className="space-y-4">
+                  <WitnessDetailsCard
+                    witnessNumber={1}
+                    name={witness1Name}
+                    onNameChange={setWitness1Name}
+                    fatherName={witness1FatherName}
+                    onFatherNameChange={setWitness1FatherName}
+                    profession={witness1Profession}
+                    onProfessionChange={setWitness1Profession}
+                    email={witness1Email}
+                    onEmailChange={setWitness1Email}
+                    isAbove18={witness1Above18}
+                    onIsAbove18Change={setWitness1Above18}
+                    mobile={witness1Mobile}
+                    onMobileChange={setWitness1Mobile}
+                    address={witness1Address}
+                    onAddressChange={setWitness1Address}
+                    onAddressDetailsChange={setWitness1AddressDetails}
                   />
-                  <CircleIndicator checked={deliveryPreference === 'digital'} className="mt-0.5" />
-                  <div>
-                    <span className="text-xs font-bold text-black block">Digital PDF with eSign</span>
-                    <span className="text-[11px] text-slate-500 mt-1 block">
-                      Instant delivery directly to email &amp; dashboard
-                    </span>
-                  </div>
-                </label>
 
-                <label className={optionCardClass(deliveryPreference === 'physical', '', true)}>
-                  <input
-                    type="radio"
-                    name="deliveryPreference"
-                    checked={deliveryPreference === 'physical'}
-                    onChange={() => setDeliveryPreference('physical')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={deliveryPreference === 'physical'} className="mt-0.5" />
-                  <div>
-                    <span className="text-xs font-bold text-black block">Physical Courier on Original Stamp</span>
-                    <span className="text-[11px] text-slate-500 mt-1 block">
-                      Speed Post courier delivery with tracking (+₹50)
-                    </span>
-                  </div>
-                </label>
-
-                <label className={optionCardClass(deliveryPreference === 'hybrid', '', true)}>
-                  <input
-                    type="radio"
-                    name="deliveryPreference"
-                    checked={deliveryPreference === 'hybrid'}
-                    onChange={() => setDeliveryPreference('hybrid')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={deliveryPreference === 'hybrid'} className="mt-0.5" />
-                  <div>
-                    <span className="text-xs font-bold text-black block">Standard Selection</span>
-                    <span className="text-[11px] font-semibold text-slate-700 block">
-                      Mixed (Digitally + Physically Both)
-                    </span>
-                    <ul className="mt-0.5 space-y-0.5 text-[10px] font-normal text-slate-500 leading-tight">
-                      <li>• Digital copy received in 1-2 hours</li>
-                      <li>• Physical copy received by Speed Post</li>
-                    </ul>
-                    <span className="text-[10px] text-blue-600 font-bold block mt-1.5">
-                      +₹50 Flat Courier Charge
-                    </span>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Courier Address Inputs */}
-            {deliveryPreference !== 'digital' && (
-              <div className="space-y-3 animate-fadeIn">
-                <AddressFieldGroup
-                  label="Courier Shipping Address"
-                  variant="standard"
-                  defaultState={selectedState}
-                  value={shippingAddress}
-                  onChangeAddress={(fullAddr, details) => {
-                    setShippingAddress(fullAddr);
-                    if (details) {
-                      setShippingAddressDetails(details);
-                      if (details.pincode !== undefined) {
-                        setShippingPincode(details.pincode);
-                      }
-                    }
-                  }}
-                  required
-                />
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Courier Contact Mobile Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    required
-                    value={shippingPhone}
-                    onChange={(e) => setShippingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder={showExample ? "9876543210" : ""}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
+                  <WitnessDetailsCard
+                    witnessNumber={2}
+                    name={witness2Name}
+                    onNameChange={setWitness2Name}
+                    fatherName={witness2FatherName}
+                    onFatherNameChange={setWitness2FatherName}
+                    profession={witness2Profession}
+                    onProfessionChange={setWitness2Profession}
+                    email={witness2Email}
+                    onEmailChange={setWitness2Email}
+                    isAbove18={witness2Above18}
+                    onIsAbove18Change={setWitness2Above18}
+                    mobile={witness2Mobile}
+                    onMobileChange={setWitness2Mobile}
+                    address={witness2Address}
+                    onAddressChange={setWitness2Address}
+                    onAddressDetailsChange={setWitness2AddressDetails}
                   />
                 </div>
-              </div>
-            )}
+              }
+              shippingSection={
+                <div className="space-y-3 animate-fadeIn">
+                  <AddressFieldGroup
+                    label="Courier Shipping Address"
+                    variant="standard"
+                    defaultState={selectedState}
+                    value={shippingAddress}
+                    onChangeAddress={(fullAddr, details) => {
+                      setShippingAddress(fullAddr);
+                      if (details) {
+                        setShippingAddressDetails(details);
+                        if (details.pincode !== undefined) {
+                          setShippingPincode(details.pincode);
+                        }
+                      }
+                    }}
+                    required
+                  />
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Courier Contact Mobile Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      required
+                      value={shippingPhone}
+                      onChange={(e) => setShippingPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder={showExample ? "9876543210" : ""}
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              }
+            />
 
             {/* Final Legal Declaration & Platform Disclaimer (Scrollable Box + 5 Checkboxes) */}
             <FinalLegalDeclarationSection
@@ -2409,45 +2478,8 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               errorMessage={consentError}
             />
 
-            {/* Transparent Fee Summary: ZERO UPFRONT PAYMENT */}
-            <div className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800 pb-2 border-b border-slate-200">
-                <span className="uppercase tracking-wider text-slate-600">
-                  Total Legal Fee &amp; Disbursements
-                </span>
-                <span className="text-emerald-700 font-bold">
-                  Zero Upfront Payment
-                </span>
-              </div>
-              <div className="text-xs text-slate-600 space-y-1.5 tabular-nums">
-                <div className="flex justify-between">
-                  <span>Stamp Paper Duty ({selectedState}):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.stamp}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Digital OTP eSign &amp; Procurement:</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.eSign + pricing.govtPurchasing}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Platform Drafting &amp; Document Generation:</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.platformFee}</span>
-                </div>
-                {pricing.courierFee > 0 && (
-                  <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>
-                      {deliveryPreference === 'hybrid'
-                        ? 'Standard Mixed Delivery (Speed Post Courier):'
-                        : 'Speed Post Courier:'}
-                    </span>
-                    <span>+₹{pricing.courierFee}</span>
-                  </div>
-                )}
-                <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 text-sm">
-                  <span>Total Payable Strictly After Delivery:</span>
-                  <span className="text-blue-600">₹{pricing.totalPayable}</span>
-                </div>
-              </div>
-            </div>
+            {/* Bill Breakdown & Disbursements */}
+            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
           </div>
         )}
 

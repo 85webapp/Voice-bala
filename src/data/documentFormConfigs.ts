@@ -244,16 +244,6 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
     defaultCustomTermTitle: 'Competitive Phase',
     defaultCustomTermDesc: 'The deponent clarifies that they are presently dedicating full-time hours to civil service exam preparations.'
   },
-  'general-consent': {
-    id: 'general-consent',
-    title: 'General Consent Agreement',
-    isUnilateral: false,
-    firstPartyRole: 'The Grantor Giving Consent',
-    secondPartyRole: 'The Receiver Seeking Consent',
-    coreSectionTitle: 'Core Consent Scope & Validity Terms',
-    defaultCustomTermTitle: 'Geo-Fencing Limit',
-    defaultCustomTermDesc: 'The consent to inspect physical logistical samples is restricted strictly to the regional warehouse terminal in Noida.'
-  },
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',

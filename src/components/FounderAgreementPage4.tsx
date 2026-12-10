@@ -103,18 +103,18 @@ export const FOUNDER_BUSINESS_TYPE_ITEMS = [
   },
   {
     value: 'Limited Liability Partnership (LLP)',
-    stampDutyDisplay: '₹750',
-    stampDutyValue: 750,
+    stampDutyDisplay: '₹100',
+    stampDutyValue: 100,
     business_structure: 'Limited Liability Partnership (LLP)',
-    applicable_stamp_duty_up: 'Rs. 750',
+    applicable_stamp_duty_up: 'Rs. 100',
     agreement_nature: 'LLP Founders Agreement'
   },
   {
     value: 'Partnership Firm',
-    stampDutyDisplay: '₹750',
-    stampDutyValue: 750,
+    stampDutyDisplay: '₹100',
+    stampDutyValue: 100,
     business_structure: 'Partnership Firm',
-    applicable_stamp_duty_up: 'Rs. 750',
+    applicable_stamp_duty_up: 'Rs. 100',
     agreement_nature: 'Partnership Deed / Co-Founder Agreement'
   },
   {
@@ -907,13 +907,7 @@ export const FounderAgreementPage4: React.FC<FounderAgreementPage4Props> = ({
                   <CircleIndicator checked={isSelected} />
                   <span className="leading-snug">{item.value}</span>
                 </div>
-                <span
-                  className={`shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border ${
-                    item.stampDutyValue === 750
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  }`}
-                >
+                <span className="shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border bg-emerald-50 text-emerald-700 border-emerald-200">
                   UP Stamp Duty: {item.stampDutyDisplay}
                 </span>
               </label>

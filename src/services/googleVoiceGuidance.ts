@@ -534,7 +534,6 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
   { title: 'Unemployment Affidavit', slug: 'unemployment-affidavit', bodyType: 'document' },
   { title: 'First Child Affidavit', slug: 'first-child-affidavit', bodyType: 'document' },
   { title: 'Single Girl Child Affidavit', slug: 'single-girl-child-affidavit', bodyType: 'document' },
-  { title: 'General Consent Agreement', slug: 'general-consent-agreement', bodyType: 'agreement' },
   { title: 'Declaration Letter', slug: 'declaration-letter', bodyType: 'document' },
   {
     title: 'Old Vehicle Sales and Purchase Declaration',

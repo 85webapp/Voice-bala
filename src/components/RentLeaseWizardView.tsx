@@ -32,6 +32,13 @@ import {
 import { WitnessDetailsCard } from './WitnessDetailsCard';
 import { WhiteSelect } from './WhiteSelect';
 import {
+  CheckoutPlanId,
+  calculateDocumentPricing,
+  getPlanDisplayLabel,
+  getPlanOrderDeliveryType
+} from '../data/pricingConfig';
+import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
+import {
   COMPANY_SUBTYPE_OPTIONS,
   COMPANY_DESIGNATION_OPTIONS,
   isGstinRequiredForSubType,
@@ -473,7 +480,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [w2AddressDetails, setW2AddressDetails] = useState<AddressData | null>(null);
   const [w2Mobile, setW2Mobile] = useState('');
 
-  const [executionMode, setExecutionMode] = useState<'digital' | 'physical' | 'hybrid'>('digital');
+  const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
@@ -509,26 +517,17 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   } | null>(null);
 
   // Pricing Calculation
-  const pricing = useMemo(() => {
-    const effectiveStamp = stampValue === -1 ? Number(customStampValue) || 100 : stampValue;
-    const eSign = 70;
-    const govtPurchasing = 40;
-    const platformFee = 49;
-    const courierFee = executionMode === 'digital' ? 0 : 50;
-
-    const rawTotal = effectiveStamp + eSign + govtPurchasing + platformFee + courierFee;
-    const remainder = rawTotal % 10;
-    const totalPayable = remainder === 9 ? rawTotal : rawTotal + ((9 - remainder + 10) % 10);
-
-    return {
-      effectiveStamp,
-      eSign,
-      govtPurchasing,
-      platformFee,
-      courierFee,
-      totalPayable
-    };
-  }, [stampValue, customStampValue, executionMode]);
+  const effectiveStamp = stampValue === -1 ? Number(customStampValue) || 100 : stampValue;
+  const pricing = useMemo(
+    () =>
+      calculateDocumentPricing({
+        docTitleOrId: '11th Month Rent Agreement',
+        planId: selectedPlan,
+        stampOverride: effectiveStamp,
+        withWitnessSign
+      }),
+    [selectedPlan, effectiveStamp, withWitnessSign]
+  );
 
   // Validation
   const validateAndProceed = (targetNext: number) => {
@@ -714,41 +713,43 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
     e.preventDefault();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!w1Name.trim() || !w1FatherName.trim() || !w1Address.trim()) {
-      showToast('Please fill Witness 1 Name, Father/Husband Name, and Residential Address.', 'warning');
-      return;
-    }
-    if (!emailRegex.test(w1Email.trim())) {
-      showToast('Please enter a valid Email Address for Witness 1.', 'warning');
-      return;
-    }
-    if (w1Mobile.replace(/\D/g, '').length !== 10) {
-      showToast('Please enter a valid 10-digit Mobile Number for Witness 1.', 'warning');
-      return;
-    }
-    if (!w1Above18) {
-      showToast('Please confirm that Witness 1 is above 18+.', 'warning');
-      return;
+    if (withWitnessSign) {
+      if (!w1Name.trim() || !w1FatherName.trim() || !w1Address.trim()) {
+        showToast('Please fill Witness 1 Name, Father/Husband Name, and Residential Address.', 'warning');
+        return;
+      }
+      if (!emailRegex.test(w1Email.trim())) {
+        showToast('Please enter a valid Email Address for Witness 1.', 'warning');
+        return;
+      }
+      if (w1Mobile.replace(/\D/g, '').length !== 10) {
+        showToast('Please enter a valid 10-digit Mobile Number for Witness 1.', 'warning');
+        return;
+      }
+      if (!w1Above18) {
+        showToast('Please confirm that Witness 1 is above 18+.', 'warning');
+        return;
+      }
+
+      if (!w2Name.trim() || !w2FatherName.trim() || !w2Address.trim()) {
+        showToast('Please fill Witness 2 Name, Father/Husband Name, and Residential Address.', 'warning');
+        return;
+      }
+      if (!emailRegex.test(w2Email.trim())) {
+        showToast('Please enter a valid Email Address for Witness 2.', 'warning');
+        return;
+      }
+      if (w2Mobile.replace(/\D/g, '').length !== 10) {
+        showToast('Please enter a valid 10-digit Mobile Number for Witness 2.', 'warning');
+        return;
+      }
+      if (!w2Above18) {
+        showToast('Please confirm that Witness 2 is above 18+.', 'warning');
+        return;
+      }
     }
 
-    if (!w2Name.trim() || !w2FatherName.trim() || !w2Address.trim()) {
-      showToast('Please fill Witness 2 Name, Father/Husband Name, and Residential Address.', 'warning');
-      return;
-    }
-    if (!emailRegex.test(w2Email.trim())) {
-      showToast('Please enter a valid Email Address for Witness 2.', 'warning');
-      return;
-    }
-    if (w2Mobile.replace(/\D/g, '').length !== 10) {
-      showToast('Please enter a valid 10-digit Mobile Number for Witness 2.', 'warning');
-      return;
-    }
-    if (!w2Above18) {
-      showToast('Please confirm that Witness 2 is above 18+.', 'warning');
-      return;
-    }
-
-    if (executionMode !== 'digital') {
+    if (selectedPlan === 'online_plus_physical') {
       if (!shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please provide complete physical shipping address and 6-digit pincode.', 'warning');
         return;
@@ -863,7 +864,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   )
                 ]
               : []),
-            fieldEntry('Stamp Paper Value Selection', `₹${pricing.effectiveStamp}`, false),
+            fieldEntry('Stamp Paper Value Selection', `₹${pricing.stampValue}`, false),
             fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedMinStamp}`, false),
             fieldEntry(
               'Stamp Duty Cost Paid By',
@@ -1212,42 +1213,43 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         },
         {
           pageNumber: 6,
-          sectionTitle: 'Witnesses & Execution Mode',
+          sectionTitle: withWitnessSign ? 'Witnesses & Execution Plan' : 'Execution Plan & Delivery',
           fields: [
-            fieldEntry('Witness 1 Full Legal Name', w1Name, false),
-            fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
-            fieldEntry('Witness 1 Email Address', w1Email, false),
-            fieldEntry('Witness 1 Mobile Number (10 Digits)', w1Mobile, false),
-            fieldEntry('Witness 1 Profession / Job Title', w1Profession, true),
-            ...buildAddressAnnotatedFields('Witness 1 Residential', w1Address, w1AddressDetails, false),
-            checkboxEntry(
-              'Witness 1 Age Confirmation',
-              w1Above18,
-              false,
-              'Agreed & Confirmed: Witness is above 18+'
-            ),
-            fieldEntry('Witness 2 Full Legal Name', w2Name, false),
-            fieldEntry("Witness 2 Father's / Husband's Name", w2FatherName, false),
-            fieldEntry('Witness 2 Email Address', w2Email, false),
-            fieldEntry('Witness 2 Mobile Number (10 Digits)', w2Mobile, false),
-            fieldEntry('Witness 2 Profession / Job Title', w2Profession, true),
-            ...buildAddressAnnotatedFields('Witness 2 Residential', w2Address, w2AddressDetails, false),
-            checkboxEntry(
-              'Witness 2 Age Confirmation',
-              w2Above18,
-              false,
-              'Agreed & Confirmed: Witness is above 18+'
-            ),
             fieldEntry(
-              'Legal Execution Mode',
-              executionMode === 'digital'
-                ? 'Online Only (Digital Delivery)'
-                : executionMode === 'physical'
-                ? 'Offline Only (Physical Courier)'
-                : 'Standard Selection — Mixed (Digitally + Physically Both)',
+              'With Witness Sign (+₹49 Optional)',
+              withWitnessSign ? 'Yes (+₹49)' : 'No',
               false
             ),
-            ...(executionMode !== 'digital'
+            ...(withWitnessSign
+              ? [
+                  fieldEntry('Witness 1 Full Legal Name', w1Name, false),
+                  fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
+                  fieldEntry('Witness 1 Email Address', w1Email, false),
+                  fieldEntry('Witness 1 Mobile Number (10 Digits)', w1Mobile, false),
+                  fieldEntry('Witness 1 Profession / Job Title', w1Profession, true),
+                  ...buildAddressAnnotatedFields('Witness 1 Residential', w1Address, w1AddressDetails, false),
+                  checkboxEntry(
+                    'Witness 1 Age Confirmation',
+                    w1Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  ),
+                  fieldEntry('Witness 2 Full Legal Name', w2Name, false),
+                  fieldEntry("Witness 2 Father's / Husband's Name", w2FatherName, false),
+                  fieldEntry('Witness 2 Email Address', w2Email, false),
+                  fieldEntry('Witness 2 Mobile Number (10 Digits)', w2Mobile, false),
+                  fieldEntry('Witness 2 Profession / Job Title', w2Profession, true),
+                  ...buildAddressAnnotatedFields('Witness 2 Residential', w2Address, w2AddressDetails, false),
+                  checkboxEntry(
+                    'Witness 2 Age Confirmation',
+                    w2Above18,
+                    false,
+                    'Agreed & Confirmed: Witness is above 18+'
+                  )
+                ]
+              : []),
+            fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
                     'Doorstep Shipping',
@@ -1293,12 +1295,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
         orderId: newOrderId,
-        deliveryType:
-          executionMode === 'hybrid'
-            ? 'Digital + Physical Courier'
-            : executionMode === 'physical'
-              ? 'Physical Hardcopy Courier'
-              : 'Digital Copy'
+        deliveryType: getPlanOrderDeliveryType(selectedPlan)
       };
 
       submitOrderInBackground({
@@ -1324,12 +1321,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         applicantName: landlordName || 'Applicant',
         applicantPhone: landlordMobile || '9876543210',
         state: selectedState,
-        stampDenomination: `₹${pricing.effectiveStamp}`,
-        isPhysicalCourier: executionMode !== 'digital',
-        shippingAddress: executionMode !== 'digital' ? shippingAddress : undefined,
-        pincode: executionMode !== 'digital' ? shippingPincode : undefined,
-        shippingPhone: executionMode !== 'digital' ? shippingPhone : undefined,
-        shippingStatus: executionMode !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
+        stampDenomination: `₹${pricing.stampValue}`,
+        isPhysicalCourier: selectedPlan === 'online_plus_physical',
+        shippingAddress: selectedPlan === 'online_plus_physical' ? shippingAddress : undefined,
+        pincode: selectedPlan === 'online_plus_physical' ? shippingPincode : undefined,
+        shippingPhone: selectedPlan === 'online_plus_physical' ? shippingPhone : undefined,
+        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
       setSubmittedOrder(newOrder);
@@ -1386,13 +1383,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               <span className="font-bold text-[#15803d]">{submittedOrder.stampDenomination}</span>
             </div>
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
-              <span className="text-slate-500">Delivery Preference:</span>
+              <span className="text-slate-500">Selected Plan:</span>
               <span className="font-bold text-slate-900">
-                {executionMode === 'digital'
-                  ? 'Digital Copy (WhatsApp & Email)'
-                  : executionMode === 'physical'
-                  ? 'Physical Stamp Paper Courier'
-                  : 'Standard (Digital 1-2 hrs + Speed Post)'}
+                {getPlanDisplayLabel(selectedPlan)}
               </span>
             </div>
             <div className="flex justify-between pt-1 font-bold text-base text-black">
@@ -3736,134 +3729,57 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
           </div>
         )}
 
-        {/* ================= STEP 6: WITNESSES & EXECUTION ================= */}
+        {/* ================= STEP 6: PLAN SELECTION, OPTIONAL WITNESSES & BILL BREAKDOWN ================= */}
         {currentPage === 6 && (
           <form onSubmit={handleSubmit} className="space-y-6 animate-fadeIn">
-            {/* 1. Attestation (Two Witnesses) */}
-            <div className="space-y-4">
-              <span className="text-xs font-bold text-blue-700 uppercase tracking-wider block">
-                1. Attestation (Two Witnesses)
-              </span>
-
-              <WitnessDetailsCard
-                witnessNumber={1}
-                name={w1Name}
-                onNameChange={setW1Name}
-                fatherName={w1FatherName}
-                onFatherNameChange={setW1FatherName}
-                profession={w1Profession}
-                onProfessionChange={setW1Profession}
-                email={w1Email}
-                onEmailChange={setW1Email}
-                isAbove18={w1Above18}
-                onIsAbove18Change={setW1Above18}
-                mobile={w1Mobile}
-                onMobileChange={setW1Mobile}
-                address={w1Address}
-                onAddressChange={setW1Address}
-                onAddressDetailsChange={setW1AddressDetails}
-              />
-
-              <WitnessDetailsCard
-                witnessNumber={2}
-                name={w2Name}
-                onNameChange={setW2Name}
-                fatherName={w2FatherName}
-                onFatherNameChange={setW2FatherName}
-                profession={w2Profession}
-                onProfessionChange={setW2Profession}
-                email={w2Email}
-                onEmailChange={setW2Email}
-                isAbove18={w2Above18}
-                onIsAbove18Change={setW2Above18}
-                mobile={w2Mobile}
-                onMobileChange={setW2Mobile}
-                address={w2Address}
-                onAddressChange={setW2Address}
-                onAddressDetailsChange={setW2AddressDetails}
-              />
-            </div>
-
-            {/* 2. Legal Execution Mode */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <span className="text-xs font-bold text-blue-700 uppercase tracking-wider block">
-                2. Legal Execution Mode <span className="text-red-500 font-bold">*</span>
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Online Only */}
-                <label className={optionCardClass(executionMode === 'digital', 'flex-col items-start p-3.5')}>
-                  <input
-                    type="radio"
-                    name="executionMode"
-                    checked={executionMode === 'digital'}
-                    onChange={() => setExecutionMode('digital')}
-                    className="sr-only"
+            <CheckoutPlansSection
+              pricing={pricing}
+              selectedPlan={selectedPlan}
+              onSelectPlan={setSelectedPlan}
+              withWitnessSign={withWitnessSign}
+              onToggleWitnessSign={setWithWitnessSign}
+              witnessSection={
+                <div className="space-y-4">
+                  <WitnessDetailsCard
+                    witnessNumber={1}
+                    name={w1Name}
+                    onNameChange={setW1Name}
+                    fatherName={w1FatherName}
+                    onFatherNameChange={setW1FatherName}
+                    profession={w1Profession}
+                    onProfessionChange={setW1Profession}
+                    email={w1Email}
+                    onEmailChange={setW1Email}
+                    isAbove18={w1Above18}
+                    onIsAbove18Change={setW1Above18}
+                    mobile={w1Mobile}
+                    onMobileChange={setW1Mobile}
+                    address={w1Address}
+                    onAddressChange={setW1Address}
+                    onAddressDetailsChange={setW1AddressDetails}
                   />
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <Download className="w-5 h-5 text-blue-600" />
-                    <CircleIndicator checked={executionMode === 'digital'} />
-                  </div>
-                  <span className="text-xs font-bold text-black block">Online Only (Digital Delivery)</span>
-                  <span className="text-[10px] font-normal text-slate-500 mt-0.5 block leading-tight">
-                    Instant digital stamping &amp; OTP eSign
-                  </span>
-                  <span className="text-[10px] text-emerald-600 font-bold block mt-1.5">
-                    Ready in 1-2 Hours · ₹0 Courier
-                  </span>
-                </label>
 
-                {/* Offline Only */}
-                <label className={optionCardClass(executionMode === 'physical', 'flex-col items-start p-3.5')}>
-                  <input
-                    type="radio"
-                    name="executionMode"
-                    checked={executionMode === 'physical'}
-                    onChange={() => setExecutionMode('physical')}
-                    className="sr-only"
+                  <WitnessDetailsCard
+                    witnessNumber={2}
+                    name={w2Name}
+                    onNameChange={setW2Name}
+                    fatherName={w2FatherName}
+                    onFatherNameChange={setW2FatherName}
+                    profession={w2Profession}
+                    onProfessionChange={setW2Profession}
+                    email={w2Email}
+                    onEmailChange={setW2Email}
+                    isAbove18={w2Above18}
+                    onIsAbove18Change={setW2Above18}
+                    mobile={w2Mobile}
+                    onMobileChange={setW2Mobile}
+                    address={w2Address}
+                    onAddressChange={setW2Address}
+                    onAddressDetailsChange={setW2AddressDetails}
                   />
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <Truck className="w-5 h-5 text-blue-600" />
-                    <CircleIndicator checked={executionMode === 'physical'} />
-                  </div>
-                  <span className="text-xs font-bold text-black block">Offline Only (Physical Courier)</span>
-                  <span className="text-[10px] font-normal text-slate-500 mt-0.5 block leading-tight">
-                    Official Physical Stamp Paper with wet-ink signatures
-                  </span>
-                  <span className="text-[10px] text-blue-600 font-bold block mt-1.5">
-                    +₹50 Courier Fee
-                  </span>
-                </label>
-
-                {/* Standard Selection: Mixed Digitally + Physically Both */}
-                <label className={optionCardClass(executionMode === 'hybrid', 'flex-col items-start p-3.5')}>
-                  <input
-                    type="radio"
-                    name="executionMode"
-                    checked={executionMode === 'hybrid'}
-                    onChange={() => setExecutionMode('hybrid')}
-                    className="sr-only"
-                  />
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <Layers className="w-5 h-5 text-blue-600" />
-                    <CircleIndicator checked={executionMode === 'hybrid'} />
-                  </div>
-                  <span className="text-xs font-bold text-black block">Standard Selection</span>
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    Mixed (Digitally + Physically Both)
-                  </span>
-                  <ul className="mt-0.5 space-y-0.5 text-[10px] font-normal text-slate-500 leading-tight">
-                    <li>• Digital copy received in 1-2 hours</li>
-                    <li>• Physical copy received by Speed Post</li>
-                  </ul>
-                  <span className="text-[10px] text-blue-600 font-bold block mt-1.5">
-                    +₹50 Flat Courier Charge
-                  </span>
-                </label>
-              </div>
-
-              {/* Physical Delivery Alert Notice and Shipping Form */}
-              {executionMode !== 'digital' && (
+                </div>
+              }
+              shippingSection={
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3 animate-fadeIn">
                   <div className="flex items-start gap-2.5 text-amber-900 text-xs">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -3916,8 +3832,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     </div>
                   </div>
                 </div>
-              )}
-            </div>
+              }
+            />
 
             {/* Final Legal Declaration & Platform Disclaimer (Scrollable Box + 5 Checkboxes) */}
             <FinalLegalDeclarationSection
@@ -3936,57 +3852,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               errorMessage={consentError}
             />
 
-            {/* Dynamic Pricing Summary (At the Bottom Right Above Submit Bar) */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
-                <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                    Total Legal Fee &amp; Disbursements
-                  </span>
-                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
-                    After delivery you will pay: <span className="text-blue-600">₹{pricing.totalPayable}</span>
-                  </div>
-                </div>
-                <div className="text-left sm:text-right">
-                  <span className="text-xs font-bold text-emerald-700">
-                    Zero Upfront Payment
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
-                <div className="flex justify-between">
-                  <span>Stamp Paper Value ({selectedState} Matrix):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.effectiveStamp}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Digital e-Sign (Landlord &amp; Tenant + GST):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.eSign}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Government e-Sign Purchasing Charges:</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.govtPurchasing}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Platform Fee (Cotex Compliance):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.platformFee}</span>
-                </div>
-                {pricing.courierFee > 0 && (
-                  <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>
-                      {executionMode === 'hybrid'
-                        ? 'Standard Mixed Delivery (Speed Post Courier):'
-                        : 'Physical Speed Post Courier Surcharge:'}
-                    </span>
-                    <span>+₹{pricing.courierFee}</span>
-                  </div>
-                )}
-                <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-black">
-                  <span>Total Amount Due (Post-Delivery):</span>
-                  <span className="text-blue-600">₹{pricing.totalPayable}</span>
-                </div>
-              </div>
-            </div>
+            {/* Bill Breakdown & Disbursements */}
+            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
 
             {/* Form Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-200">

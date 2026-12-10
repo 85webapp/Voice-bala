@@ -348,7 +348,6 @@ const DOCUMENT_INTENT_TERMS: Record<string, string[]> = {
   'unemployment-affidavit': ['unemployment', 'unemployed affidavit', 'बेरोजगारी शपथ पत्र'],
   'first-child-affidavit': ['first child', 'birth order affidavit'],
   'single-girl-child-affidavit': ['single girl child', 'only girl child', 'cbse single child'],
-  'general-consent-agreement': ['consent agreement', 'permission agreement', 'authorization'],
   'declaration-letter': ['declaration letter', 'factual declaration'],
   'old-vehicle-sales-declaration': [
     'vehicle declaration',

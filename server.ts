@@ -62,7 +62,6 @@ const ALLOWED_DOCUMENTS = [
   { id: 'unemployment-affidavit', title: 'Unemployment Affidavit', category: 'Education, Job & Government' },
   { id: 'first-child-affidavit', title: 'First Child Affidavit', category: 'Education, Job & Government' },
   { id: 'single-girl-child-affidavit', title: 'Single Girl Child Affidavit', category: 'Education, Job & Government' },
-  { id: 'general-consent-agreement', title: 'General Consent Agreement', category: 'Finance, HR & Vehicle' },
   { id: 'declaration-letter', title: 'Declaration Letter', category: 'Finance, HR & Vehicle' },
   { id: 'old-vehicle-sales-declaration', title: 'Old Vehicle Sales and Purchase Declaration', category: 'Finance, HR & Vehicle' }
 ];

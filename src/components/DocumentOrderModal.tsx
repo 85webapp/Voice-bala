@@ -37,7 +37,10 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
   const { getPlaceholder } = useExampleDetails();
   const [deliveryHours, setDeliveryHours] = useState<number>(24);
   const [selectedState, setSelectedState] = useState<string>('Delhi (NCT)');
-  const [stampValue, setStampValue] = useState<string>('₹100');
+  const [stampValue, setStampValue] = useState<string>(() => {
+    const lower = (document.title || '').toLowerCase();
+    return lower.includes('affidavit') || lower.includes('declaration letter') ? '₹10' : '₹100';
+  });
   const [party1Name, setParty1Name] = useState<string>('');
   const [party2Name, setParty2Name] = useState<string>('');
   const [phone, setPhone] = useState<string>('');

@@ -217,24 +217,14 @@ export const DOCUMENT_ID_RULES: Record<string, DocumentIdRule> = {
     rationale: 'सिंगल गर्ल चाइल्ड शपथ पत्र में पैन कार्ड वैकल्पिक है।'
   },
 
-  // 23. General Consent Agreement
-  'general-consent-agreement': {
-    id: 'general-consent-agreement',
-    title: 'General Consent Agreement',
-    pan: 'mandatory',
-    secondPartyPan: 'mandatory',
-    requireWitnesses: true,
-    rationale: 'सहमति अनुबंध के लिए दोनों पक्षों का पैन व गवाह अनिवार्य हैं।'
-  },
-
-  // 24. Declaration Letter (Unilateral: P1 PAN Mandatory; Witnesses Mandatory)
+  // 24. Declaration Letter (Unilateral: P1 PAN Mandatory; 1 Sign, No Witness)
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',
     pan: 'mandatory',
     secondPartyPan: 'not_applicable',
-    requireWitnesses: true,
-    rationale: 'घोषणा पत्र एकपक्षीय दस्तावेज़ है जिसमें प्रथम पक्ष (घोषणाकर्ता) के लिए पैन और गवाह अनिवार्य हैं।'
+    requireWitnesses: false,
+    rationale: 'घोषणा पत्र एकपक्षीय दस्तावेज़ है जिसमें प्रथम पक्ष (घोषणाकर्ता) के लिए पैन अनिवार्य है।'
   },
 
   // 25. Old Vehicle Sales and Purchase Declaration
@@ -394,9 +384,6 @@ export function getDocumentIdRule(documentTitleOrId: string): DocumentIdRule {
   }
   if (clean.includes('declaration letter')) {
     return DOCUMENT_ID_RULES['declaration-letter'];
-  }
-  if (clean.includes('consent')) {
-    return DOCUMENT_ID_RULES['general-consent-agreement'];
   }
   if (clean.includes('affidavit')) {
     return DOCUMENT_ID_RULES['name-change-affidavit'];

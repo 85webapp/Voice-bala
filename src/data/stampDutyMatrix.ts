@@ -73,124 +73,12 @@ export function isUnilateralDocument(docTitle: string): boolean {
   );
 }
 
-// Calculate Safe Minimum Stamp Duty based on state and document type from the master matrix
-export function getSafeStampDuty(docTitle: string, stateName: string): number {
-  const cleanState = stateName.replace(/[🔵⭐]/g, '').trim();
-  const cleanDoc = docTitle.toLowerCase();
+// Calculate Fixed / Recommended Stamp Duty (₹10 for Affidavits & Declaration Letter; ₹100 for Agreements, NOCs & Deeds)
+export function getSafeStampDuty(docTitle: string, _stateName?: string): number {
+  const cleanDoc = (docTitle || '').toLowerCase();
 
-  // 1. Maharashtra rules: ₹500 for commercial contracts, ₹100 for affidavits
-  if (cleanState.includes('Maharashtra')) {
-    if (
-      cleanDoc.includes('affidavit') ||
-      cleanDoc.includes('release form') ||
-      cleanDoc.includes('proprietorship') ||
-      cleanDoc.includes('website terms') ||
-      cleanDoc.includes('offer letter') ||
-      cleanDoc.includes('declaration letter')
-    ) {
-      return 100;
-    }
-    return 500;
-  }
-
-  // 2. Gujarat rules: ₹300 for commercial contracts, ₹50 for affidavits
-  if (cleanState.includes('Gujarat')) {
-    if (
-      cleanDoc.includes('affidavit') ||
-      cleanDoc.includes('release form') ||
-      cleanDoc.includes('proprietorship') ||
-      cleanDoc.includes('website terms') ||
-      cleanDoc.includes('offer letter') ||
-      cleanDoc.includes('declaration letter')
-    ) {
-      return 50;
-    }
-    return 300;
-  }
-
-  // 3. Karnataka rules: ₹200 for commercial contracts, ₹100 for affidavits
-  if (cleanState.includes('Karnataka')) {
-    if (
-      cleanDoc.includes('affidavit') ||
-      cleanDoc.includes('release form') ||
-      cleanDoc.includes('proprietorship') ||
-      cleanDoc.includes('website terms') ||
-      cleanDoc.includes('offer letter') ||
-      cleanDoc.includes('declaration letter')
-    ) {
-      return 100;
-    }
-    return 200;
-  }
-
-  // 4. Delhi rules: ₹100 for commercial contracts, ₹50 for affidavits & release
-  if (cleanState.includes('Delhi')) {
-    if (
-      cleanDoc.includes('affidavit') ||
-      cleanDoc.includes('release form') ||
-      cleanDoc.includes('proprietorship') ||
-      cleanDoc.includes('website terms') ||
-      cleanDoc.includes('offer letter') ||
-      cleanDoc.includes('declaration letter')
-    ) {
-      return 50;
-    }
-    return 100;
-  }
-
-  // 5. Uttar Pradesh & Uttarakhand & Bihar & Jharkhand & MP: ₹100 for contracts, ₹100 for affidavits
-  if (
-    cleanState.includes('Uttar Pradesh') ||
-    cleanState.includes('Uttarakhand') ||
-    cleanState.includes('Bihar') ||
-    cleanState.includes('Jharkhand') ||
-    cleanState.includes('Madhya Pradesh')
-  ) {
-    if (
-      cleanDoc.includes('video') ||
-      cleanDoc.includes('audio') ||
-      cleanDoc.includes('offer letter')
-    ) {
-      return cleanState.includes('Uttar Pradesh') ? 50 : 20;
-    }
-    return 100;
-  }
-
-  // 6. Haryana, Rajasthan, Andhra, Telangana, Punjab, West Bengal, Odisha, Chhattisgarh:
-  if (
-    cleanState.includes('Haryana') ||
-    cleanState.includes('Rajasthan') ||
-    cleanState.includes('Andhra') ||
-    cleanState.includes('Telangana') ||
-    cleanState.includes('Punjab') ||
-    cleanState.includes('West Bengal') ||
-    cleanState.includes('Odisha') ||
-    cleanState.includes('Chhattisgarh')
-  ) {
-    if (
-      cleanDoc.includes('affidavit') ||
-      cleanDoc.includes('proprietorship') ||
-      cleanDoc.includes('declaration letter')
-    ) {
-      return 50;
-    }
-    if (cleanDoc.includes('video') || cleanDoc.includes('audio') || cleanDoc.includes('website') || cleanDoc.includes('offer')) {
-      return 20;
-    }
-    return 100;
-  }
-
-  // 7. General States / UTs default (Assam, Goa, Kerala, Northeast, UTs):
-  // Commercial: ₹100, Affidavits: ₹20
-  if (
-    cleanDoc.includes('affidavit') ||
-    cleanDoc.includes('release form') ||
-    cleanDoc.includes('proprietorship') ||
-    cleanDoc.includes('website terms') ||
-    cleanDoc.includes('offer letter') ||
-    cleanDoc.includes('declaration letter')
-  ) {
-    return 20;
+  if (cleanDoc.includes('affidavit') || cleanDoc.includes('declaration letter')) {
+    return 10;
   }
 
   return 100;

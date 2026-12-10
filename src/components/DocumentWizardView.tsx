@@ -29,6 +29,13 @@ import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { WitnessDetailsCard } from './WitnessDetailsCard';
 import { CircleIndicator, optionCardClass, TOPIC_DIVIDER_CLASS } from './OptionControl';
 import {
+  CheckoutPlanId,
+  calculateDocumentPricing,
+  getPlanDisplayLabel,
+  getPlanOrderDeliveryType
+} from '../data/pricingConfig';
+import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
+import {
   encryptFormDataAndSign,
   submitOrderInBackground,
   getInstantCandidateOrderId,
@@ -89,8 +96,7 @@ import {
   CopyrightTransferPage4,
   CopyrightTransferDetails,
   DEFAULT_COPYRIGHT_TRANSFER_DETAILS,
-  validateCopyrightTransferPage4,
-  calculateCopyrightTransferUPStampDuty
+  validateCopyrightTransferPage4
 } from './CopyrightTransferPage4';
 import {
   FreelancerServicePage4,
@@ -265,14 +271,6 @@ import {
   getEffectiveSingleParentRelations
 } from './OtherParentsDetailsSection';
 import {
-  GeneralConsentPage4,
-  GeneralConsentDetails,
-  DEFAULT_GENERAL_CONSENT_DETAILS,
-  validateGeneralConsentPage4,
-  validateGeneralConsentDeclarations,
-  CONSENT_DECLARATION_CHECKBOXES
-} from './GeneralConsentPage4';
-import {
   DeclarationLetterPage4,
   DeclarationLetterDetails,
   DEFAULT_DECLARATION_LETTER_DETAILS,
@@ -419,10 +417,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return selectedDocTitle === 'Single Girl Child Affidavit';
   }, [selectedDocTitle]);
 
-  const isGeneralConsentForm = useMemo(() => {
-    return selectedDocTitle === 'General Consent Agreement';
-  }, [selectedDocTitle]);
-
   const isDeclarationLetterForm = useMemo(() => {
     return selectedDocTitle === 'Declaration Letter';
   }, [selectedDocTitle]);
@@ -465,29 +459,10 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [copyrightTransferDetails, setCopyrightTransferDetails] = useState<CopyrightTransferDetails>(
     DEFAULT_COPYRIGHT_TRANSFER_DETAILS
   );
-  const isUttarPradesh = useMemo(
-    () => selectedState.replace(/[🔵⭐]/g, '').trim().includes('Uttar Pradesh'),
-    [selectedState]
-  );
-  const isCopyrightTransferUP = isCopyrightTransferForm && isUttarPradesh;
-  // Auto-calculated stamp value from matrix (respecting UP ₹100 / ₹750 Founder rule and dynamic Copyright Transfer UP rule)
+  // Auto-calculated stamp value from matrix (₹10 for Affidavits & Declaration Letter; ₹100 for Agreements, NOCs & Deeds)
   const autoStampValue = useMemo(() => {
-    if (isFounderForm && isUttarPradesh && founderDetails.businessType) {
-      return getFounderBusinessTypeMetadata(founderDetails.businessType).stampDutyValue;
-    }
-    if (isCopyrightTransferUP) {
-      return calculateCopyrightTransferUPStampDuty(copyrightTransferDetails).stampValue;
-    }
     return getSafeStampDuty(selectedDocTitle, selectedState);
-  }, [
-    selectedDocTitle,
-    selectedState,
-    isFounderForm,
-    isUttarPradesh,
-    founderDetails.businessType,
-    isCopyrightTransferUP,
-    copyrightTransferDetails
-  ]);
+  }, [selectedDocTitle, selectedState]);
   const [overrideStampValue, setOverrideStampValue] = useState<number | null>(null);
   const activeStampValue = overrideStampValue ?? autoStampValue;
 
@@ -588,7 +563,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   }, [docIdRule, firstPartyAge, isMinorGuardianFlow]);
 
   const effectiveSecondPartyPan = docIdRule.secondPartyPan ?? docIdRule.pan;
-  const requireWitnesses = docIdRule.requireWitnesses;
 
   // Strict 10-char PAN input sanitization
   const handlePanInput = (raw: string, setter: (val: string) => void) => {
@@ -663,9 +637,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   );
   const [minorGuardianDetails, setMinorGuardianDetails] = useState<MinorGuardianDetails>(
     DEFAULT_MINOR_GUARDIAN_DETAILS
-  );
-  const [generalConsentDetails, setGeneralConsentDetails] = useState<GeneralConsentDetails>(
-    DEFAULT_GENERAL_CONSENT_DETAILS
   );
   const [declarationLetterDetails, setDeclarationLetterDetails] = useState<DeclarationLetterDetails>(
     DEFAULT_DECLARATION_LETTER_DETAILS
@@ -807,18 +778,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         verificationCity: nextCity
       };
     });
-    setGeneralConsentDetails((prev) => {
-      const nextState = verificationStateTouched ? prev.executionState : defaultState;
-      const nextCity = verificationCityTouched ? prev.executionCity : defaultCity;
-      if (nextState === prev.executionState && nextCity === prev.executionCity) {
-        return prev;
-      }
-      return {
-        ...prev,
-        executionState: nextState,
-        executionCity: nextCity
-      };
-    });
     setDeclarationLetterDetails((prev) => {
       const nextState = verificationStateTouched ? prev.signingState : defaultState;
       const nextCity = verificationCityTouched ? prev.signingCity : defaultCity;
@@ -920,13 +879,21 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [w2Address, setW2Address] = useState('');
   const [w2Mobile, setW2Mobile] = useState('');
 
-  // Delivery preference: 'digital' | 'physical'
-  const [deliveryType, setDeliveryType] = useState<'digital' | 'physical' | 'hybrid'>('digital');
+  // Plan selection & optional witness state
+  const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+  // Proprietorship Declaration Deed Page 5 Witness Yes/No (defaults to 'No')
+  const [proprietorshipHasWitness, setProprietorshipHasWitness] = useState<'No' | 'Yes'>('No');
   // Physical courier address
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingPincode, setShippingPincode] = useState('');
   const [shippingRecipientName, setShippingRecipientName] = useState('');
   const [shippingPhone, setShippingPhone] = useState('');
+
+  useEffect(() => {
+    setWithWitnessSign(false);
+    setProprietorshipHasWitness('No');
+  }, [selectedDocTitle]);
 
   // 5 Required Legal Declaration & Disclaimer Checkboxes
   const [declarations, setDeclarations] = useState<boolean[]>([
@@ -959,33 +926,20 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   } | null>(null);
 
   // --- PRICING CALCULATION ---
-  const pricing = useMemo(() => {
-    const stamp = activeStampValue;
-    // eSign: Bilateral = ₹30 + GST (Party 1) + ₹30 + GST (Party 2) = ₹70
-    // Unilateral = ₹30 + GST (Deponent) = ₹35
-    const eSign = isUnilateral ? 35 : 70;
-    // Govt e-Sign purchasing charges: ₹40 (bilateral) or ₹20 (unilateral)
-    const govtPurchasing = isUnilateral ? 20 : 40;
-    // Platform fee: ₹49 (Explicit user amendment)
-    const platformFee = 49;
-    // Physical / Standard Hybrid Courier surcharge: +₹50
-    const courierFee = deliveryType === 'digital' ? 0 : 50;
+  const pricing = useMemo(
+    () =>
+      calculateDocumentPricing({
+        docTitleOrId: selectedDocTitle,
+        planId: selectedPlan,
+        stampOverride: activeStampValue,
+        withWitnessSign
+      }),
+    [selectedDocTitle, selectedPlan, activeStampValue, withWitnessSign]
+  );
 
-    const rawTotal = stamp + eSign + govtPurchasing + platformFee + courierFee;
-
-    // Charm pricing ending in 9
-    const remainder = rawTotal % 10;
-    const totalPayable = remainder === 9 ? rawTotal : rawTotal + ((9 - remainder + 10) % 10);
-
-    return {
-      stamp,
-      eSign,
-      govtPurchasing,
-      platformFee,
-      courierFee,
-      totalPayable
-    };
-  }, [activeStampValue, isUnilateral, deliveryType]);
+  const shouldCollectWitnesses =
+    (pricing.rule.witnessOptionEnabled && withWitnessSign) ||
+    (isProprietorshipForm && proprietorshipHasWitness === 'Yes');
 
   // Handle Page navigation with validation
   const validatePage = (pageNumber: number): boolean => {
@@ -1282,12 +1236,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           showToast(err, 'warning');
           return false;
         }
-      } else if (isGeneralConsentForm) {
-        const err = validateGeneralConsentPage4(generalConsentDetails, { skipDeclarations: true });
-        if (err) {
-          showToast(err, 'warning');
-          return false;
-        }
       } else if (isDeclarationLetterForm) {
         const err = validateDeclarationLetterPage4(declarationLetterDetails);
         if (err) {
@@ -1351,14 +1299,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         return false;
       }
 
-      if (isGeneralConsentForm) {
-        const declErr = validateGeneralConsentDeclarations(generalConsentDetails);
-        if (declErr) {
-          showToast(declErr, 'warning');
-          return false;
-        }
-      }
-
       if (isOldVehicleDeclarationForm) {
         const declErr = validateOldVehicleDeclarationDeclarations(oldVehicleDeclarationDetails);
         if (declErr) {
@@ -1416,7 +1356,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     e.preventDefault();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (requireWitnesses) {
+    if (shouldCollectWitnesses) {
       if (!w1Name.trim() || !w1FatherName.trim() || !w1Address.trim()) {
         showToast('Witness 1 Name, Father/Husband Name, and Address are mandatory.', 'warning');
         return;
@@ -1452,7 +1392,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       }
     }
 
-    if (deliveryType !== 'digital') {
+    if (selectedPlan === 'online_plus_physical') {
       if (!shippingRecipientName.trim() || !shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please enter Recipient Name, Shipping Address, and 6-digit Pincode.', 'warning');
         return;
@@ -1651,9 +1591,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   fieldEntry('Type of Document', selectedDocTitle, false),
                   fieldEntry('State / Union Territory Selection', selectedState, false)
                 ]),
-            ...(!isCopyrightTransferUP
-              ? [fieldEntry('Stamp Paper Value', `₹${activeStampValue}`, false)]
-              : []),
+            fieldEntry('Stamp Paper Value', `₹${activeStampValue}`, false),
             fieldEntry(
               'Stamp Duty Paid By',
               paidBy === 'First Party'
@@ -2047,15 +1985,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Moral / Respectful Use Condition', copyrightTransferDetails.moralRespectfulUse, false),
                 fieldEntry('Confidentiality / Project Privacy', copyrightTransferDetails.confidentiality, false),
                 fieldEntry('Agreement Validity', formatAgreementValidity(copyrightTransferDetails.agreementValidity), false),
-                ...(isUttarPradesh
-                  ? (() => {
-                      const upInfo = calculateCopyrightTransferUPStampDuty(copyrightTransferDetails);
-                      return [
-                        fieldEntry('Recommended UP e-Stamp Value', `₹${upInfo.stampValue}`, false),
-                        fieldEntry('UP Stamp Act Note', upInfo.note, false)
-                      ];
-                    })()
-                  : []),
                 buildSignatoryCheckbox(),
                 fieldEntry('Custom Terms Added', formattedCustomTerms, true)
               ]
@@ -2424,9 +2353,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ? (() => {
                 const founderBusinessMeta = getFounderBusinessTypeMetadata(founderDetails.businessType);
                 return [
-                  fieldEntry('Business Type & Stamp Duty', founderDetails.businessType, false),
+                  fieldEntry('Business Type', founderDetails.businessType, false),
                   fieldEntry('Business Structure', founderBusinessMeta.business_structure, false),
-                  fieldEntry('Applicable Stamp Duty (UP)', founderBusinessMeta.applicable_stamp_duty_up, false),
                   fieldEntry('Agreement Nature', founderBusinessMeta.agreement_nature, false),
                   fieldEntry('Name & Registered Status', founderDetails.nameRegisteredStatus, false),
                   ...(founderDetails.nameRegisteredStatus !==
@@ -2633,95 +2561,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       )
                     ]
                   : [])
-              ]
-            : isGeneralConsentForm
-            ? [
-                fieldEntry(
-                  'What this consent is for (Clear scope of consent)',
-                  generalConsentDetails.consentScope,
-                  false
-                ),
-                fieldEntry(
-                  'What is not included (Limits or excluded things)',
-                  generalConsentDetails.excludedLimits,
-                  true
-                ),
-                fieldEntry('Start Date', generalConsentDetails.startDate, false),
-                fieldEntry(
-                  'Stop or taking back',
-                  generalConsentDetails.stopTakingBackChoice ===
-                    'Yes, can be stopped or taken back with written notice'
-                    ? `${generalConsentDetails.stopTakingBackChoice} (${generalConsentDetails.stopNoticeHowWorks})`
-                    : generalConsentDetails.stopTakingBackChoice,
-                  false
-                ),
-                fieldEntry('Key Conditions', generalConsentDetails.keyConditions, false),
-                fieldEntry(
-                  'Record, Data, and Privacy',
-                  generalConsentDetails.privacyChoice ===
-                    'Yes, specific details, records, or access are involved'
-                    ? `${generalConsentDetails.privacyChoice} (${generalConsentDetails.privacySharedDetails})`
-                    : generalConsentDetails.privacyChoice,
-                  false
-                ),
-                fieldEntry('Money or Payment Check', generalConsentDetails.moneyChoice, false),
-                ...(generalConsentDetails.moneyChoice === 'Yes, payment or cost is involved'
-                  ? [
-                      fieldEntry('Payment Amount (₹)', `₹${generalConsentDetails.paymentAmount}`, false),
-                      fieldEntry(
-                        'Who Pays',
-                        generalConsentDetails.whoPays === 'Other'
-                          ? `Other: ${generalConsentDetails.whoPaysOther}`
-                          : generalConsentDetails.whoPays,
-                        false
-                      ),
-                      fieldEntry(
-                        'When Payment Is Made',
-                        generalConsentDetails.whenPaid === 'Custom / as agreed'
-                          ? `Custom / as agreed: ${generalConsentDetails.whenPaidCustom}`
-                          : generalConsentDetails.whenPaid,
-                        false
-                      ),
-                      fieldEntry(
-                        'How It Is Paid & Counted as Complete',
-                        generalConsentDetails.paymentCountedHow,
-                        false
-                      ),
-                      fieldEntry('Taxes Included or Extra', generalConsentDetails.taxesOption, false)
-                    ]
-                  : []),
-                fieldEntry(
-                  'Agreement Validity',
-                  formatAgreementValidity(generalConsentDetails.agreementValidity),
-                  false
-                ),
-                fieldEntry('Execution State / UT', generalConsentDetails.executionState, false),
-                fieldEntry('Execution City / Place', generalConsentDetails.executionCity, false),
-                buildSignatoryCheckbox(),
-                checkboxEntry(
-                  'Consent Declaration — Free Will & Legal Right',
-                  generalConsentDetails.confirmFreeWill,
-                  false,
-                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.freeWill}`
-                ),
-                checkboxEntry(
-                  'Consent Declaration — Lawful Use Confirmation',
-                  generalConsentDetails.confirmLawfulUse,
-                  false,
-                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.lawfulUse}`
-                ),
-                checkboxEntry(
-                  'Consent Declaration — Breach & Loss Liability',
-                  generalConsentDetails.confirmBreachLiability,
-                  false,
-                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.breachLiability}`
-                ),
-                checkboxEntry(
-                  'Consent Declaration — Final Confirmation & Agreement',
-                  generalConsentDetails.confirmFinalAgree,
-                  false,
-                  `Agreed & Confirmed: ${CONSENT_DECLARATION_CHECKBOXES.finalAgree}`
-                )
               ]
             : isDeclarationLetterForm
             ? [
@@ -3770,11 +3609,23 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         },
         {
           pageNumber: 5,
-          sectionTitle: requireWitnesses
-            ? 'Page 5: Witnesses & Delivery Details'
-            : 'Page 5: Delivery Details',
+          sectionTitle: shouldCollectWitnesses
+            ? 'Page 5: Witnesses & Execution Plan'
+            : 'Page 5: Execution Plan & Delivery',
           fields: [
-            ...(requireWitnesses
+            ...(isProprietorshipForm
+              ? [fieldEntry('You shared a witness detail?', proprietorshipHasWitness, false)]
+              : []),
+            ...(pricing.rule.witnessOptionEnabled
+              ? [
+                  fieldEntry(
+                    'With Witness Sign (+₹49 Optional)',
+                    withWitnessSign ? 'Yes (+₹49)' : 'No',
+                    false
+                  )
+                ]
+              : []),
+            ...(shouldCollectWitnesses
               ? [
                   fieldEntry('Witness 1 Full Legal Name', w1Name, false),
                   fieldEntry("Witness 1 Father's / Husband's Name", w1FatherName, false),
@@ -3802,16 +3653,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   )
                 ]
               : []),
-            fieldEntry(
-              'Delivery Preference Selection',
-              deliveryType === 'physical'
-                ? 'Physical Courier Delivery (+₹50)'
-                : deliveryType === 'hybrid'
-                ? 'Standard Selection — Mixed (Digitally + Physically Both) (+₹50)'
-                : 'Digital Delivery Only (Free)',
-              false
-            ),
-            ...(deliveryType !== 'digital'
+            fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            ...(selectedPlan === 'online_plus_physical'
               ? [
                   fieldEntry('Shipping Recipient Name', shippingRecipientName, false),
                   fieldEntry('Shipping Delivery Phone Number', shippingPhone, false),
@@ -3861,12 +3704,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
         orderId: newOrderId,
-        deliveryType:
-          deliveryType === 'hybrid'
-            ? 'Digital + Physical Courier'
-            : deliveryType === 'physical'
-              ? 'Physical Hardcopy Courier'
-              : 'Digital Copy'
+        deliveryType: getPlanOrderDeliveryType(selectedPlan)
       };
 
       submitOrderInBackground({
@@ -3892,12 +3730,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         applicantName: firstPartyName,
         applicantPhone: firstPartyMobile,
         state: selectedState,
-        stampDenomination: `₹${pricing.stamp}`,
-        isPhysicalCourier: deliveryType !== 'digital',
-        shippingAddress: deliveryType !== 'digital' ? shippingAddress : undefined,
-        pincode: deliveryType !== 'digital' ? shippingPincode : undefined,
-        shippingPhone: deliveryType !== 'digital' ? shippingPhone : undefined,
-        shippingStatus: deliveryType !== 'digital' ? 'Pending Dispatch' : 'Not Ordered'
+        stampDenomination: `₹${pricing.stampValue}`,
+        isPhysicalCourier: selectedPlan === 'online_plus_physical',
+        shippingAddress: selectedPlan === 'online_plus_physical' ? shippingAddress : undefined,
+        pincode: selectedPlan === 'online_plus_physical' ? shippingPincode : undefined,
+        shippingPhone: selectedPlan === 'online_plus_physical' ? shippingPhone : undefined,
+        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered'
       };
 
       setSubmittedOrder(newOrder);
@@ -3992,13 +3830,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <span className="font-bold text-[#15803d]">{submittedOrder.stampDenomination}</span>
             </div>
             <div className="flex justify-between border-b border-slate-200/80 pb-2">
-              <span className="text-slate-500">Delivery Preference:</span>
+              <span className="text-slate-500">Selected Plan:</span>
               <span className="font-bold text-slate-900">
-                {deliveryType === 'hybrid'
-                  ? 'Standard (Digital 1-2 hrs + Speed Post)'
-                  : deliveryType === 'physical'
-                  ? 'Physical Courier (Speed Post)'
-                  : 'Digital Copy (WhatsApp & Email)'}
+                {getPlanDisplayLabel(selectedPlan)}
               </span>
             </div>
             <div className="flex justify-between pt-1 font-bold text-base text-black">
@@ -4157,47 +3991,45 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </>
             )}
 
-            {/* Stamp Paper Value (Hidden in Step 1 for Copyright Transfer Agreement when UP is selected — calculated dynamically in Step 2 / Page 4) */}
-            {!isCopyrightTransferUP && (
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-slate-700 block">
-                      Stamp Paper Value
-                    </span>
-                    <span className="text-[11px] font-semibold text-blue-600 block mt-0.5">
-                      Recommended ₹{autoStampValue} e-Stamp for {selectedDocTitle}
-                    </span>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xl font-black text-blue-600">
-                      ₹{activeStampValue}
-                    </span>
-                  </div>
+            {/* Stamp Paper Value */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold text-slate-700 block">
+                    Stamp Paper Value
+                  </span>
+                  <span className="text-[11px] font-semibold text-blue-600 block mt-0.5">
+                    Recommended ₹{autoStampValue} e-Stamp for {selectedDocTitle}
+                  </span>
                 </div>
-
-                {/* Optional Custom Stamp Paper Override */}
-                <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-500">Need a higher denomination?</span>
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
-                    {[20, 50, 100, 200, 300, 500, 1000].map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setOverrideStampValue(val)}
-                        className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                          activeStampValue === val
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
-                        }`}
-                      >
-                        ₹{val}
-                      </button>
-                    ))}
-                  </div>
+                <div className="text-right shrink-0">
+                  <span className="text-xl font-black text-blue-600">
+                    ₹{activeStampValue}
+                  </span>
                 </div>
               </div>
-            )}
+
+              {/* Optional Custom Stamp Paper Override */}
+              <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">Need another denomination?</span>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
+                  {[10, 20, 50, 100, 200, 300, 500, 1000].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setOverrideStampValue(val)}
+                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        activeStampValue === val
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                      }`}
+                    >
+                      ₹{val}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
 
             {/* Stamp Duty Paid By */}
             <div>
@@ -4801,7 +4633,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 <CopyrightTransferPage4
                   value={copyrightTransferDetails}
                   onChange={setCopyrightTransferDetails}
-                  isUttarPradesh={isUttarPradesh}
                 />
                 <div className={TOPIC_DIVIDER_CLASS}>
                   <SignatoryAuthoritySection
@@ -4988,25 +4819,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   onChange={setEquipmentLeaseDetails}
                 />
               </div>
-            ) : isGeneralConsentForm ? (
-              <GeneralConsentPage4
-                value={generalConsentDetails}
-                onChange={setGeneralConsentDetails}
-                onExecutionStateManualEdit={() => setVerificationStateTouched(true)}
-                onExecutionCityManualEdit={() => setVerificationCityTouched(true)}
-                signatorySection={
-                  <SignatoryAuthoritySection
-                    topicNumber={9}
-                    checked={signatoryAuthorized}
-                    onChange={(checked) => {
-                      setSignatoryAuthorized(checked);
-                      if (checked) setShowSignatoryError(false);
-                    }}
-                    showError={showSignatoryError}
-                    isEntity={firstPartyEntityType === 'Company'}
-                  />
-                }
-              />
             ) : isDeclarationLetterForm ? (
               <DeclarationLetterPage4
                 value={declarationLetterDetails}
@@ -5271,7 +5083,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             )}
 
             {/* Custom Terms / Policies: Key-Value Pair format */}
-            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isGeneralConsentForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isUsedElectronicsForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
+            {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isUsedElectronicsForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -5350,162 +5162,126 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           </div>
         )}
 
-        {/* ================= PAGE 5: WITNESS & DELIVERY PREFERENCES + PRICING ================= */}
+        {/* ================= PAGE 5: WITNESSES, PLAN SELECTION & BILL BREAKDOWN ================= */}
         {currentPage === 5 && (
           <form onSubmit={handleSubmit} className="space-y-6 animate-fadeIn">
-            {/* Witness 1 & Witness 2 (Hidden for Affidavits & Proprietorship Declaration Deed) */}
-            {requireWitnesses && (
-              <div className="space-y-4">
-                <WitnessDetailsCard
-                  witnessNumber={1}
-                  name={w1Name}
-                  onNameChange={setW1Name}
-                  fatherName={w1FatherName}
-                  onFatherNameChange={setW1FatherName}
-                  profession={w1Profession}
-                  onProfessionChange={setW1Profession}
-                  email={w1Email}
-                  onEmailChange={setW1Email}
-                  isAbove18={w1Above18}
-                  onIsAbove18Change={setW1Above18}
-                  mobile={w1Mobile}
-                  onMobileChange={setW1Mobile}
-                  address={w1Address}
-                  onAddressChange={setW1Address}
-                  highlightOptionalWord={isUsedElectronicsForm}
-                />
+            {/* Proprietorship Declaration Deed ONLY: You shared a witness detail? (Yes / No) */}
+            {isProprietorshipForm && (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                    Witness Detail Selection
+                  </span>
+                  <p className="text-xs sm:text-sm font-bold text-slate-900">
+                    You shared a witness detail? (Yes or No)
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {(['No', 'Yes'] as const).map((choice) => (
+                      <label key={choice} className={optionCardClass(proprietorshipHasWitness === choice, 'p-3.5')}>
+                        <input
+                          type="radio"
+                          name="proprietorshipHasWitness"
+                          checked={proprietorshipHasWitness === choice}
+                          onChange={() => setProprietorshipHasWitness(choice)}
+                          className="sr-only"
+                        />
+                        <CircleIndicator checked={proprietorshipHasWitness === choice} />
+                        <span className="text-xs sm:text-sm font-bold text-black">{choice}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
 
-                <WitnessDetailsCard
-                  witnessNumber={2}
-                  name={w2Name}
-                  onNameChange={setW2Name}
-                  fatherName={w2FatherName}
-                  onFatherNameChange={setW2FatherName}
-                  profession={w2Profession}
-                  onProfessionChange={setW2Profession}
-                  email={w2Email}
-                  onEmailChange={setW2Email}
-                  isAbove18={w2Above18}
-                  onIsAbove18Change={setW2Above18}
-                  mobile={w2Mobile}
-                  onMobileChange={setW2Mobile}
-                  address={w2Address}
-                  onAddressChange={setW2Address}
-                  highlightOptionalWord={isUsedElectronicsForm}
-                />
+                {proprietorshipHasWitness === 'Yes' && (
+                  <div className="space-y-4 pt-2 animate-fadeIn">
+                    <WitnessDetailsCard
+                      witnessNumber={1}
+                      name={w1Name}
+                      onNameChange={setW1Name}
+                      fatherName={w1FatherName}
+                      onFatherNameChange={setW1FatherName}
+                      profession={w1Profession}
+                      onProfessionChange={setW1Profession}
+                      email={w1Email}
+                      onEmailChange={setW1Email}
+                      isAbove18={w1Above18}
+                      onIsAbove18Change={setW1Above18}
+                      mobile={w1Mobile}
+                      onMobileChange={setW1Mobile}
+                      address={w1Address}
+                      onAddressChange={setW1Address}
+                    />
+                    <WitnessDetailsCard
+                      witnessNumber={2}
+                      name={w2Name}
+                      onNameChange={setW2Name}
+                      fatherName={w2FatherName}
+                      onFatherNameChange={setW2FatherName}
+                      profession={w2Profession}
+                      onProfessionChange={setW2Profession}
+                      email={w2Email}
+                      onEmailChange={setW2Email}
+                      isAbove18={w2Above18}
+                      onIsAbove18Change={setW2Above18}
+                      mobile={w2Mobile}
+                      onMobileChange={setW2Mobile}
+                      address={w2Address}
+                      onAddressChange={setW2Address}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Delivery Preferences: Digital vs Physical Courier vs Standard (Mixed Both) */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                Delivery Preference Selection
-              </span>
+            {/* 3 Simple Checkout Plans + Optional With Witness Sign (+₹49) + Shipping Form */}
+            <CheckoutPlansSection
+              pricing={pricing}
+              selectedPlan={selectedPlan}
+              onSelectPlan={setSelectedPlan}
+              withWitnessSign={withWitnessSign}
+              onToggleWitnessSign={setWithWitnessSign}
+              witnessSection={
+                <div className="space-y-4">
+                  <WitnessDetailsCard
+                    witnessNumber={1}
+                    name={w1Name}
+                    onNameChange={setW1Name}
+                    fatherName={w1FatherName}
+                    onFatherNameChange={setW1FatherName}
+                    profession={w1Profession}
+                    onProfessionChange={setW1Profession}
+                    email={w1Email}
+                    onEmailChange={setW1Email}
+                    isAbove18={w1Above18}
+                    onIsAbove18Change={setW1Above18}
+                    mobile={w1Mobile}
+                    onMobileChange={setW1Mobile}
+                    address={w1Address}
+                    onAddressChange={setW1Address}
+                    highlightOptionalWord={isUsedElectronicsForm}
+                  />
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Digital Delivery */}
-                <div
-                  onClick={() => setDeliveryType('digital')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setDeliveryType('digital');
-                    }
-                  }}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
-                    deliveryType === 'digital'
-                      ? 'bg-blue-50/75 border-blue-300'
-                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1.5">
-                    <Download className={`w-5 h-5 ${deliveryType === 'digital' ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <CircleIndicator checked={deliveryType === 'digital'} />
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-bold text-black">
-                    Digital Delivery Only
-                  </h4>
-                  <span className="text-[11px] text-slate-500 block mt-0.5 leading-snug">
-                    Instant PDF via WhatsApp &amp; Email
-                  </span>
-                  <div className="mt-2 text-xs font-semibold text-emerald-600">
-                    Ready in 1-2 hours · Zero shipping charge
-                  </div>
+                  <WitnessDetailsCard
+                    witnessNumber={2}
+                    name={w2Name}
+                    onNameChange={setW2Name}
+                    fatherName={w2FatherName}
+                    onFatherNameChange={setW2FatherName}
+                    profession={w2Profession}
+                    onProfessionChange={setW2Profession}
+                    email={w2Email}
+                    onEmailChange={setW2Email}
+                    isAbove18={w2Above18}
+                    onIsAbove18Change={setW2Above18}
+                    mobile={w2Mobile}
+                    onMobileChange={setW2Mobile}
+                    address={w2Address}
+                    onAddressChange={setW2Address}
+                    highlightOptionalWord={isUsedElectronicsForm}
+                  />
                 </div>
-
-                {/* Physical Stamp Paper Courier */}
-                <div
-                  onClick={() => setDeliveryType('physical')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setDeliveryType('physical');
-                    }
-                  }}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
-                    deliveryType === 'physical'
-                      ? 'bg-blue-50/75 border-blue-300'
-                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1.5">
-                    <Truck className={`w-5 h-5 ${deliveryType === 'physical' ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <CircleIndicator checked={deliveryType === 'physical'} />
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-bold text-black">
-                    Physical Courier Delivery
-                  </h4>
-                  <span className="text-[11px] text-slate-500 block mt-0.5 leading-snug">
-                    Original Stamp Paper via Speed Post
-                  </span>
-                  <div className="mt-2 text-xs font-semibold text-blue-600">
-                    +₹50 Flat Courier Charge
-                  </div>
-                </div>
-
-                {/* Standard Selection: Mixed Digitally + Physically Both */}
-                <div
-                  onClick={() => setDeliveryType('hybrid')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setDeliveryType('hybrid');
-                    }
-                  }}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
-                    deliveryType === 'hybrid'
-                      ? 'bg-blue-50/75 border-blue-300'
-                      : 'bg-white border-slate-200 hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-1.5">
-                    <Layers className={`w-5 h-5 ${deliveryType === 'hybrid' ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <CircleIndicator checked={deliveryType === 'hybrid'} />
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-bold text-black">
-                    Standard Selection
-                  </h4>
-                  <span className="text-[11px] font-semibold text-slate-700 block mt-0.5">
-                    Mixed (Digitally + Physically Both)
-                  </span>
-                  <ul className="mt-1 space-y-0.5 text-[11px] text-slate-500 leading-snug">
-                    <li>• Digital copy received in 1-2 hours</li>
-                    <li>• Physical copy received by Speed Post</li>
-                  </ul>
-                  <div className="mt-2 text-xs font-semibold text-blue-600">
-                    +₹50 Flat Courier Charge
-                  </div>
-                </div>
-              </div>
-
-              {/* Physical / Standard Hybrid Delivery Alert Notice and Shipping Form */}
-              {deliveryType !== 'digital' && (
+              }
+              shippingSection={
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3 animate-fadeIn">
                   <div className="flex items-start gap-2.5 text-amber-900 text-xs sm:text-sm">
                     <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -5571,8 +5347,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     />
                   </div>
                 </div>
-              )}
-            </div>
+              }
+            />
 
             {/* Final Legal Declaration & Platform Disclaimer (Scrollable Notice + 5 Required Checkboxes) */}
             <FinalLegalDeclarationSection
@@ -5586,60 +5362,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               errorMessage={consentError}
             />
 
-            {/* DYNAMIC PRICING CALCULATOR (At the Bottom Right Above Action Bar) */}
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
-                <div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                    Total Legal Fee &amp; Disbursements
-                  </span>
-                  <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
-                    After delivery you will pay: <span className="text-blue-600">₹{pricing.totalPayable}</span>
-                  </div>
-                </div>
-                <div className="text-left sm:text-right">
-                  <span className="text-xs font-bold text-emerald-700">
-                    Zero Upfront Payment
-                  </span>
-                </div>
-              </div>
-
-              {/* Breakdown */}
-              <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
-                <div className="flex justify-between">
-                  <span>Stamp Paper Value ({selectedState} Matrix):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.stamp}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>
-                    Digital e-Sign ({isUnilateral ? '1 Party' : '2 Parties'} + GST):
-                  </span>
-                  <span className="font-semibold text-slate-900">₹{pricing.eSign}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Government e-Sign Purchasing Charges:</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.govtPurchasing}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Platform Fee (Cotex Compliance):</span>
-                  <span className="font-semibold text-slate-900">₹{pricing.platformFee}</span>
-                </div>
-                {pricing.courierFee > 0 && (
-                  <div className="flex justify-between text-blue-700 font-semibold">
-                    <span>
-                      {deliveryType === 'hybrid'
-                        ? 'Standard Mixed Delivery (Speed Post Courier):'
-                        : 'Physical Speed Post Courier Surcharge:'}
-                    </span>
-                    <span>+₹{pricing.courierFee}</span>
-                  </div>
-                )}
-                <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-black">
-                  <span>Total Amount Due (Post-Delivery):</span>
-                  <span className="text-blue-600">₹{pricing.totalPayable}</span>
-                </div>
-              </div>
-            </div>
+            {/* Bill Breakdown & Disbursements */}
+            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
 
             {/* Bottom Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-200">
