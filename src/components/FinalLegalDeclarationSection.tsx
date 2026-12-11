@@ -116,7 +116,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
       {/* Header Title + Dynamic NOTICE_VERSION Badge */}
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
         <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-[#15803d] shrink-0" />
           <h3
             id="final-legal-declaration-heading"
             className="text-xs sm:text-sm font-bold text-slate-900"
@@ -136,7 +136,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
           tabIndex={0}
           aria-label="Important Legal Notice and User Indemnity"
           style={{ height: '160px' }}
-          className="overflow-y-auto overscroll-contain border border-slate-300 bg-slate-50 rounded-lg p-3 text-[11px] leading-relaxed text-slate-700 space-y-1.5 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          className="overflow-y-auto overscroll-contain border border-slate-300 bg-slate-50 rounded-lg p-3 text-[11px] leading-relaxed text-slate-700 space-y-1.5 focus:outline-none focus:ring-2 focus:ring-[#15803d]"
         >
           <p className="font-bold text-slate-900 uppercase tracking-wide">
             {IMPORTANT_LEGAL_NOTICE_TITLE}
@@ -150,7 +150,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
         </div>
 
         {/* Checkbox #1 immediately below the scrollable box */}
-        <label className={optionCardClass(Boolean(activeDeclarations[0]), 'py-2 px-3 text-[11px] sm:text-xs', true)}>
+        <label className={optionCardClass(Boolean(activeDeclarations[0]), 'py-2 px-3 text-[11px] sm:text-xs', true, 'green')}>
           <input
             type="checkbox"
             name={checkbox1.key}
@@ -159,7 +159,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
             onChange={(e) => handleToggleOne(0, e.target.checked)}
             className="sr-only"
           />
-          <CircleIndicator checked={Boolean(activeDeclarations[0])} className="mt-0.5" />
+          <CircleIndicator checked={Boolean(activeDeclarations[0])} accent="green" className="mt-0.5" />
           <span className="leading-snug text-slate-800">{checkbox1.body}</span>
         </label>
       </div>
@@ -172,7 +172,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
           return (
             <label
               key={item.id}
-              className={optionCardClass(isChecked, 'py-2 px-3 text-[11px] sm:text-xs', true)}
+              className={optionCardClass(isChecked, 'py-2 px-3 text-[11px] sm:text-xs', true, 'green')}
             >
               <input
                 type="checkbox"
@@ -182,7 +182,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
                 onChange={(e) => handleToggleOne(checkIdx, e.target.checked)}
                 className="sr-only"
               />
-              <CircleIndicator checked={isChecked} className="mt-0.5" />
+              <CircleIndicator checked={isChecked} accent="green" className="mt-0.5" />
               <span className="leading-snug text-slate-800">
                 {item.title && <strong className="text-slate-900">{item.title} </strong>}
                 {item.body}
@@ -210,7 +210,7 @@ export const FinalLegalDeclarationSection: React.FC<FinalLegalDeclarationSection
             type="button"
             disabled={!allChecked || isStandaloneSubmitting}
             onClick={handleStandaloneSubmit}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
           >
             {isStandaloneSubmitting ? (
               <span>Submitting...</span>

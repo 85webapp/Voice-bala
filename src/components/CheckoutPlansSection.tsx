@@ -8,6 +8,9 @@ import {
 } from '../data/pricingConfig';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 
+export const CHECKOUT_PAGE_SPLIT_CLASS =
+  '-mx-5 sm:-mx-7 bg-[#f8fafc] border-y border-slate-200 h-4 my-6';
+
 interface CheckoutPlansSectionProps {
   pricing: ComputedCheckoutPricing;
   selectedPlan: CheckoutPlanId;
@@ -16,6 +19,7 @@ interface CheckoutPlansSectionProps {
   onToggleWitnessSign: (enabled: boolean) => void;
   witnessSection?: React.ReactNode;
   shippingSection?: React.ReactNode;
+  standaloneCards?: boolean;
 }
 
 export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
@@ -25,9 +29,11 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
   withWitnessSign,
   onToggleWitnessSign,
   witnessSection,
-  shippingSection
+  shippingSection,
+  standaloneCards = false
 }) => {
-  const { planTotals, rule } = pricing;
+  const { planSummaries, rule } = pricing;
+  const isSelfSign = selectedPlan === 'self_sign';
 
   const plans: Array<{
     id: CheckoutPlanId;
@@ -35,6 +41,8 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
     subtitle: string;
     points: string[];
     price: number;
+    mrp: number;
+    discountPercent: number;
     badge?: string;
     icon: React.ReactNode;
   }> = [
@@ -43,10 +51,12 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
       title: 'Draft + Stamp Only (Self-Sign)',
       subtitle: 'Ready Document + E-Stamp Paper (PDF)',
       points: ['Download PDF & print yourself', 'Sign manually at your convenience'],
-      price: planTotals.self_sign,
+      price: planSummaries.self_sign.totalPayable,
+      mrp: planSummaries.self_sign.mrpTotal,
+      discountPercent: planSummaries.self_sign.discountPercent,
       icon: (
         <FileText
-          className={`w-5 h-5 ${selectedPlan === 'self_sign' ? 'text-blue-600' : 'text-slate-400'}`}
+          className={`w-5 h-5 ${selectedPlan === 'self_sign' ? 'text-[#15803d]' : 'text-slate-400'}`}
         />
       )
     },
@@ -55,11 +65,15 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
       title: '100% Online (With Digital E-Sign)',
       subtitle: 'Ready Document + E-Stamp + Aadhaar E-Sign',
       points: ['Complete Aadhaar OTP E-Sign online', 'Zero printing · Ready in 1-2 hours'],
-      price: planTotals.online_esign,
+      price: planSummaries.online_esign.totalPayable,
+      mrp: planSummaries.online_esign.mrpTotal,
+      discountPercent: planSummaries.online_esign.discountPercent,
       badge: 'Most Popular',
       icon: (
         <ShieldCheck
-          className={`w-5 h-5 ${selectedPlan === 'online_esign' ? 'text-blue-600' : 'text-slate-400'}`}
+          className={`w-5 h-5 ${
+            selectedPlan === 'online_esign' ? 'text-[#15803d]' : 'text-slate-400'
+          }`}
         />
       )
     },
@@ -71,27 +85,29 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
         'Digital copy in 1-2 hrs + Speed Post',
         `Includes +₹${PHYSICAL_COURIER_CHARGE} courier charge`
       ],
-      price: planTotals.online_plus_physical,
+      price: planSummaries.online_plus_physical.totalPayable,
+      mrp: planSummaries.online_plus_physical.mrpTotal,
+      discountPercent: planSummaries.online_plus_physical.discountPercent,
       icon: (
         <Truck
           className={`w-5 h-5 ${
-            selectedPlan === 'online_plus_physical' ? 'text-blue-600' : 'text-slate-400'
+            selectedPlan === 'online_plus_physical' ? 'text-[#15803d]' : 'text-slate-400'
           }`}
         />
       )
     }
   ];
 
-  return (
-    <div className="pt-4 border-t border-slate-200 space-y-4">
-      <div className="flex items-center justify-between gap-2">
+  const planBlock = (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 pb-1">
         <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
           Select Your Delivery &amp; Execution Plan <span className="text-red-500 font-bold">*</span>
         </span>
       </div>
 
-      {/* 3 Simple Plan Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* 3 Plan Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {plans.map((plan) => {
           const isSelected = selectedPlan === plan.id;
           return (
@@ -106,23 +122,23 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
                   onSelectPlan(plan.id);
                 }
               }}
-              className={`relative p-4 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between ${
+              className={`relative p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
                 isSelected
-                  ? 'bg-blue-50/75 border-blue-400'
-                  : 'bg-white border-slate-200 hover:bg-slate-50/70'
+                  ? 'bg-[#f0fdf4] border-2 border-[#15803d] shadow-xs'
+                  : 'bg-white border-slate-200 hover:bg-slate-50/70 hover:border-slate-300'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2">
                     {plan.icon}
                     {plan.badge && (
-                      <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-[#15803d] text-white text-[10px] font-bold">
                         {plan.badge}
                       </span>
                     )}
                   </div>
-                  <CircleIndicator checked={isSelected} />
+                  <CircleIndicator checked={isSelected} accent="green" />
                 </div>
 
                 <h4 className="text-xs sm:text-sm font-bold text-black leading-snug">
@@ -132,72 +148,145 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
                   {plan.subtitle}
                 </span>
 
-                <ul className="mt-2 space-y-0.5 text-[11px] text-slate-500 leading-snug">
+                <ul className="mt-2.5 space-y-1 text-[11px] text-slate-500 leading-snug">
                   {plan.points.map((pt) => (
                     <li key={pt}>• {pt}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex items-baseline justify-between">
-                <span className="text-[11px] font-semibold text-slate-500">Total Payable</span>
-                <span className="text-base font-black text-blue-600 tabular-nums">
-                  ₹{plan.price}
-                </span>
+              <div className="mt-4 pt-3 border-t border-slate-200/80">
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <span className="text-[11px] text-slate-400 line-through tabular-nums">
+                    ₹{plan.mrp}
+                  </span>
+                  <span className="text-[10px] font-bold text-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 rounded">
+                    Flat {plan.discountPercent}% OFF
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[11px] font-semibold text-slate-600">Total Payable</span>
+                  <span className="text-base sm:text-lg font-black text-[#15803d] tabular-nums">
+                    ₹{plan.price}
+                  </span>
+                </div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Optional With Witness Sign (+₹49) Toggle */}
-      {rule.witnessOptionEnabled && (
-        <div className="space-y-3">
-          <label
-            className={optionCardClass(
-              withWitnessSign,
-              'p-3.5 justify-between items-center gap-3'
-            )}
-          >
+      {/* Physical Courier Shipping Form (Shown only on Plan 3) */}
+      {selectedPlan === 'online_plus_physical' && shippingSection && (
+        <div className="pt-2">{shippingSection}</div>
+      )}
+    </div>
+  );
+
+  const witnessBlock = rule.witnessOptionEnabled ? (
+    <div className="space-y-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <Users
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              withWitnessSign ? 'text-[#15803d]' : 'text-slate-500'
+            }`}
+          />
+          <div className="min-w-0">
+            <span className="text-xs sm:text-sm font-bold text-slate-900 block">
+              With Witness Sign (Optional Add-On)
+            </span>
+            <span className="text-[11px] text-slate-500 block mt-0.5 leading-snug">
+              {isSelfSign
+                ? 'Include 2 witness details & attestation block in your draft document.'
+                : `Include 2 witness details & digital Aadhaar attestation (+₹${OPTIONAL_WITNESS_SIGN_FEE}).`}
+            </span>
+          </div>
+        </div>
+
+        {!isSelfSign && (
+          <span className="text-xs sm:text-sm font-black text-[#15803d] shrink-0 tabular-nums">
+            +₹{OPTIONAL_WITNESS_SIGN_FEE}
+          </span>
+        )}
+      </div>
+
+      {/* Clean Yes / No Option Cards */}
+      <div className="grid grid-cols-2 gap-3">
+        <label
+          className={optionCardClass(!withWitnessSign, 'p-3.5 justify-between', false, 'green')}
+        >
+          <span className="flex items-center gap-2.5">
             <input
-              type="checkbox"
-              checked={withWitnessSign}
-              onChange={(e) => onToggleWitnessSign(e.target.checked)}
+              type="radio"
+              name="withWitnessSignChoice"
+              checked={!withWitnessSign}
+              onChange={() => onToggleWitnessSign(false)}
               className="sr-only"
             />
-            <div className="flex items-center gap-3 min-w-0">
-              <CircleIndicator checked={withWitnessSign} />
-              <Users
-                className={`w-4 h-4 shrink-0 ${withWitnessSign ? 'text-blue-600' : 'text-slate-400'}`}
-              />
-              <div className="min-w-0">
-                <span className="text-xs sm:text-sm font-bold text-black block">
-                  With Witness Sign (Optional Add-On)
-                </span>
-                <span className="text-[11px] font-normal text-slate-500 block">
-                  Include 2 witness details &amp; attestation block in your document. Leave unchecked to skip.
-                </span>
-              </div>
-            </div>
+            <CircleIndicator checked={!withWitnessSign} accent="green" />
+            <span className="text-xs sm:text-sm font-bold text-black">No</span>
+          </span>
+        </label>
 
-            <span className="text-xs sm:text-sm font-black text-blue-600 shrink-0 tabular-nums">
+        <label
+          className={optionCardClass(withWitnessSign, 'p-3.5 justify-between', false, 'green')}
+        >
+          <span className="flex items-center gap-2.5">
+            <input
+              type="radio"
+              name="withWitnessSignChoice"
+              checked={withWitnessSign}
+              onChange={() => onToggleWitnessSign(true)}
+              className="sr-only"
+            />
+            <CircleIndicator checked={withWitnessSign} accent="green" />
+            <span className="text-xs sm:text-sm font-bold text-black">Yes</span>
+          </span>
+          {!isSelfSign && (
+            <span className="text-[11px] font-extrabold text-[#15803d] tabular-nums">
               +₹{OPTIONAL_WITNESS_SIGN_FEE}
             </span>
-          </label>
-
-          {withWitnessSign && witnessSection && (
-            <div className="space-y-3 pt-1 animate-fadeIn">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                Witness Details (2 Witnesses)
-              </span>
-              {witnessSection}
-            </div>
           )}
+        </label>
+      </div>
+
+      {withWitnessSign && witnessSection && (
+        <div className="space-y-3 pt-2 animate-fadeIn">
+          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+            Witness Details (2 Witnesses)
+          </span>
+          {witnessSection}
         </div>
       )}
+    </div>
+  ) : null;
 
-      {/* Physical Courier Shipping Form (Shown only on Plan 3) */}
-      {selectedPlan === 'online_plus_physical' && shippingSection}
+  if (standaloneCards) {
+    return (
+      <div className="space-y-5">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-6">
+          {planBlock}
+        </div>
+        {witnessBlock && (
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-6">
+            {witnessBlock}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {planBlock}
+      {witnessBlock && (
+        <>
+          <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
+          {witnessBlock}
+        </>
+      )}
+      <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
     </div>
   );
 };
@@ -214,26 +303,41 @@ export const CheckoutBillBreakdown: React.FC<CheckoutBillBreakdownProps> = ({
   const cleanState = stateName.replace(/[🔵⭐]/g, '').trim() || stateName;
 
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-200">
+    <div className="bg-[#f0fdf4]/45 border border-[#bbf7d0] rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
         <div>
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
             Bill Breakdown &amp; Disbursements
           </span>
-          <div className="text-xl sm:text-2xl font-black text-black mt-0.5 tabular-nums">
-            After delivery you will pay:{' '}
-            <span className="text-blue-600">₹{pricing.totalPayable}</span>
+          <div className="flex flex-wrap items-baseline gap-2 mt-1 tabular-nums">
+            <span className="text-base sm:text-xl font-black text-black">
+              After delivery you will pay:
+            </span>
+            <span className="text-sm font-semibold text-slate-400 line-through">
+              ₹{pricing.mrpTotal}
+            </span>
+            <span className="text-xl sm:text-2xl font-black text-[#15803d]">
+              ₹{pricing.totalPayable}
+            </span>
           </div>
         </div>
-        <div className="text-left sm:text-right">
-          <span className="text-xs font-bold text-emerald-700">Zero Upfront Payment</span>
+        <div className="text-left sm:text-right flex flex-row sm:flex-col items-center sm:items-end gap-2 sm:gap-1">
+          <span className="inline-block px-2 py-0.5 rounded-md bg-[#dcfce7] text-[#15803d] text-[11px] font-extrabold">
+            Flat {pricing.discountPercent}% OFF
+          </span>
+          <span className="text-xs font-bold text-[#15803d]">Zero Upfront Payment</span>
         </div>
       </div>
 
       <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
         <div className="flex justify-between">
-          <span>Drafting &amp; Service Fee:</span>
-          <span className="font-semibold text-slate-900">₹{pricing.baseMargin}</span>
+          <span>Standard Drafting &amp; Service Fee:</span>
+          <span className="font-semibold text-slate-900">
+            <span className="text-slate-400 line-through mr-1.5 font-normal">
+              ₹{pricing.listedServiceFee}
+            </span>
+            ₹{pricing.baseMargin}
+          </span>
         </div>
 
         <div className="flex justify-between">
@@ -249,22 +353,32 @@ export const CheckoutBillBreakdown: React.FC<CheckoutBillBreakdownProps> = ({
         )}
 
         {pricing.witnessFee > 0 && (
-          <div className="flex justify-between text-blue-700 font-semibold">
+          <div className="flex justify-between text-[#15803d] font-semibold">
             <span>With Witness Sign:</span>
             <span>+₹{pricing.witnessFee}</span>
           </div>
         )}
 
         {pricing.courierFee > 0 && (
-          <div className="flex justify-between text-blue-700 font-semibold">
+          <div className="flex justify-between text-[#15803d] font-semibold">
             <span>Physical Home Delivery / Courier:</span>
             <span>+₹{pricing.courierFee}</span>
           </div>
         )}
 
+        <div className="pt-1.5 border-t border-slate-200/70 flex justify-between text-slate-500">
+          <span>Listed MRP Subtotal:</span>
+          <span className="line-through">₹{pricing.mrpTotal}</span>
+        </div>
+
+        <div className="flex justify-between text-[#15803d] font-bold">
+          <span>Flat Discount ({pricing.discountPercent}% OFF):</span>
+          <span>-₹{pricing.flatDiscountAmount}</span>
+        </div>
+
         <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-sm text-black">
           <span>Total Amount Due (Post-Delivery):</span>
-          <span className="text-blue-600">₹{pricing.totalPayable}</span>
+          <span className="text-[#15803d] font-black text-base">₹{pricing.totalPayable}</span>
         </div>
       </div>
     </div>

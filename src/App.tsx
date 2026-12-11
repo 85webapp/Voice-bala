@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
-import { ArrowRight, FileText, Building2, ShieldCheck, FileCheck2, BellRing, Globe2, Landmark, Headphones, ListChecks } from 'lucide-react';
+import { ArrowRight, Calculator, FileText, Building2, ShieldCheck, FileCheck2, BellRing, Globe2, Landmark, Headphones, ListChecks } from 'lucide-react';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import { SearchBar } from './components/SearchBar';
 import { DocumentRow } from './components/DocumentRow';
+import { PriceCalculatorView } from './components/PriceCalculatorView';
 import { PoliciesSection } from './components/PoliciesSection';
 import { PolicyPageView } from './components/PolicyPageView';
 import { CheckStepsView } from './components/CheckStepsView';
@@ -42,7 +43,7 @@ const RentLeaseWizardView = lazy(() => loadRentLeaseWizardModule().then((module)
 const CommercialNocWizardView = lazy(() => loadCommercialNocWizardModule().then((module) => ({ default: module.CommercialNocWizardView })));
 const GstNocWizardView = lazy(() => loadGstNocWizardModule().then((module) => ({ default: module.GstNocWizardView })));
 
-type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | 'notices' | 'website' | 'bank-loans' | 'support';
+type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | 'notices' | 'website' | 'bank-loans' | 'pricing' | 'support';
 
 const HOME_CATEGORIES: { id: HomeCategory; label: string; icon: typeof FileText }[] = [
   { id: 'agreements', label: 'Agreements', icon: FileText },
@@ -52,6 +53,7 @@ const HOME_CATEGORIES: { id: HomeCategory; label: string; icon: typeof FileText 
   { id: 'notices', label: 'Notices', icon: BellRing },
   { id: 'website', label: 'Website', icon: Globe2 },
   { id: 'bank-loans', label: 'Bank Loan', icon: Landmark },
+  { id: 'pricing', label: 'Pricing', icon: Calculator },
   { id: 'support', label: 'Call & Support', icon: Headphones }
 ];
 
@@ -63,6 +65,7 @@ const CATEGORY_TITLES: Record<HomeCategory, string> = {
   notices: 'Notice Handling & Compliance',
   website: 'Website & Digital Branding',
   'bank-loans': 'Bank Loan & Finance Files',
+  pricing: 'Price Calculator',
   support: '24/7 Dedicated Contact Support'
 };
 
@@ -241,6 +244,8 @@ export default function App() {
     const timer = window.setTimeout(() => {
       if (homeCategory === 'agreements') {
         prefetchBatchVoices(filteredHomeDocs.slice(0, 11).map((d) => d.title));
+      } else if (homeCategory === 'pricing') {
+        // Price Calculator uses static pricing computation; no voice track prefetch needed
       } else if (homeCategory === 'support') {
         prefetchServiceVoice('Call Support', true);
         prefetchServiceVoice('Check Steps', true);
@@ -465,6 +470,9 @@ export default function App() {
                     </div>
                   )}
                 </>
+              ) : homeCategory === 'pricing' ? (
+                /* Instant Document & Stamp Duty Price Calculator */
+                <PriceCalculatorView onSelectDocument={openDocumentWizard} />
               ) : homeCategory === 'support' ? (
                 /* Contact Support Section mirroring other categories */
                 <div className="space-y-3 mb-8">
@@ -673,8 +681,8 @@ export default function App() {
                 })()
               )}
 
-              {/* Category-Specific Highlight Banner (Replaces video per user request) */}
-              <CategoryBanner category={homeCategory} />
+              {/* Category-Specific Highlight Banner */}
+              {homeCategory !== 'pricing' && <CategoryBanner category={homeCategory} />}
 
               {/* Section with Divider line & "Terms & Policies" in center and black bullet links */}
               <PoliciesSection

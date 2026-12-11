@@ -1,22 +1,32 @@
 import React from 'react';
 
+export type OptionAccent = 'blue' | 'green';
+
 interface CircleIndicatorProps {
   checked: boolean;
   className?: string;
+  accent?: OptionAccent;
 }
 
 export const CircleIndicator: React.FC<CircleIndicatorProps> = ({
   checked,
-  className = ''
+  className = '',
+  accent = 'blue'
 }) => {
+  const borderClass = checked
+    ? accent === 'green'
+      ? 'border-[#15803d]'
+      : 'border-slate-400'
+    : 'border-slate-300';
+
+  const dotClass = accent === 'green' ? 'bg-[#15803d]' : 'bg-blue-600';
+
   return (
     <span
       aria-hidden="true"
-      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors bg-white ${
-        checked ? 'border-slate-400' : 'border-slate-300'
-      } ${className}`}
+      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors bg-white ${borderClass} ${className}`}
     >
-      {checked && <span className="w-2 h-2 rounded-full bg-blue-600" />}
+      {checked && <span className={`w-2 h-2 rounded-full ${dotClass}`} />}
     </span>
   );
 };
@@ -24,11 +34,17 @@ export const CircleIndicator: React.FC<CircleIndicatorProps> = ({
 export function optionCardClass(
   selected: boolean,
   extraClasses = '',
-  alignTop = false
+  alignTop = false,
+  accent: OptionAccent = 'blue'
 ): string {
+  const selectedClasses =
+    accent === 'green'
+      ? 'bg-[#f0fdf4] border-[#15803d] text-slate-900 font-semibold'
+      : 'bg-blue-50/75 border-slate-200 text-slate-900 font-semibold';
+
   return `flex ${alignTop ? 'items-start' : 'items-center'} gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm cursor-pointer transition-colors select-none ${
     selected
-      ? 'bg-blue-50/75 border-slate-200 text-slate-900 font-semibold'
+      ? selectedClasses
       : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50/70'
   } ${extraClasses}`.trim();
 }

@@ -33,7 +33,11 @@ import {
   getPlanDisplayLabel,
   getPlanOrderDeliveryType
 } from '../data/pricingConfig';
-import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
+import {
+  CHECKOUT_PAGE_SPLIT_CLASS,
+  CheckoutPlansSection,
+  CheckoutBillBreakdown
+} from './CheckoutPlansSection';
 import {
   COMPANY_DESIGNATION_OPTIONS,
   ENTITY_AUTH_CONFIRM_LABEL,
@@ -1016,8 +1020,14 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
           sectionTitle: withWitnessSign ? 'Witnesses, Plan & Delivery' : 'Execution Plan & Delivery',
           fields: [
             fieldEntry(
-              'With Witness Sign (+₹49 Optional)',
-              withWitnessSign ? 'Yes (+₹49)' : 'No',
+              selectedPlan === 'self_sign'
+                ? 'With Witness Sign (Self-Sign Draft)'
+                : 'With Witness Sign (+₹49 Optional)',
+              withWitnessSign
+                ? selectedPlan === 'self_sign'
+                  ? 'Yes (Included)'
+                  : 'Yes (+₹49)'
+                : 'No',
               false
             ),
             ...(withWitnessSign
@@ -2691,7 +2701,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
         {/* ================= PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & BILL BREAKDOWN ================= */}
         {currentPage === '5' && (
-          <form onSubmit={handleSubmit} className="space-y-6 animate-fadeIn">
+          <form onSubmit={handleSubmit} className="animate-fadeIn">
             <CheckoutPlansSection
               pricing={pricing}
               selectedPlan={selectedPlan}
@@ -2792,11 +2802,13 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               errorMessage={consentError}
             />
 
+            <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
+
             {/* Bill Breakdown & Disbursements */}
             <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
 
             {/* Bottom Actions for Page 5 */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-between pt-5 mt-6 border-t border-slate-200">
               <button
                 type="button"
                 onClick={handleBack}
@@ -2809,7 +2821,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               <button
                 type="submit"
                 disabled={isSubmitting || !declarations.every(Boolean)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
               >
                 {isSubmitting ? 'Submitting...' : 'I Agree & Submit'}
                 <CheckCircle2 className="w-4 h-4" />

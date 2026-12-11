@@ -2,18 +2,18 @@ export type CheckoutPlanId = 'self_sign' | 'online_esign' | 'online_plus_physica
 
 export const E_SIGN_FEE_PER_SIGN = 25;
 export const OPTIONAL_WITNESS_SIGN_FEE = 49;
-export const PHYSICAL_COURIER_CHARGE = 60;
+export const PHYSICAL_COURIER_CHARGE = 50;
 
 export interface DocumentPricingRule {
   id: string;
   title: string;
-  /** Drafting & service margin fee (varies per document complexity) */
+  /** Default / reference margin (legacy compatibility) */
   baseMargin: number;
   /** Default stamp paper denomination (₹10 or ₹100) */
   stampValue: number;
   /** Internal hidden signature count (never displayed directly in UI) */
-  signCount: 1 | 2;
-  /** Whether the optional "With Witness Sign (+₹49)" toggle is shown on pricing */
+  signCount: number;
+  /** Whether the optional "With Witness Sign" toggle is shown on pricing */
   witnessOptionEnabled: boolean;
   /** True for 1-party / unilateral documents */
   isUnilateral: boolean;
@@ -24,7 +24,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'used-electronics-gadget-sales-purchase': {
     id: 'used-electronics-gadget-sales-purchase',
     title: 'Used Electronics/Gadget Sales and Purchase Agreement',
-    baseMargin: 179,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -35,7 +35,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'rent-11-month': {
     id: 'rent-11-month',
     title: '11th Month Rent Agreement',
-    baseMargin: 199,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -44,7 +44,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'landlord-noc-business': {
     id: 'landlord-noc-business',
     title: 'Landlord NOC for Business',
-    baseMargin: 149,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -53,7 +53,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'landlord-noc-gst': {
     id: 'landlord-noc-gst',
     title: 'Landlord NOC for GST',
-    baseMargin: 149,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -64,7 +64,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'brand-sponsorship-promo': {
     id: 'brand-sponsorship-promo',
     title: 'Brand Sponsorship & Promotion Agreement',
-    baseMargin: 249,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -73,7 +73,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'influencer-collab-agreement': {
     id: 'influencer-collab-agreement',
     title: 'Influencer Collaboration Agreement',
-    baseMargin: 219,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -82,7 +82,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'content-rights-agreement': {
     id: 'content-rights-agreement',
     title: 'Content Rights Agreement',
-    baseMargin: 219,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -91,7 +91,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'copyright-transfer-agreement': {
     id: 'copyright-transfer-agreement',
     title: 'Copyright Transfer Agreement',
-    baseMargin: 249,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -100,7 +100,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'freelancer-client-contract': {
     id: 'freelancer-client-contract',
     title: 'Freelancer & Client Service Contract',
-    baseMargin: 199,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -109,7 +109,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'nda-agreement': {
     id: 'nda-agreement',
     title: 'Non-Disclosure Agreement (NDA)',
-    baseMargin: 199,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -118,7 +118,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'video-audio-release-form': {
     id: 'video-audio-release-form',
     title: 'Video/Audio Release Form',
-    baseMargin: 149,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -129,7 +129,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'proprietorship-declaration-deed': {
     id: 'proprietorship-declaration-deed',
     title: 'Proprietorship Declaration Deed',
-    baseMargin: 169,
+    baseMargin: 43,
     stampValue: 100,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -138,7 +138,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'founder-co-founder-agreement': {
     id: 'founder-co-founder-agreement',
     title: 'Founder and Co-Founder Agreement',
-    baseMargin: 399,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -147,7 +147,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'equipments-machinery-lease': {
     id: 'equipments-machinery-lease',
     title: 'Equipment & Machinery Lease Agreement',
-    baseMargin: 249,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -158,7 +158,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'vendor-supplier-agreement': {
     id: 'vendor-supplier-agreement',
     title: 'Vendor & Supplier Agreement',
-    baseMargin: 249,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -169,7 +169,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'name-change-affidavit': {
     id: 'name-change-affidavit',
     title: 'Name Change Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -178,7 +178,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'address-proof-affidavit': {
     id: 'address-proof-affidavit',
     title: 'Address Proof Correction Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -187,7 +187,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'dob-correction-affidavit': {
     id: 'dob-correction-affidavit',
     title: 'Date of Birth Correction Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -196,7 +196,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'loss-of-document-affidavit': {
     id: 'loss-of-document-affidavit',
     title: 'Loss of Document Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -207,7 +207,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'anti-ragging-affidavit': {
     id: 'anti-ragging-affidavit',
     title: 'Anti-Ragging Affidavit',
-    baseMargin: 129,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -216,7 +216,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'gap-year-affidavit': {
     id: 'gap-year-affidavit',
     title: 'Gap Year Affidavit',
-    baseMargin: 129,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -225,7 +225,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'income-affidavit': {
     id: 'income-affidavit',
     title: 'Income Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -234,7 +234,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'unemployment-affidavit': {
     id: 'unemployment-affidavit',
     title: 'Unemployment Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -243,7 +243,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'first-child-affidavit': {
     id: 'first-child-affidavit',
     title: 'First Child Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -252,7 +252,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'single-girl-child-affidavit': {
     id: 'single-girl-child-affidavit',
     title: 'Single Girl Child Affidavit',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -263,7 +263,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',
-    baseMargin: 149,
+    baseMargin: 25,
     stampValue: 10,
     signCount: 1,
     witnessOptionEnabled: false,
@@ -272,7 +272,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   'old-vehicle-sales-declaration': {
     id: 'old-vehicle-sales-declaration',
     title: 'Old Vehicle Sales and Purchase Declaration',
-    baseMargin: 169,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -354,7 +354,7 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
     return {
       id: 'affidavit-generic',
       title: docTitleOrId,
-      baseMargin: 149,
+      baseMargin: 25,
       stampValue: 10,
       signCount: 1,
       witnessOptionEnabled: false,
@@ -362,11 +362,11 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
     };
   }
 
-  // Fallback for bilateral commercial agreements (e.g. Software/IT or Job Work)
+  // Fallback for bilateral commercial agreements
   return {
     id: clean || 'agreement-generic',
     title: docTitleOrId,
-    baseMargin: 199,
+    baseMargin: 46,
     stampValue: 100,
     signCount: 2,
     witnessOptionEnabled: true,
@@ -374,19 +374,147 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
   };
 }
 
-export interface ComputedCheckoutPricing {
-  planId: CheckoutPlanId;
-  rule: DocumentPricingRule;
+/**
+ * Computes progressive drafting & service commission based on stamp paper value,
+ * execution mode (self-sign vs online e-sign), and hidden signature count.
+ * - ₹10 Stamp Paper: strictly ₹25 regardless of Self-Sign or Online E-Sign.
+ * - ₹100 Stamp Paper: ₹40 (Self-Sign), or ₹43 (1 sign) / ₹46 (2 signs) / ₹48 (3 signs) / ₹50 (4+ signs).
+ * - Between ₹10 & ₹100: smooth monotone ramp from ₹25 up to the ₹100 tier fee.
+ * - Between ₹100 & ₹1000: +₹1.20 per ₹10 stamp step (+0.12 per ₹1).
+ * - Above ₹1000: +₹1.00 per ₹10 up to ₹2000, tapering to +₹0.80 per ₹10 above ₹2000.
+ */
+export function calculateProgressiveCommission(params: {
+  stampValue: number;
+  isSelfSign: boolean;
+  signCount: number;
+}): number {
+  const stamp = Math.max(10, Math.round(params.stampValue));
+
+  const getOnlineTierAt100 = (signs: number): number => {
+    if (signs >= 4) return 50;
+    if (signs === 3) return 48;
+    if (signs === 2) return 46;
+    return 43;
+  };
+
+  const base100 = params.isSelfSign ? 40 : getOnlineTierAt100(params.signCount);
+
+  if (stamp <= 10) {
+    return 25;
+  }
+
+  if (stamp < 100) {
+    return Math.round(25 + ((stamp - 10) / 90) * (base100 - 25));
+  }
+
+  if (stamp === 100) {
+    return base100;
+  }
+
+  // Progressive escalation above ₹100
+  const tier100to1000 = Math.min(stamp - 100, 900) * 0.12;
+  const tier1000to2000 = stamp > 1000 ? Math.min(stamp - 1000, 1000) * 0.10 : 0;
+  const tierAbove2000 = stamp > 2000 ? (stamp - 2000) * 0.08 : 0;
+
+  return Math.round(base100 + tier100to1000 + tier1000to2000 + tierAbove2000);
+}
+
+/**
+ * Avoids flat round totals (numbers ending in 0 or 5, e.g., 40->39, 45->44, 140->139, 250->249)
+ * by applying a -₹1 charm pricing adjustment.
+ */
+export function applyCharmAdjustment(rawTotal: number): {
+  totalPayable: number;
+  charmDiscount: number;
+} {
+  if (rawTotal > 10 && rawTotal % 5 === 0) {
+    return {
+      totalPayable: rawTotal - 1,
+      charmDiscount: 1
+    };
+  }
+  return {
+    totalPayable: rawTotal,
+    charmDiscount: 0
+  };
+}
+
+/**
+ * Builds consistent MRP strikethrough pricing + Flat Discount metrics so itemized
+ * breakdown (Listed Service Fee + Stamp + E-Sign + Witness + Courier - Flat Discount)
+ * reconciles to the exact rupee with totalPayable.
+ */
+function buildPlanBreakdown(params: {
   baseMargin: number;
   stampValue: number;
   eSignFee: number;
   witnessFee: number;
   courierFee: number;
+}) {
+  const rawTotal =
+    params.baseMargin +
+    params.stampValue +
+    params.eSignFee +
+    params.witnessFee +
+    params.courierFee;
+
+  const { totalPayable, charmDiscount } = applyCharmAdjustment(rawTotal);
+
+  // Promotional MRP anchor cleanly rounded up to nearest ₹10 above ~1.4x rawTotal
+  const minMrp = Math.max(rawTotal + 45, Math.ceil((rawTotal * 1.42) / 10) * 10);
+  const mrpTotal = minMrp % 10 === 0 ? minMrp : Math.ceil(minMrp / 10) * 10;
+  const promoMarginOffset = mrpTotal - rawTotal;
+  const listedServiceFee = params.baseMargin + promoMarginOffset;
+  const flatDiscountAmount = mrpTotal - totalPayable;
+  const discountPercent = Math.round((flatDiscountAmount / mrpTotal) * 100);
+
+  return {
+    baseMargin: params.baseMargin,
+    listedServiceFee,
+    stampValue: params.stampValue,
+    eSignFee: params.eSignFee,
+    witnessFee: params.witnessFee,
+    courierFee: params.courierFee,
+    rawTotal,
+    charmDiscount,
+    mrpTotal,
+    flatDiscountAmount,
+    discountPercent,
+    totalPayable
+  };
+}
+
+export interface PlanPricingSummary {
+  totalPayable: number;
+  mrpTotal: number;
+  flatDiscountAmount: number;
+  discountPercent: number;
+}
+
+export interface ComputedCheckoutPricing {
+  planId: CheckoutPlanId;
+  rule: DocumentPricingRule;
+  baseMargin: number;
+  listedServiceFee: number;
+  stampValue: number;
+  eSignFee: number;
+  witnessFee: number;
+  courierFee: number;
+  rawTotal: number;
+  charmDiscount: number;
+  mrpTotal: number;
+  flatDiscountAmount: number;
+  discountPercent: number;
   totalPayable: number;
   planTotals: {
     self_sign: number;
     online_esign: number;
     online_plus_physical: number;
+  };
+  planSummaries: {
+    self_sign: PlanPricingSummary;
+    online_esign: PlanPricingSummary;
+    online_plus_physical: PlanPricingSummary;
   };
 }
 
@@ -399,37 +527,99 @@ export function calculateDocumentPricing(params: {
   const rule = getDocumentPricingRule(params.docTitleOrId);
   const stampValue =
     typeof params.stampOverride === 'number' && params.stampOverride > 0
-      ? params.stampOverride
+      ? Math.round(params.stampOverride)
       : rule.stampValue;
 
-  const baseMargin = rule.baseMargin;
+  const selfMargin = calculateProgressiveCommission({
+    stampValue,
+    isSelfSign: true,
+    signCount: rule.signCount
+  });
+  const onlineMargin = calculateProgressiveCommission({
+    stampValue,
+    isSelfSign: false,
+    signCount: rule.signCount
+  });
+
   const hiddenESignAmount = rule.signCount * E_SIGN_FEE_PER_SIGN;
-  const witnessFee =
+  // With Witness Sign costs +₹49 only on online / physical plans; ₹0 on Self-Sign draft format
+  const onlineWitnessFee =
     rule.witnessOptionEnabled && Boolean(params.withWitnessSign)
       ? OPTIONAL_WITNESS_SIGN_FEE
       : 0;
 
-  const planTotals = {
-    self_sign: baseMargin + stampValue + witnessFee,
-    online_esign: baseMargin + stampValue + hiddenESignAmount + witnessFee,
-    online_plus_physical:
-      baseMargin + stampValue + hiddenESignAmount + witnessFee + PHYSICAL_COURIER_CHARGE
+  const selfBreakdown = buildPlanBreakdown({
+    baseMargin: selfMargin,
+    stampValue,
+    eSignFee: 0,
+    witnessFee: 0,
+    courierFee: 0
+  });
+
+  const onlineBreakdown = buildPlanBreakdown({
+    baseMargin: onlineMargin,
+    stampValue,
+    eSignFee: hiddenESignAmount,
+    witnessFee: onlineWitnessFee,
+    courierFee: 0
+  });
+
+  const physicalBreakdown = buildPlanBreakdown({
+    baseMargin: onlineMargin,
+    stampValue,
+    eSignFee: hiddenESignAmount,
+    witnessFee: onlineWitnessFee,
+    courierFee: PHYSICAL_COURIER_CHARGE
+  });
+
+  const breakdownByPlan = {
+    self_sign: selfBreakdown,
+    online_esign: onlineBreakdown,
+    online_plus_physical: physicalBreakdown
   };
 
-  const eSignFee = params.planId === 'self_sign' ? 0 : hiddenESignAmount;
-  const courierFee = params.planId === 'online_plus_physical' ? PHYSICAL_COURIER_CHARGE : 0;
-  const totalPayable = planTotals[params.planId];
+  const active = breakdownByPlan[params.planId];
 
   return {
     planId: params.planId,
     rule,
-    baseMargin,
-    stampValue,
-    eSignFee,
-    witnessFee,
-    courierFee,
-    totalPayable,
-    planTotals
+    baseMargin: active.baseMargin,
+    listedServiceFee: active.listedServiceFee,
+    stampValue: active.stampValue,
+    eSignFee: active.eSignFee,
+    witnessFee: active.witnessFee,
+    courierFee: active.courierFee,
+    rawTotal: active.rawTotal,
+    charmDiscount: active.charmDiscount,
+    mrpTotal: active.mrpTotal,
+    flatDiscountAmount: active.flatDiscountAmount,
+    discountPercent: active.discountPercent,
+    totalPayable: active.totalPayable,
+    planTotals: {
+      self_sign: selfBreakdown.totalPayable,
+      online_esign: onlineBreakdown.totalPayable,
+      online_plus_physical: physicalBreakdown.totalPayable
+    },
+    planSummaries: {
+      self_sign: {
+        totalPayable: selfBreakdown.totalPayable,
+        mrpTotal: selfBreakdown.mrpTotal,
+        flatDiscountAmount: selfBreakdown.flatDiscountAmount,
+        discountPercent: selfBreakdown.discountPercent
+      },
+      online_esign: {
+        totalPayable: onlineBreakdown.totalPayable,
+        mrpTotal: onlineBreakdown.mrpTotal,
+        flatDiscountAmount: onlineBreakdown.flatDiscountAmount,
+        discountPercent: onlineBreakdown.discountPercent
+      },
+      online_plus_physical: {
+        totalPayable: physicalBreakdown.totalPayable,
+        mrpTotal: physicalBreakdown.mrpTotal,
+        flatDiscountAmount: physicalBreakdown.flatDiscountAmount,
+        discountPercent: physicalBreakdown.discountPercent
+      }
+    }
   };
 }
 

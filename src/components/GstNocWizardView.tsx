@@ -32,7 +32,11 @@ import {
   getPlanDisplayLabel,
   getPlanOrderDeliveryType
 } from '../data/pricingConfig';
-import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
+import {
+  CHECKOUT_PAGE_SPLIT_CLASS,
+  CheckoutPlansSection,
+  CheckoutBillBreakdown
+} from './CheckoutPlansSection';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -886,8 +890,14 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
           sectionTitle: withWitnessSign ? 'Witnesses, Plan & Fee Breakdown' : 'Plan Selection & Fee Breakdown',
           fields: [
             fieldEntry(
-              'With Witness Sign (+₹49 Optional)',
-              withWitnessSign ? 'Yes (+₹49)' : 'No',
+              selectedPlan === 'self_sign'
+                ? 'With Witness Sign (Self-Sign Draft)'
+                : 'With Witness Sign (+₹49 Optional)',
+              withWitnessSign
+                ? selectedPlan === 'self_sign'
+                  ? 'Yes (Included)'
+                  : 'Yes (+₹49)'
+                : 'No',
               false
             ),
             ...(withWitnessSign
@@ -2381,7 +2391,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
 
         {/* ================= PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & SUMMARY ================= */}
         {currentPage === '5' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="animate-fadeIn">
             <CheckoutPlansSection
               pricing={pricing}
               selectedPlan={selectedPlan}
@@ -2478,6 +2488,8 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               errorMessage={consentError}
             />
 
+            <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
+
             {/* Bill Breakdown & Disbursements */}
             <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
           </div>
@@ -2518,7 +2530,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting || !declarations.every(Boolean)}
-              className="px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md cursor-pointer transition-all inline-flex items-center gap-2 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed"
+              className="px-7 py-3 rounded-xl bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-sm shadow-md cursor-pointer transition-all inline-flex items-center gap-2 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <span>Submitting...</span>

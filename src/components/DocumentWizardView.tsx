@@ -34,7 +34,11 @@ import {
   getPlanDisplayLabel,
   getPlanOrderDeliveryType
 } from '../data/pricingConfig';
-import { CheckoutPlansSection, CheckoutBillBreakdown } from './CheckoutPlansSection';
+import {
+  CHECKOUT_PAGE_SPLIT_CLASS,
+  CheckoutPlansSection,
+  CheckoutBillBreakdown
+} from './CheckoutPlansSection';
 import {
   encryptFormDataAndSign,
   submitOrderInBackground,
@@ -3619,8 +3623,14 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ...(pricing.rule.witnessOptionEnabled
               ? [
                   fieldEntry(
-                    'With Witness Sign (+₹49 Optional)',
-                    withWitnessSign ? 'Yes (+₹49)' : 'No',
+                    selectedPlan === 'self_sign'
+                      ? 'With Witness Sign (Self-Sign Draft)'
+                      : 'With Witness Sign (+₹49 Optional)',
+                    withWitnessSign
+                      ? selectedPlan === 'self_sign'
+                        ? 'Yes (Included)'
+                        : 'Yes (+₹49)'
+                      : 'No',
                     false
                   )
                 ]
@@ -5164,73 +5174,84 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
         {/* ================= PAGE 5: WITNESSES, PLAN SELECTION & BILL BREAKDOWN ================= */}
         {currentPage === 5 && (
-          <form onSubmit={handleSubmit} className="space-y-6 animate-fadeIn">
+          <form onSubmit={handleSubmit} className="animate-fadeIn">
             {/* Proprietorship Declaration Deed ONLY: You shared a witness detail? (Yes / No) */}
             {isProprietorshipForm && (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                    Witness Detail Selection
-                  </span>
-                  <p className="text-xs sm:text-sm font-bold text-slate-900">
-                    You shared a witness detail? (Yes or No)
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(['No', 'Yes'] as const).map((choice) => (
-                      <label key={choice} className={optionCardClass(proprietorshipHasWitness === choice, 'p-3.5')}>
-                        <input
-                          type="radio"
-                          name="proprietorshipHasWitness"
-                          checked={proprietorshipHasWitness === choice}
-                          onChange={() => setProprietorshipHasWitness(choice)}
-                          className="sr-only"
-                        />
-                        <CircleIndicator checked={proprietorshipHasWitness === choice} />
-                        <span className="text-xs sm:text-sm font-bold text-black">{choice}</span>
-                      </label>
-                    ))}
+              <>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                      Witness Detail Selection
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-slate-900">
+                      You shared a witness detail? (Yes or No)
+                    </p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {(['No', 'Yes'] as const).map((choice) => (
+                        <label
+                          key={choice}
+                          className={optionCardClass(
+                            proprietorshipHasWitness === choice,
+                            'p-3.5',
+                            false,
+                            'green'
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="proprietorshipHasWitness"
+                            checked={proprietorshipHasWitness === choice}
+                            onChange={() => setProprietorshipHasWitness(choice)}
+                            className="sr-only"
+                          />
+                          <CircleIndicator checked={proprietorshipHasWitness === choice} accent="green" />
+                          <span className="text-xs sm:text-sm font-bold text-black">{choice}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                {proprietorshipHasWitness === 'Yes' && (
-                  <div className="space-y-4 pt-2 animate-fadeIn">
-                    <WitnessDetailsCard
-                      witnessNumber={1}
-                      name={w1Name}
-                      onNameChange={setW1Name}
-                      fatherName={w1FatherName}
-                      onFatherNameChange={setW1FatherName}
-                      profession={w1Profession}
-                      onProfessionChange={setW1Profession}
-                      email={w1Email}
-                      onEmailChange={setW1Email}
-                      isAbove18={w1Above18}
-                      onIsAbove18Change={setW1Above18}
-                      mobile={w1Mobile}
-                      onMobileChange={setW1Mobile}
-                      address={w1Address}
-                      onAddressChange={setW1Address}
-                    />
-                    <WitnessDetailsCard
-                      witnessNumber={2}
-                      name={w2Name}
-                      onNameChange={setW2Name}
-                      fatherName={w2FatherName}
-                      onFatherNameChange={setW2FatherName}
-                      profession={w2Profession}
-                      onProfessionChange={setW2Profession}
-                      email={w2Email}
-                      onEmailChange={setW2Email}
-                      isAbove18={w2Above18}
-                      onIsAbove18Change={setW2Above18}
-                      mobile={w2Mobile}
-                      onMobileChange={setW2Mobile}
-                      address={w2Address}
-                      onAddressChange={setW2Address}
-                    />
-                  </div>
-                )}
-              </div>
+                  {proprietorshipHasWitness === 'Yes' && (
+                    <div className="space-y-4 pt-2 animate-fadeIn">
+                      <WitnessDetailsCard
+                        witnessNumber={1}
+                        name={w1Name}
+                        onNameChange={setW1Name}
+                        fatherName={w1FatherName}
+                        onFatherNameChange={setW1FatherName}
+                        profession={w1Profession}
+                        onProfessionChange={setW1Profession}
+                        email={w1Email}
+                        onEmailChange={setW1Email}
+                        isAbove18={w1Above18}
+                        onIsAbove18Change={setW1Above18}
+                        mobile={w1Mobile}
+                        onMobileChange={setW1Mobile}
+                        address={w1Address}
+                        onAddressChange={setW1Address}
+                      />
+                      <WitnessDetailsCard
+                        witnessNumber={2}
+                        name={w2Name}
+                        onNameChange={setW2Name}
+                        fatherName={w2FatherName}
+                        onFatherNameChange={setW2FatherName}
+                        profession={w2Profession}
+                        onProfessionChange={setW2Profession}
+                        email={w2Email}
+                        onEmailChange={setW2Email}
+                        isAbove18={w2Above18}
+                        onIsAbove18Change={setW2Above18}
+                        mobile={w2Mobile}
+                        onMobileChange={setW2Mobile}
+                        address={w2Address}
+                        onAddressChange={setW2Address}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
+              </>
             )}
 
             {/* 3 Simple Checkout Plans + Optional With Witness Sign (+₹49) + Shipping Form */}
@@ -5362,11 +5383,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               errorMessage={consentError}
             />
 
+            <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
+
             {/* Bill Breakdown & Disbursements */}
             <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-between pt-5 mt-6 border-t border-slate-200">
               <button
                 type="button"
                 onClick={handlePrev}
@@ -5379,7 +5402,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || !declarations.every(Boolean)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#15803d] hover:bg-[#166534] active:bg-[#14532d] text-white font-bold text-xs sm:text-sm shadow-md disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer transition-all"
               >
                 {isSubmitting ? 'Submitting...' : 'I Agree & Submit'}
                 <CheckCircle2 className="w-4 h-4" />
