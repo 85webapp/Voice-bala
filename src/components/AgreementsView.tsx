@@ -1,9 +1,39 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronDown, ChevronRight, FileText, Search, Mic, MicOff, X } from 'lucide-react';
+import {
+  BadgeCheck,
+  ChevronDown,
+  FileText,
+  GraduationCap,
+  Search,
+  Sparkles,
+  Mic,
+  MicOff,
+  X
+} from 'lucide-react';
 import { MASTER_CATEGORIES, INITIAL_FRONT_DOCUMENTS } from '../data/documentsData';
 import { LegalDocument } from '../types';
 import { prefetchBatchVoices, prefetchServiceVoice } from '../services/googleVoiceGuidance';
 import { preloadDocumentWizard } from '../utils/wizardPreload';
+import { AshokaStambhIcon, CraneMachineryIcon, PhoneLaptopBikeIcon } from './CategoryIcons';
+
+const renderCategoryIcon = (iconName?: string) => {
+  switch (iconName) {
+    case 'PhoneLaptopBike':
+      return <PhoneLaptopBikeIcon className="w-5 h-5" />;
+    case 'BadgeCheck':
+      return <BadgeCheck className="w-4.5 h-4.5" />;
+    case 'GraduationCap':
+      return <GraduationCap className="w-4.5 h-4.5" />;
+    case 'Sparkles':
+      return <Sparkles className="w-4.5 h-4.5" />;
+    case 'AshokaStambh':
+      return <AshokaStambhIcon className="w-5 h-5" />;
+    case 'CraneMachinery':
+      return <CraneMachineryIcon className="w-5 h-5" />;
+    default:
+      return <FileText className="w-4.5 h-4.5" />;
+  }
+};
 
 interface AgreementsViewProps {
   onSelectDocument: (doc: LegalDocument) => void;
@@ -96,9 +126,9 @@ export const AgreementsView: React.FC<AgreementsViewProps> = ({ onSelectDocument
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-5 animate-fadeIn pb-24">
-      {/* Top Header: Simply "Agreements" */}
+      {/* Top Header: Simply "All Categories" */}
       <div className="mb-4">
-        <h1 className="text-2xl font-black text-black">Agreements</h1>
+        <h1 className="text-2xl font-black text-black">All Categories</h1>
       </div>
       {voiceError && <p role="alert" className="-mt-4 mb-4 text-xs text-amber-800">{voiceError}</p>}
 
@@ -159,13 +189,13 @@ export const AgreementsView: React.FC<AgreementsViewProps> = ({ onSelectDocument
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                    className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
                       isOpen
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-blue-50 text-blue-600'
+                        ? 'bg-[#1e40af] text-white shadow-xs'
+                        : 'bg-[#eff6ff] text-[#1e40af]'
                     }`}
                   >
-                    <FileText className="w-4 h-4" />
+                    {renderCategoryIcon(cat.iconName)}
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-black">{cat.name}</h2>
@@ -177,7 +207,7 @@ export const AgreementsView: React.FC<AgreementsViewProps> = ({ onSelectDocument
 
                 <div
                   className={`p-1 text-slate-400 transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-blue-600' : ''
+                    isOpen ? 'rotate-180 text-[#1e40af]' : ''
                   }`}
                 >
                   <ChevronDown className="w-5 h-5" />

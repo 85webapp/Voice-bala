@@ -9,6 +9,7 @@ import {
 } from '../data/pricingConfig';
 import { WhiteSelect } from './WhiteSelect';
 import { CheckoutBillBreakdown, CheckoutPlansSection } from './CheckoutPlansSection';
+import { LuckyDiscountPercent } from './TryYourLuckModal';
 
 interface PriceCalculatorViewProps {
   onSelectDocument: (doc: LegalDocument) => void;
@@ -25,6 +26,7 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
   const [customStampInput, setCustomStampInput] = useState<string>('');
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+  const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
 
   const selectedDoc = useMemo(
     () =>
@@ -52,9 +54,10 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
         docTitleOrId: selectedDoc?.title || selectedDocId,
         planId: selectedPlan,
         stampOverride: parsedCustomStamp,
-        withWitnessSign
+        withWitnessSign,
+        luckyDiscountPercent
       }),
-    [selectedDoc, selectedDocId, selectedPlan, parsedCustomStamp, withWitnessSign]
+    [selectedDoc, selectedDocId, selectedPlan, parsedCustomStamp, withWitnessSign, luckyDiscountPercent]
   );
 
   const documentOptions = useMemo(
@@ -79,7 +82,7 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
       <section className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] text-[#15803d] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-[#eff6ff] border border-blue-200 text-[#1e40af] flex items-center justify-center shrink-0">
               <Calculator className="w-4 h-4" />
             </span>
             <div>
@@ -91,8 +94,8 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-lg shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#15803d] bg-[#dcfce7] border border-[#bbf7d0] px-2.5 py-1 rounded-lg shrink-0">
+            <Sparkles className="w-3.5 h-3.5 text-[#15803d]" />
             Flat {pricing.discountPercent}% OFF Applied
           </span>
         </div>
@@ -114,7 +117,7 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
             </span>
             <span>
               Recommended Stamp:{' '}
-              <strong className="text-[#15803d] tabular-nums">₹{docRule.stampValue}</strong>
+              <strong className="text-[#1e40af] tabular-nums">₹{docRule.stampValue}</strong>
             </span>
           </div>
         </div>
@@ -130,7 +133,7 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
                 Choose a preset or enter custom stamp duty (₹10 to ₹1,00,000)
               </span>
             </div>
-            <span className="text-xl font-black text-[#15803d] tabular-nums shrink-0">
+            <span className="text-xl font-black text-[#1e40af] tabular-nums shrink-0">
               ₹{effectiveStampValue}
             </span>
           </div>
@@ -145,8 +148,8 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
                   onClick={() => setCustomStampInput(amount === docRule.stampValue ? '' : String(amount))}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer tabular-nums ${
                     isSelected
-                      ? 'bg-[#15803d] text-white border-[#15803d] shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#15803d] hover:text-[#15803d]'
+                      ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af] hover:text-[#1e40af]'
                   }`}
                 >
                   ₹{amount}
@@ -166,9 +169,9 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
                 step={10}
                 value={customStampInput}
                 onChange={(e) => setCustomStampInput(e.target.value)}
-                placeholder={`Enter custom stamp value (e.g. 2200)`}
+                placeholder="Enter custom stamp value (e.g. ₹1414)"
                 aria-label="Custom Stamp Paper Amount"
-                className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#15803d] tabular-nums"
+                className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e40af] tabular-nums"
               />
             </div>
 
@@ -185,7 +188,7 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
         </div>
       </section>
 
-      {/* Plans + Witness Sign Toggle (Same Checkout Architecture) */}
+      {/* Plans + Witness Sign Toggle */}
       <CheckoutPlansSection
         pricing={pricing}
         selectedPlan={selectedPlan}
@@ -195,14 +198,19 @@ export const PriceCalculatorView: React.FC<PriceCalculatorViewProps> = ({
         standaloneCards={true}
       />
 
-      {/* Exact Bill Breakdown */}
+      {/* Exact Bill Breakdown + Try Your Luck + Proceed CTA */}
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-6 space-y-4">
-        <CheckoutBillBreakdown pricing={pricing} stateName="All India E-Stamp" />
+        <CheckoutBillBreakdown
+          pricing={pricing}
+          stateName="All India E-Stamp"
+          luckyDiscountPercent={luckyDiscountPercent}
+          onWinLuckyDiscount={setLuckyDiscountPercent}
+        />
 
         {selectedDoc && (
           <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-slate-600">
-              <FileText className="w-4 h-4 text-[#15803d] shrink-0" />
+              <FileText className="w-4 h-4 text-[#1e40af] shrink-0" />
               <span>
                 Ready to draft <strong className="text-slate-900">{selectedDoc.title}</strong>?
               </span>

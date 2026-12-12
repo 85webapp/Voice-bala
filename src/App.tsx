@@ -1,10 +1,10 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
-import { ArrowRight, Calculator, FileText, Building2, ShieldCheck, FileCheck2, BellRing, Globe2, Landmark, Headphones, ListChecks } from 'lucide-react';
+import { ArrowRight, FileText, Building2, ShieldCheck, FileCheck2, BellRing, Globe2, Landmark, Headphones, ListChecks } from 'lucide-react';
+import { getServiceItemIcon } from './utils/serviceIcons';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import { SearchBar } from './components/SearchBar';
 import { DocumentRow } from './components/DocumentRow';
-import { PriceCalculatorView } from './components/PriceCalculatorView';
 import { PoliciesSection } from './components/PoliciesSection';
 import { PolicyPageView } from './components/PolicyPageView';
 import { CheckStepsView } from './components/CheckStepsView';
@@ -43,17 +43,16 @@ const RentLeaseWizardView = lazy(() => loadRentLeaseWizardModule().then((module)
 const CommercialNocWizardView = lazy(() => loadCommercialNocWizardModule().then((module) => ({ default: module.CommercialNocWizardView })));
 const GstNocWizardView = lazy(() => loadGstNocWizardModule().then((module) => ({ default: module.GstNocWizardView })));
 
-type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | 'notices' | 'website' | 'bank-loans' | 'pricing' | 'support';
+type HomeCategory = 'agreements' | 'registrations' | 'insurance' | 'filings' | 'notices' | 'website' | 'bank-loans' | 'support';
 
 const HOME_CATEGORIES: { id: HomeCategory; label: string; icon: typeof FileText }[] = [
-  { id: 'agreements', label: 'Agreements', icon: FileText },
+  { id: 'agreements', label: 'Forms', icon: FileText },
   { id: 'filings', label: 'Filings', icon: FileCheck2 },
   { id: 'insurance', label: 'Insurance', icon: ShieldCheck },
   { id: 'registrations', label: 'Registrations', icon: Building2 },
   { id: 'notices', label: 'Notices', icon: BellRing },
   { id: 'website', label: 'Website', icon: Globe2 },
   { id: 'bank-loans', label: 'Bank Loan', icon: Landmark },
-  { id: 'pricing', label: 'Pricing', icon: Calculator },
   { id: 'support', label: 'Call & Support', icon: Headphones }
 ];
 
@@ -65,7 +64,6 @@ const CATEGORY_TITLES: Record<HomeCategory, string> = {
   notices: 'Notice Handling & Compliance',
   website: 'Website & Digital Branding',
   'bank-loans': 'Bank Loan & Finance Files',
-  pricing: 'Price Calculator',
   support: '24/7 Dedicated Contact Support'
 };
 
@@ -243,9 +241,7 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (homeCategory === 'agreements') {
-        prefetchBatchVoices(filteredHomeDocs.slice(0, 11).map((d) => d.title));
-      } else if (homeCategory === 'pricing') {
-        // Price Calculator uses static pricing computation; no voice track prefetch needed
+        prefetchBatchVoices(filteredHomeDocs.slice(0, 14).map((d) => d.title));
       } else if (homeCategory === 'support') {
         prefetchServiceVoice('Call Support', true);
         prefetchServiceVoice('Check Steps', true);
@@ -377,7 +373,7 @@ export default function App() {
           />
         ) : activeTab === 'menu' ? (
           /* TAB 4: Menu */
-          <MenuView />
+          <MenuView onSelectDocument={openDocumentWizard} />
         ) : (
           /* TAB 1: Home */
           activeService ? (
@@ -470,9 +466,6 @@ export default function App() {
                     </div>
                   )}
                 </>
-              ) : homeCategory === 'pricing' ? (
-                /* Instant Document & Stamp Duty Price Calculator */
-                <PriceCalculatorView onSelectDocument={openDocumentWizard} />
               ) : homeCategory === 'support' ? (
                 /* Contact Support Section mirroring other categories */
                 <div className="space-y-3 mb-8">
@@ -499,15 +492,15 @@ export default function App() {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }
                     }}
-                    className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e40af]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 pr-3">
-                      <div className="shrink-0 w-10 h-10 rounded-lg bg-blue-50 group-hover:bg-blue-600 text-blue-600 group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                      <div className="shrink-0 w-10 h-10 rounded-lg bg-[#eff6ff] group-hover:bg-[#1e40af] text-[#1e40af] group-hover:text-white flex items-center justify-center transition-colors duration-200">
                         <Headphones className="w-5 h-5" />
                       </div>
 
                       <div className="flex flex-col text-left truncate">
-                        <span className="text-sm sm:text-base font-semibold text-black group-hover:text-blue-700 transition-colors truncate">
+                        <span className="text-sm sm:text-base font-semibold text-black group-hover:text-[#1e40af] transition-colors truncate">
                           24/7 Dedicated Support
                         </span>
                       </div>
@@ -553,15 +546,15 @@ export default function App() {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }
                     }}
-                    className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e40af]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 pr-3">
-                      <div className="shrink-0 w-10 h-10 rounded-lg bg-blue-50 group-hover:bg-blue-600 text-blue-600 group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                      <div className="shrink-0 w-10 h-10 rounded-lg bg-[#eff6ff] group-hover:bg-[#1e40af] text-[#1e40af] group-hover:text-white flex items-center justify-center transition-colors duration-200">
                         <ListChecks className="w-5 h-5" />
                       </div>
 
                       <div className="flex flex-col text-left truncate">
-                        <span className="text-sm sm:text-base font-semibold text-black group-hover:text-blue-700 transition-colors truncate">
+                        <span className="text-sm sm:text-base font-semibold text-black group-hover:text-[#1e40af] transition-colors truncate">
                           Check Steps
                         </span>
                       </div>
@@ -620,7 +613,7 @@ export default function App() {
                         </div>
                       ) : (
                         filteredServices.map((serviceName) => {
-                          const CategoryIcon = currentCat.icon;
+                          const ServiceIcon = getServiceItemIcon(serviceName, currentCat.icon);
                           return (
                             <div
                               key={serviceName}
@@ -640,15 +633,15 @@ export default function App() {
                                   setActiveService({ category: currentCat, title: serviceName });
                                 }
                               }}
-                              className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 mb-2.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                              className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 mb-2.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e40af]"
                             >
                               <div className="flex items-center gap-3.5 min-w-0 pr-3">
-                                <div className="shrink-0 w-10 h-10 rounded-lg bg-blue-50 group-hover:bg-blue-600 text-blue-600 group-hover:text-white flex items-center justify-center transition-colors duration-200">
-                                  <CategoryIcon className="w-5 h-5" />
+                                <div className="shrink-0 w-10 h-10 rounded-lg bg-[#eff6ff] group-hover:bg-[#1e40af] text-[#1e40af] group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                                  <ServiceIcon className="w-5 h-5" />
                                 </div>
 
                                 <div className="flex flex-col text-left truncate">
-                                  <span className="text-sm sm:text-base font-semibold text-black group-hover:text-blue-700 transition-colors truncate">
+                                  <span className="text-sm sm:text-base font-semibold text-black group-hover:text-[#1e40af] transition-colors truncate">
                                     {serviceName}
                                   </span>
                                   <span className="text-xs text-slate-400 font-normal truncate">
@@ -682,7 +675,7 @@ export default function App() {
               )}
 
               {/* Category-Specific Highlight Banner */}
-              {homeCategory !== 'pricing' && <CategoryBanner category={homeCategory} />}
+              <CategoryBanner category={homeCategory} />
 
               {/* Section with Divider line & "Terms & Policies" in center and black bullet links */}
               <PoliciesSection

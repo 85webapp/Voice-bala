@@ -266,8 +266,14 @@ export const DOCUMENT_CONFIGS: Record<string, DocumentFormConfig> = {
 
 export function getDocumentConfig(title: string): DocumentFormConfig {
   const clean = title.toLowerCase().trim();
-  if (clean.includes('used electronic') && clean.includes('sales and purchase')) {
+  if (
+    (clean.includes('used electronic') || clean.includes('used phone')) &&
+    (clean.includes('sales and purchase') || clean.includes('sales agreement'))
+  ) {
     return DOCUMENT_CONFIGS['used-electronics-gadget-sales-purchase'];
+  }
+  if (clean.includes('old bike') || clean.includes('old vehicle')) {
+    return DOCUMENT_CONFIGS['old-vehicle-sales-declaration'];
   }
   for (const key of Object.keys(DOCUMENT_CONFIGS)) {
     const config = DOCUMENT_CONFIGS[key];

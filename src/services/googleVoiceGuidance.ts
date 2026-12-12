@@ -495,6 +495,7 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
   {
     title: 'Used Electronics/Gadget Sales and Purchase Agreement',
     aliases: [
+      'Used Phone, Laptop and Gadgets Sales Agreement',
       'Used Electronic/Gadget Sales and Purchase Agreement',
       'Old Electronics and Gadget Sales and Purchase Agreement'
     ],
@@ -537,6 +538,7 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
   { title: 'Declaration Letter', slug: 'declaration-letter', bodyType: 'document' },
   {
     title: 'Old Vehicle Sales and Purchase Declaration',
+    aliases: ['Old Bike Sales and Purchase Declaration', 'Old Bike Purchase Declaration'],
     slug: 'old-vehicle-sales-declaration',
     bodyType: 'special_full'
   }

@@ -346,10 +346,10 @@ export function getDocumentIdRule(documentTitleOrId: string): DocumentIdRule {
   if (clean.includes('vendor') || clean.includes('supplier')) {
     return DOCUMENT_ID_RULES['vendor-supplier-agreement'];
   }
-  if (clean.includes('vehicle') || clean.includes('car sale')) {
+  if (clean.includes('vehicle') || clean.includes('bike') || clean.includes('car sale')) {
     return DOCUMENT_ID_RULES['old-vehicle-sales-declaration'];
   }
-  if (clean.includes('electronic') || clean.includes('gadget')) {
+  if (clean.includes('electronic') || clean.includes('gadget') || clean.includes('used phone')) {
     return DOCUMENT_ID_RULES['used-electronics-gadget-sales-purchase'];
   }
   if (clean.includes('unemployment')) {

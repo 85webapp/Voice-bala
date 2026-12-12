@@ -38,6 +38,8 @@ import {
   CheckoutPlansSection,
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
+import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   COMPANY_DESIGNATION_OPTIONS,
   ENTITY_AUTH_CONFIRM_LABEL,
@@ -358,6 +360,9 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   // Plan selection & optional witness sign
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+  const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
+  const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
+  const [upExecutionPlace, setUpExecutionPlace] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
@@ -395,9 +400,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         docTitleOrId: initialDoc.title || 'Landlord NOC for Business',
         planId: selectedPlan,
         stampOverride: activeStampValue,
-        withWitnessSign
+        withWitnessSign,
+        luckyDiscountPercent
       }),
-    [initialDoc.title, selectedPlan, activeStampValue, withWitnessSign]
+    [initialDoc.title, selectedPlan, activeStampValue, withWitnessSign, luckyDiscountPercent]
   );
 
   // Step Validation & Forward Navigation
@@ -585,6 +591,14 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
           landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners'
         );
         showToast(`Please tick "${copy.checkboxLabel}" before continuing.`, 'warning');
+        return;
+      }
+      if (!upCourtJurisdiction.trim()) {
+        showToast('Please select or enter Court Jurisdiction City / District (Uttar Pradesh).', 'warning');
+        return;
+      }
+      if (!upExecutionPlace.trim()) {
+        showToast('Please select or enter Place of Execution City / District (Uttar Pradesh).', 'warning');
         return;
       }
     }
@@ -1006,6 +1020,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               false,
               `Agreed & Confirmed: ${landlordCopy.checkboxLabel}`
             ),
+            fieldEntry('Court Jurisdiction State', 'Uttar Pradesh', false),
+            fieldEntry('Court Jurisdiction City / District', upCourtJurisdiction.trim(), false),
+            fieldEntry('Place of Execution State', 'Uttar Pradesh', false),
+            fieldEntry('Place of Execution City / District', upExecutionPlace.trim(), false),
             fieldEntry(
               'Custom Operational Conditions',
               customClauses.length > 0
@@ -1471,7 +1489,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 <label className="block text-xs font-bold text-slate-800">
                   Stamp Paper Value Selection <span className="text-red-500 font-bold">*</span>
                 </label>
-                <span className="text-[11px] font-bold text-blue-600">
+                <span className="text-[11px] font-bold text-[#1e40af]">
                   Recommended ₹{recommendedStamp} e-Stamp for Landlord NOC for Business
                 </span>
               </div>
@@ -1487,8 +1505,8 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                     }}
                     className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       stampValue === val
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                        ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                     }`}
                   >
                     ₹{val}
@@ -1499,8 +1517,8 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   onClick={() => setStampValue(-1)}
                   className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     stampValue === -1
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                      ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                   }`}
                 >
                   Custom
@@ -1511,10 +1529,12 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 <div className="mt-2.5">
                   <input
                     type="number"
+                    min={10}
+                    max={100000}
                     value={customStampValue}
                     onChange={(e) => setCustomStampValue(e.target.value)}
-                    placeholder={showExample ? "Enter custom stamp value in Rupees" : ""}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder={showExample ? "Enter custom stamp value (e.g. ₹1414)" : ""}
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e40af]"
                   />
                 </div>
               )}
@@ -2645,6 +2665,14 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               />
             </div>
 
+            <UpJurisdictionExecutionSection
+              startingTopicNumber={5}
+              courtJurisdictionCity={upCourtJurisdiction}
+              onCourtJurisdictionCityChange={setUpCourtJurisdiction}
+              placeOfExecutionCity={upExecutionPlace}
+              onPlaceOfExecutionCityChange={setUpExecutionPlace}
+            />
+
             {/* Custom Operational Clauses */}
             <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
               <div className="flex items-center justify-between">
@@ -2805,7 +2833,12 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
             <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
 
             {/* Bill Breakdown & Disbursements */}
-            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
+            <CheckoutBillBreakdown
+              pricing={pricing}
+              stateName={selectedState}
+              luckyDiscountPercent={luckyDiscountPercent}
+              onWinLuckyDiscount={setLuckyDiscountPercent}
+            />
 
             {/* Bottom Actions for Page 5 */}
             <div className="flex items-center justify-between pt-5 mt-6 border-t border-slate-200">

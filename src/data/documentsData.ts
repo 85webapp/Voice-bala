@@ -1,11 +1,11 @@
 import { DocumentCategory, LegalDocument } from '../types';
 
 export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
-  // 0. Used Electronics/Gadget Sales and Purchase Agreement (Always Topmost Standalone Category)
+  // 0. Used Phone, Laptop and Gadgets Sales Agreement (Always Topmost)
   {
     id: 'used-electronics-gadget-sales-purchase',
-    title: 'Used Electronics/Gadget Sales and Purchase Agreement',
-    category: 'Used Gadget Agreement',
+    title: 'Used Phone, Laptop and Gadgets Sales Agreement',
+    category: 'Phone, Laptop and Vehicle Deals',
     description: 'Pre-owned phone, laptop, tablet, camera, gaming console, or electronics sale agreement capturing IMEI/serial, condition, lock removal, payment, and warranty.',
     standardHours: 24,
     basePrice: 329,
@@ -278,9 +278,9 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
   },
   {
     id: 'old-vehicle-sales-declaration',
-    title: 'Old Vehicle Sales and Purchase Declaration',
-    category: 'Finance, HR & Vehicle',
-    description: 'Pre-owned vehicle sale & delivery declaration protecting seller and buyer on RTO handover date and time.',
+    title: 'Old Bike Sales and Purchase Declaration',
+    category: 'Phone, Laptop and Vehicle Deals',
+    description: 'Pre-owned bike & vehicle sale & delivery declaration protecting seller and buyer on RTO handover date and time.',
     standardHours: 24,
     basePrice: 319,
     requiredFields: ['Seller Name', 'Buyer Name', 'Vehicle Reg. No.', 'Handover Date & Time'],
@@ -288,48 +288,65 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
   }
 ];
 
-// Master Featured Documents on Home
+// Exact 14 Featured Documents on Home (Ordered 1 to 14)
 export const FEATURED_11_AGREEMENTS_ORDER = [
-  'Used Electronics/Gadget Sales and Purchase Agreement',
-  '11th Month Rent Agreement',
-  'Landlord NOC for Business',
-  'Brand Sponsorship & Promotion Agreement',
-  'Founder and Co-Founder Agreement',
+  'Used Phone, Laptop and Gadgets Sales Agreement',
+  'Loss of Document Affidavit',
   'Name Change Affidavit',
   'Address Proof Correction Affidavit',
   'Date of Birth Correction Affidavit',
-  'Loss of Document Affidavit',
-  'Old Vehicle Sales and Purchase Declaration',
+  'Gap Year Affidavit',
+  'Anti-Ragging Affidavit',
   'Income Affidavit',
-  'Unemployment Affidavit',
   'First Child Affidavit',
-  'Single Girl Child Affidavit'
+  'Single Girl Child Affidavit',
+  'Unemployment Affidavit',
+  'Landlord NOC for GST',
+  'Influencer Collaboration Agreement',
+  'Declaration Letter'
 ];
 
 export const MASTER_CATEGORIES: DocumentCategory[] = [
   {
-    id: 'used-electronics-gadget-sales-purchase',
-    name: 'Used Gadget Agreement',
-    iconName: 'Smartphone',
-    description: 'Used mobile, laptop, desktop, tablet, console, camera, and gadget sale & purchase agreements.',
+    id: 'phone-laptop-vehicle-deals',
+    name: 'Phone, Laptop and Vehicle Deals',
+    iconName: 'PhoneLaptopBike',
+    description: 'Used phone, laptop, gadgets, and old bike/vehicle sale & purchase contracts.',
     items: [
-      'Used Electronics/Gadget Sales and Purchase Agreement'
+      'Used Phone, Laptop and Gadgets Sales Agreement',
+      'Old Bike Sales and Purchase Declaration'
     ]
   },
   {
-    id: 'rent-property',
-    name: 'Rent & Property',
-    iconName: 'Building2',
-    description: 'Residential & commercial tenancy agreements and landlord consents.',
+    id: 'id-name-loss-affidavit',
+    name: 'ID, Name and Loss Document Affidavit',
+    iconName: 'BadgeCheck',
+    description: 'Sworn declarations for identity corrections, lost documents, and formal declaration letters.',
     items: [
-      '11th Month Rent Agreement',
-      'Landlord NOC for Business',
-      'Landlord NOC for GST'
+      'Name Change Affidavit',
+      'Address Proof Correction Affidavit',
+      'Date of Birth Correction Affidavit',
+      'Loss of Document Affidavit',
+      'Declaration Letter'
     ]
   },
   {
-    id: 'creators-freelancers',
-    name: 'Creators and Freelancers',
+    id: 'student-job-family-affidavit',
+    name: 'Student, Job and Family Affidavit',
+    iconName: 'GraduationCap',
+    description: 'Academic undertakings, income & unemployment affidavits, and family status declarations.',
+    items: [
+      'Gap Year Affidavit',
+      'Anti-Ragging Affidavit',
+      'Income Affidavit',
+      'Unemployment Affidavit',
+      'First Child Affidavit',
+      'Single Girl Child Affidavit'
+    ]
+  },
+  {
+    id: 'creators-media-freelance',
+    name: 'Creators, Media and Freelance',
     iconName: 'Sparkles',
     description: 'Digital creator contracts, influencer marketing, copyright transfer, and service contracts.',
     items: [
@@ -343,59 +360,26 @@ export const MASTER_CATEGORIES: DocumentCategory[] = [
     ]
   },
   {
-    id: 'business-partnerships',
-    name: 'Business and Partnerships',
-    iconName: 'Briefcase',
-    description: 'Founder covenants, proprietorship declarations, and machinery leases.',
+    id: 'business-gst-rent',
+    name: 'Business, GST and Rent',
+    iconName: 'AshokaStambh',
+    description: 'GST & business landlord NOCs, 11-month tenancy deeds, proprietorship & founder agreements.',
     items: [
+      'Landlord NOC for GST',
+      'Landlord NOC for Business',
+      '11th Month Rent Agreement',
       'Proprietorship Declaration Deed',
-      'Founder and Co-Founder Agreement',
+      'Founder and Co-Founder Agreement'
+    ]
+  },
+  {
+    id: 'vendor-machinery',
+    name: 'Vendor and Machinery',
+    iconName: 'CraneMachinery',
+    description: 'Commercial supplier contracts and heavy machinery/equipment lease deeds.',
+    items: [
+      'Vendor & Supplier Agreement',
       'Equipment & Machinery Lease Agreement'
-    ]
-  },
-  {
-    id: 'vendor-supplier-it',
-    name: 'Vendor, Supplier & IT',
-    iconName: 'Cpu',
-    description: 'Commercial procurement and supply chain contracts.',
-    items: [
-      'Vendor & Supplier Agreement'
-    ]
-  },
-  {
-    id: 'personal-affidavits',
-    name: 'Personal Affidavits',
-    iconName: 'FileCheck2',
-    description: 'Notarized sworn declarations for gazette notifications and identity corrections.',
-    items: [
-      'Name Change Affidavit',
-      'Address Proof Correction Affidavit',
-      'Date of Birth Correction Affidavit',
-      'Loss of Document Affidavit'
-    ]
-  },
-  {
-    id: 'education-job-gov',
-    name: 'Education, Job & Government',
-    iconName: 'GraduationCap',
-    description: 'Academic undertakings, career gap justifications, and statutory undertakings.',
-    items: [
-      'Anti-Ragging Affidavit',
-      'Gap Year Affidavit',
-      'Income Affidavit',
-      'Unemployment Affidavit',
-      'First Child Affidavit',
-      'Single Girl Child Affidavit'
-    ]
-  },
-  {
-    id: 'finance-hr-vehicle',
-    name: 'Finance, HR & Vehicle',
-    iconName: 'Car',
-    description: 'Declaration letters and vehicle sale transfer contracts.',
-    items: [
-      'Declaration Letter',
-      'Old Vehicle Sales and Purchase Declaration'
     ]
   }
 ];

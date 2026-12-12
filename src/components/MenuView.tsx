@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ArrowLeft,
+  Calculator,
   ChevronDown,
   ChevronRight,
   Phone,
@@ -9,13 +11,21 @@ import { ServiceCategory, SERVICE_CATEGORIES } from '../data/servicesData';
 import { ServiceFormView } from './ServiceFormView';
 import { GstRegistrationWizard } from './GstRegistrationWizard';
 import { UdyamRegistrationWizard } from './UdyamRegistrationWizard';
+import { PriceCalculatorView } from './PriceCalculatorView';
+import { LegalDocument } from '../types';
 import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
+import { getServiceItemIcon } from '../utils/serviceIcons';
 
-export const MenuView: React.FC = () => {
+interface MenuViewProps {
+  onSelectDocument?: (doc: LegalDocument) => void;
+}
+
+export const MenuView: React.FC<MenuViewProps> = ({ onSelectDocument }) => {
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<{ category: ServiceCategory; title: string } | null>(null);
   const [isSupportExpanded, setIsSupportExpanded] = useState<boolean>(false);
+  const [showPriceCalculator, setShowPriceCalculator] = useState<boolean>(false);
 
   useEffect(() => {
     return () => {
@@ -32,6 +42,35 @@ export const MenuView: React.FC = () => {
     stopServiceVoice();
     setSelectedService(null);
   };
+
+  if (showPriceCalculator) {
+    return (
+      <div className="w-full max-w-4xl mx-auto px-4 py-5 animate-fadeIn pb-24 font-['Plus_Jakarta_Sans',sans-serif]">
+        <button
+          type="button"
+          onClick={() => setShowPriceCalculator(false)}
+          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-[#1e40af] transition-colors py-1.5 px-3 rounded-lg hover:bg-slate-100 cursor-pointer mb-3"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Menu</span>
+        </button>
+
+        <div className="mb-4">
+          <h1 className="text-2xl font-black text-black">Price Calculator</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Calculate instant E-Stamp value, GST &amp; plan pricing for any document.
+          </p>
+        </div>
+
+        <PriceCalculatorView
+          onSelectDocument={(doc) => {
+            setShowPriceCalculator(false);
+            onSelectDocument?.(doc);
+          }}
+        />
+      </div>
+    );
+  }
 
   if (selectedService) {
     if (selectedService.title === 'GST Registration') {
@@ -52,10 +91,34 @@ export const MenuView: React.FC = () => {
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-5 animate-fadeIn pb-24 font-['Plus_Jakarta_Sans',sans-serif]">
       <div className="mb-4">
-        <h1 className="text-2xl font-black text-black">Services</h1>
+        <h1 className="text-2xl font-black text-black">Services &amp; Tools</h1>
       </div>
 
       <div className="space-y-3">
+        {/* Price Calculator Tool Entry */}
+        <section className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              stopServiceVoice();
+              setShowPriceCalculator(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-lg bg-[#eff6ff] text-[#1e40af] flex items-center justify-center shrink-0">
+                <Calculator className="w-5 h-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-slate-900">Price Calculator</span>
+                <span className="block text-xs text-slate-500">All Docs</span>
+              </span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-slate-500" />
+          </button>
+        </section>
+
         {SERVICE_CATEGORIES.map((category) => {
           const Icon = category.icon;
           const isExpanded = expandedCategory === category.id;
@@ -68,7 +131,7 @@ export const MenuView: React.FC = () => {
                 className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
               >
                 <span className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <span className="w-10 h-10 rounded-lg bg-[#eff6ff] text-[#1e40af] flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                   </span>
                   <span>
@@ -80,17 +143,25 @@ export const MenuView: React.FC = () => {
               </button>
               {isExpanded && (
                 <div className="border-t border-slate-200 divide-y divide-slate-100">
-                  {category.services.map((service) => (
-                    <button
-                      key={service}
-                      type="button"
-                      onClick={() => openService(category, service)}
-                      className="w-full px-4 py-3 flex items-center justify-between text-left text-sm text-slate-800 hover:bg-blue-50 cursor-pointer"
-                    >
-                      <span>{service}</span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                    </button>
-                  ))}
+                  {category.services.map((service) => {
+                    const ServiceIcon = getServiceItemIcon(service, Icon);
+                    return (
+                      <button
+                        key={service}
+                        type="button"
+                        onClick={() => openService(category, service)}
+                        className="w-full px-4 py-3 flex items-center justify-between text-left text-sm text-slate-800 hover:bg-blue-50/50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-md bg-[#eff6ff] text-[#1e40af] flex items-center justify-center shrink-0">
+                            <ServiceIcon className="w-4 h-4" />
+                          </span>
+                          <span>{service}</span>
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -98,7 +169,7 @@ export const MenuView: React.FC = () => {
         })}
 
         {/* Call & Support Card at the bottom of the list */}
-        <section className="bg-white border-2 border-blue-500/30 rounded-xl shadow-xs overflow-hidden">
+        <section className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
           <button
             type="button"
             aria-expanded={isSupportExpanded}
@@ -111,15 +182,15 @@ export const MenuView: React.FC = () => {
                 stopServiceVoice();
               }
             }}
-            className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-blue-50/30 cursor-pointer transition-colors"
+            className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer transition-colors"
           >
             <span className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-lg bg-[#eff6ff] text-[#1e40af] flex items-center justify-center shrink-0">
                 <Phone className="w-5 h-5" />
               </span>
               <span>
                 <span className="block text-sm font-bold text-slate-900">Call &amp; Support</span>
-                <span className="block text-xs text-blue-600 font-semibold">24/7 Contact Support</span>
+                <span className="block text-xs text-slate-500">24/7 Contact Support</span>
               </span>
             </span>
             {isSupportExpanded ? <ChevronDown className="w-5 h-5 text-slate-500" /> : <ChevronRight className="w-5 h-5 text-slate-500" />}
@@ -129,7 +200,7 @@ export const MenuView: React.FC = () => {
             <div className="border-t border-sky-200 p-4 bg-sky-50/70 space-y-3">
               <div className="bg-gradient-to-br from-white to-sky-50/80 border border-sky-200 rounded-xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Dedicated Legal Representative</span>
+                  <span className="text-xs font-bold text-[#1e40af] uppercase tracking-wider">Dedicated Legal Representative</span>
                   <div className="flex items-center gap-2">
                     <VoiceGuidanceButton serviceTitle="Call Support" activeColor="blue" />
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -147,7 +218,7 @@ export const MenuView: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="rounded-lg bg-sky-100/80 border border-sky-200 px-2.5 py-1.5 flex items-center justify-between gap-1.5">
                     <span className="text-[11px] font-bold text-sky-900">Response Rate</span>
-                    <span className="text-xs font-black text-blue-700">99.97%</span>
+                    <span className="text-xs font-black text-[#1e40af]">99.97%</span>
                   </div>
                   <div className="rounded-lg bg-sky-100/80 border border-sky-200 px-2.5 py-1.5 flex items-center justify-between gap-1.5">
                     <span className="text-[11px] font-bold text-sky-900">Solve problems</span>

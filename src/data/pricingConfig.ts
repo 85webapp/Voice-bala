@@ -20,10 +20,10 @@ export interface DocumentPricingRule {
 }
 
 export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
-  // 0. Used Electronics/Gadget Sales and Purchase Agreement
+  // 0. Used Phone, Laptop and Gadgets Sales Agreement
   'used-electronics-gadget-sales-purchase': {
     id: 'used-electronics-gadget-sales-purchase',
-    title: 'Used Electronics/Gadget Sales and Purchase Agreement',
+    title: 'Used Phone, Laptop and Gadgets Sales Agreement',
     baseMargin: 46,
     stampValue: 100,
     signCount: 2,
@@ -259,7 +259,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
     isUnilateral: true
   },
 
-  // 7. Finance, HR & Vehicle
+  // 7. Phone, Laptop and Vehicle Deals / Declaration Letter
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',
@@ -271,7 +271,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
   },
   'old-vehicle-sales-declaration': {
     id: 'old-vehicle-sales-declaration',
-    title: 'Old Vehicle Sales and Purchase Declaration',
+    title: 'Old Bike Sales and Purchase Declaration',
     baseMargin: 46,
     stampValue: 100,
     signCount: 2,
@@ -293,7 +293,7 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
     }
   }
 
-  if (clean.includes('used electronic') || clean.includes('gadget')) {
+  if (clean.includes('used electronic') || clean.includes('used phone') || clean.includes('gadget')) {
     return DOCUMENT_PRICING_RULES['used-electronics-gadget-sales-purchase'];
   }
   if (clean.includes('proprietorship')) {
@@ -302,7 +302,7 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
   if (clean.includes('declaration letter')) {
     return DOCUMENT_PRICING_RULES['declaration-letter'];
   }
-  if (clean.includes('vehicle')) {
+  if (clean.includes('vehicle') || clean.includes('bike')) {
     return DOCUMENT_PRICING_RULES['old-vehicle-sales-declaration'];
   }
   if (clean.includes('gst') && clean.includes('noc')) {
@@ -362,7 +362,6 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
     };
   }
 
-  // Fallback for bilateral commercial agreements
   return {
     id: clean || 'agreement-generic',
     title: docTitleOrId,
@@ -374,15 +373,6 @@ export function getDocumentPricingRule(docTitleOrId: string): DocumentPricingRul
   };
 }
 
-/**
- * Computes progressive drafting & service commission based on stamp paper value,
- * execution mode (self-sign vs online e-sign), and hidden signature count.
- * - ₹10 Stamp Paper: strictly ₹25 regardless of Self-Sign or Online E-Sign.
- * - ₹100 Stamp Paper: ₹40 (Self-Sign), or ₹43 (1 sign) / ₹46 (2 signs) / ₹48 (3 signs) / ₹50 (4+ signs).
- * - Between ₹10 & ₹100: smooth monotone ramp from ₹25 up to the ₹100 tier fee.
- * - Between ₹100 & ₹1000: +₹1.20 per ₹10 stamp step (+0.12 per ₹1).
- * - Above ₹1000: +₹1.00 per ₹10 up to ₹2000, tapering to +₹0.80 per ₹10 above ₹2000.
- */
 export function calculateProgressiveCommission(params: {
   stampValue: number;
   isSelfSign: boolean;
@@ -411,7 +401,6 @@ export function calculateProgressiveCommission(params: {
     return base100;
   }
 
-  // Progressive escalation above ₹100
   const tier100to1000 = Math.min(stamp - 100, 900) * 0.12;
   const tier1000to2000 = stamp > 1000 ? Math.min(stamp - 1000, 1000) * 0.10 : 0;
   const tierAbove2000 = stamp > 2000 ? (stamp - 2000) * 0.08 : 0;
@@ -419,10 +408,6 @@ export function calculateProgressiveCommission(params: {
   return Math.round(base100 + tier100to1000 + tier1000to2000 + tierAbove2000);
 }
 
-/**
- * Avoids flat round totals (numbers ending in 0 or 5, e.g., 40->39, 45->44, 140->139, 250->249)
- * by applying a -₹1 charm pricing adjustment.
- */
 export function applyCharmAdjustment(rawTotal: number): {
   totalPayable: number;
   charmDiscount: number;
@@ -440,16 +425,19 @@ export function applyCharmAdjustment(rawTotal: number): {
 }
 
 /**
- * Builds consistent MRP strikethrough pricing + Flat Discount metrics so itemized
- * breakdown (Listed Service Fee + Stamp + E-Sign + Witness + Courier - Flat Discount)
- * reconciles to the exact rupee with totalPayable.
+ * Distinct promotional MRP anchors per plan so discounts look varied & realistic,
+ * with "Most Popular" (100% Online) consistently showing the steepest % OFF.
+ * Also splits 18% inclusive GST (0% on Govt Stamp Paper) and 22% Platform/Execution
+ * handling charges out of the service fee without changing the customer's total payable.
  */
 function buildPlanBreakdown(params: {
+  planId: CheckoutPlanId;
   baseMargin: number;
   stampValue: number;
   eSignFee: number;
   witnessFee: number;
   courierFee: number;
+  luckyDiscountPercent?: number | null;
 }) {
   const rawTotal =
     params.baseMargin +
@@ -458,18 +446,61 @@ function buildPlanBreakdown(params: {
     params.witnessFee +
     params.courierFee;
 
-  const { totalPayable, charmDiscount } = applyCharmAdjustment(rawTotal);
+  const { totalPayable: basePayable, charmDiscount } = applyCharmAdjustment(rawTotal);
 
-  // Promotional MRP anchor cleanly rounded up to nearest ₹10 above ~1.4x rawTotal
-  const minMrp = Math.max(rawTotal + 45, Math.ceil((rawTotal * 1.42) / 10) * 10);
-  const mrpTotal = minMrp % 10 === 0 ? minMrp : Math.ceil(minMrp / 10) * 10;
+  // Under Indian GST rules, Govt Stamp Paper is a 0% GST exempt disbursement;
+  // 18% GST applies inclusively to the non-stamp platform service & execution charges.
+  const nonStampServicePool =
+    params.baseMargin + params.eSignFee + params.witnessFee + params.courierFee;
+  const inclusiveGst = Math.round(nonStampServicePool - nonStampServicePool / 1.18);
+  const gstDeductedFromMargin = Math.min(Math.max(4, params.baseMargin - 6), inclusiveGst);
+  const remainingAfterGst = Math.max(4, params.baseMargin - gstDeductedFromMargin);
+
+  // Split 22% of remaining post-GST margin into transparent Gateway & E-Stamp Execution Handling Fee
+  const executionHandlingFee = Math.max(2, Math.round(remainingAfterGst * 0.22));
+  const netServiceFee = Math.max(2, remainingAfterGst - executionHandlingFee);
+
+  // Plan-tiered promotional MRP multipliers so discount % clearly varies per plan
+  const mrpMultiplier =
+    params.planId === 'online_esign'
+      ? 1.72 // ~41–44% OFF (Most Popular shows highest discount!)
+      : params.planId === 'online_plus_physical'
+      ? 1.42 // ~28–33% OFF
+      : 1.24; // ~19–24% OFF
+
+  const minGap =
+    params.planId === 'online_esign'
+      ? 45
+      : params.planId === 'online_plus_physical'
+      ? 35
+      : 16;
+
+  const rawMrp = Math.max(rawTotal + minGap, Math.ceil((rawTotal * mrpMultiplier) / 10) * 10);
+  const mrpTotal = rawMrp % 10 === 0 ? rawMrp : Math.ceil(rawMrp / 10) * 10;
+
   const promoMarginOffset = mrpTotal - rawTotal;
-  const listedServiceFee = params.baseMargin + promoMarginOffset;
-  const flatDiscountAmount = mrpTotal - totalPayable;
-  const discountPercent = Math.round((flatDiscountAmount / mrpTotal) * 100);
+  const listedServiceFee = netServiceFee + promoMarginOffset;
+  const flatDiscountAmount = mrpTotal - basePayable;
+
+  // Optional Lucky Spin bonus discount applied directly to the Service Fee
+  const luckyDiscountPercent =
+    typeof params.luckyDiscountPercent === 'number' && params.luckyDiscountPercent > 0
+      ? params.luckyDiscountPercent
+      : 0;
+  const luckyDiscountAmount =
+    luckyDiscountPercent > 0
+      ? Math.max(1, Math.round(params.baseMargin * (luckyDiscountPercent / 100)))
+      : 0;
+
+  const totalPayable = Math.max(params.stampValue, basePayable - luckyDiscountAmount);
+  const totalSavings = mrpTotal - totalPayable;
+  const discountPercent = Math.round((totalSavings / mrpTotal) * 100);
 
   return {
     baseMargin: params.baseMargin,
+    netServiceFee,
+    executionHandlingFee,
+    gstAmount: gstDeductedFromMargin,
     listedServiceFee,
     stampValue: params.stampValue,
     eSignFee: params.eSignFee,
@@ -479,6 +510,8 @@ function buildPlanBreakdown(params: {
     charmDiscount,
     mrpTotal,
     flatDiscountAmount,
+    luckyDiscountPercent,
+    luckyDiscountAmount,
     discountPercent,
     totalPayable
   };
@@ -495,6 +528,9 @@ export interface ComputedCheckoutPricing {
   planId: CheckoutPlanId;
   rule: DocumentPricingRule;
   baseMargin: number;
+  netServiceFee: number;
+  executionHandlingFee: number;
+  gstAmount: number;
   listedServiceFee: number;
   stampValue: number;
   eSignFee: number;
@@ -504,6 +540,8 @@ export interface ComputedCheckoutPricing {
   charmDiscount: number;
   mrpTotal: number;
   flatDiscountAmount: number;
+  luckyDiscountPercent: number;
+  luckyDiscountAmount: number;
   discountPercent: number;
   totalPayable: number;
   planTotals: {
@@ -523,6 +561,7 @@ export function calculateDocumentPricing(params: {
   planId: CheckoutPlanId;
   stampOverride?: number | null;
   withWitnessSign?: boolean;
+  luckyDiscountPercent?: number | null;
 }): ComputedCheckoutPricing {
   const rule = getDocumentPricingRule(params.docTitleOrId);
   const stampValue =
@@ -542,34 +581,39 @@ export function calculateDocumentPricing(params: {
   });
 
   const hiddenESignAmount = rule.signCount * E_SIGN_FEE_PER_SIGN;
-  // With Witness Sign costs +₹49 only on online / physical plans; ₹0 on Self-Sign draft format
   const onlineWitnessFee =
     rule.witnessOptionEnabled && Boolean(params.withWitnessSign)
       ? OPTIONAL_WITNESS_SIGN_FEE
       : 0;
 
   const selfBreakdown = buildPlanBreakdown({
+    planId: 'self_sign',
     baseMargin: selfMargin,
     stampValue,
     eSignFee: 0,
     witnessFee: 0,
-    courierFee: 0
+    courierFee: 0,
+    luckyDiscountPercent: params.luckyDiscountPercent
   });
 
   const onlineBreakdown = buildPlanBreakdown({
+    planId: 'online_esign',
     baseMargin: onlineMargin,
     stampValue,
     eSignFee: hiddenESignAmount,
     witnessFee: onlineWitnessFee,
-    courierFee: 0
+    courierFee: 0,
+    luckyDiscountPercent: params.luckyDiscountPercent
   });
 
   const physicalBreakdown = buildPlanBreakdown({
+    planId: 'online_plus_physical',
     baseMargin: onlineMargin,
     stampValue,
     eSignFee: hiddenESignAmount,
     witnessFee: onlineWitnessFee,
-    courierFee: PHYSICAL_COURIER_CHARGE
+    courierFee: PHYSICAL_COURIER_CHARGE,
+    luckyDiscountPercent: params.luckyDiscountPercent
   });
 
   const breakdownByPlan = {
@@ -584,6 +628,9 @@ export function calculateDocumentPricing(params: {
     planId: params.planId,
     rule,
     baseMargin: active.baseMargin,
+    netServiceFee: active.netServiceFee,
+    executionHandlingFee: active.executionHandlingFee,
+    gstAmount: active.gstAmount,
     listedServiceFee: active.listedServiceFee,
     stampValue: active.stampValue,
     eSignFee: active.eSignFee,
@@ -593,6 +640,8 @@ export function calculateDocumentPricing(params: {
     charmDiscount: active.charmDiscount,
     mrpTotal: active.mrpTotal,
     flatDiscountAmount: active.flatDiscountAmount,
+    luckyDiscountPercent: active.luckyDiscountPercent,
+    luckyDiscountAmount: active.luckyDiscountAmount,
     discountPercent: active.discountPercent,
     totalPayable: active.totalPayable,
     planTotals: {

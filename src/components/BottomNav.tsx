@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, LayoutDashboard, FileText, Menu } from 'lucide-react';
+import { Home, LayoutDashboard, LayoutGrid, Menu } from 'lucide-react';
 import { useDisplayLanguage } from '../hooks/useDisplayLanguage';
 
 export type TabType = 'home' | 'dashboard' | 'agreements' | 'menu';
@@ -14,7 +14,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   const tabs = [
     { id: 'home' as TabType, label: 'Home', icon: Home },
     { id: 'dashboard' as TabType, label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'agreements' as TabType, label: 'Agreements', icon: FileText },
+    { id: 'agreements' as TabType, label: 'Categories', icon: LayoutGrid },
     { id: 'menu' as TabType, label: 'Menu', icon: Menu }
   ];
 
@@ -31,7 +31,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
               type="button"
               onClick={() => onChangeTab(tab.id)}
               className={`flex-1 flex flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-colors cursor-pointer select-none min-h-[48px] ${
-                isActive ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                isActive ? 'text-[#1e40af] font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
               }`}
             >
               <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110' : ''}`} />

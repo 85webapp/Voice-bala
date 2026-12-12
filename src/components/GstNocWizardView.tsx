@@ -37,6 +37,8 @@ import {
   CheckoutPlansSection,
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
+import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   AgreementValiditySection,
   AgreementValidityValue,
@@ -307,6 +309,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
   const [witness2AddressDetails, setWitness2AddressDetails] = useState<AddressData | null>(null);
   const [witness2Mobile, setWitness2Mobile] = useState('');
 
+  const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
+  const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
+  const [upExecutionPlace, setUpExecutionPlace] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
@@ -356,9 +361,10 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         docTitleOrId: initialDoc.title || 'Landlord NOC for GST',
         planId: selectedPlan,
         stampOverride: activeStampValue,
-        withWitnessSign
+        withWitnessSign,
+        luckyDiscountPercent
       }),
-    [initialDoc.title, selectedPlan, activeStampValue, withWitnessSign]
+    [initialDoc.title, selectedPlan, activeStampValue, withWitnessSign, luckyDiscountPercent]
   );
 
   // Page Navigation Validation
@@ -519,6 +525,14 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
           ownershipStatus === 'Authorized Director / Partner / Trustee'
         );
         showToast(`Please tick "${copy.checkboxLabel}" before continuing.`, 'warning');
+        return;
+      }
+      if (!upCourtJurisdiction.trim()) {
+        showToast('Please select or enter Court Jurisdiction City / District (Uttar Pradesh).', 'warning');
+        return;
+      }
+      if (!upExecutionPlace.trim()) {
+        showToast('Please select or enter Place of Execution City / District (Uttar Pradesh).', 'warning');
         return;
       }
     }
@@ -876,6 +890,10 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               false,
               `Agreed & Confirmed: ${landlordCopy.checkboxLabel}`
             ),
+            fieldEntry('Court Jurisdiction State', 'Uttar Pradesh', false),
+            fieldEntry('Court Jurisdiction City / District', upCourtJurisdiction.trim(), false),
+            fieldEntry('Place of Execution State', 'Uttar Pradesh', false),
+            fieldEntry('Place of Execution City / District', upExecutionPlace.trim(), false),
             fieldEntry(
               'Custom Operational Clauses',
               customGstClauses.length > 0
@@ -1304,7 +1322,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                 <label className="block text-xs font-bold text-slate-800">
                   Stamp Paper Value Selection <span className="text-red-500 font-bold">*</span>
                 </label>
-                <span className="text-[11px] font-bold text-blue-600">
+                <span className="text-[11px] font-bold text-[#1e40af]">
                   Recommended ₹{recommendedStamp} e-Stamp for Landlord NOC for GST
                 </span>
               </div>
@@ -1320,8 +1338,8 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     }}
                     className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       stampValue === val
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                        ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                     }`}
                   >
                     ₹{val}
@@ -1332,8 +1350,8 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                   onClick={() => setStampValue(-1)}
                   className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     stampValue === -1
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                      ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                   }`}
                 >
                   Custom
@@ -1344,10 +1362,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                 <div className="mt-2.5">
                   <input
                     type="number"
+                    min={10}
+                    max={100000}
                     value={customStampValue}
                     onChange={(e) => setCustomStampValue(e.target.value)}
-                    placeholder={showExample ? "Enter custom stamp value in Rupees" : ""}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder={showExample ? "Enter custom stamp value (e.g. ₹1414)" : ""}
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e40af]"
                   />
                 </div>
               )}
@@ -2332,6 +2352,14 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               />
             </div>
 
+            <UpJurisdictionExecutionSection
+              startingTopicNumber={4}
+              courtJurisdictionCity={upCourtJurisdiction}
+              onCourtJurisdictionCityChange={setUpCourtJurisdiction}
+              placeOfExecutionCity={upExecutionPlace}
+              onPlaceOfExecutionCityChange={setUpExecutionPlace}
+            />
+
             {/* Custom Clauses */}
             <div className={TOPIC_DIVIDER_CLASS}>
               <div className="flex items-center justify-between mb-2">
@@ -2491,7 +2519,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
             <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
 
             {/* Bill Breakdown & Disbursements */}
-            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
+            <CheckoutBillBreakdown
+              pricing={pricing}
+              stateName={selectedState}
+              luckyDiscountPercent={luckyDiscountPercent}
+              onWinLuckyDiscount={setLuckyDiscountPercent}
+            />
           </div>
         )}
 

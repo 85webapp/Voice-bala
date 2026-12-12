@@ -42,6 +42,8 @@ import {
   CheckoutPlansSection,
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
+import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   COMPANY_SUBTYPE_OPTIONS,
   COMPANY_DESIGNATION_OPTIONS,
@@ -486,6 +488,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+  const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
+  const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
+  const [upExecutionPlace, setUpExecutionPlace] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingAddressDetails, setShippingAddressDetails] = useState<AddressData | null>(null);
   const [shippingPincode, setShippingPincode] = useState('');
@@ -528,9 +533,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         docTitleOrId: '11th Month Rent Agreement',
         planId: selectedPlan,
         stampOverride: effectiveStamp,
-        withWitnessSign
+        withWitnessSign,
+        luckyDiscountPercent
       }),
-    [selectedPlan, effectiveStamp, withWitnessSign]
+    [selectedPlan, effectiveStamp, withWitnessSign, luckyDiscountPercent]
   );
 
   // Validation
@@ -705,6 +711,14 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
           landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
         );
         showToast(`Please tick "${copy.checkboxLabel}" before continuing.`, 'warning');
+        return;
+      }
+      if (!upCourtJurisdiction.trim()) {
+        showToast('Please select or enter Court Jurisdiction City / District (Uttar Pradesh).', 'warning');
+        return;
+      }
+      if (!upExecutionPlace.trim()) {
+        showToast('Please select or enter Place of Execution City / District (Uttar Pradesh).', 'warning');
         return;
       }
     }
@@ -1206,6 +1220,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               false,
               `Agreed & Confirmed: ${landlordCopy.checkboxLabel}`
             ),
+            fieldEntry('Court Jurisdiction State', 'Uttar Pradesh', false),
+            fieldEntry('Court Jurisdiction City / District', upCourtJurisdiction.trim(), false),
+            fieldEntry('Place of Execution State', 'Uttar Pradesh', false),
+            fieldEntry('Place of Execution City / District', upExecutionPlace.trim(), false),
             fieldEntry(
               'Custom Clauses Injector',
               customClauses.length > 0
@@ -1679,7 +1697,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 <label className="block text-xs font-bold text-slate-800">
                   Stamp Paper Value Selection <span className="text-red-500 font-bold">*</span>
                 </label>
-                <span className="text-[11px] font-bold text-blue-600">
+                <span className="text-[11px] font-bold text-[#1e40af]">
                   Recommended ₹{recommendedMinStamp} e-Stamp for {initialDoc.title}
                 </span>
               </div>
@@ -1696,8 +1714,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     }}
                     className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       stampValue === val
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                        ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                     }`}
                   >
                     ₹{val}
@@ -1708,8 +1726,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   onClick={() => setStampValue(-1)}
                   className={`shrink-0 min-w-[70px] sm:min-w-0 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     stampValue === -1
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                      ? 'bg-[#1e40af] text-white border-[#1e40af] shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
                   }`}
                 >
                   Custom
@@ -1720,10 +1738,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 <div className="mt-2.5">
                   <input
                     type="number"
+                    min={10}
+                    max={100000}
                     value={customStampValue}
                     onChange={(e) => setCustomStampValue(e.target.value)}
-                    placeholder={getPlaceholder("Enter custom stamp value in Rupees")}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder={getPlaceholder("Enter custom stamp value (e.g. ₹1414)")}
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e40af]"
                   />
                 </div>
               )}
@@ -3685,6 +3705,14 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               />
             </div>
 
+            <UpJurisdictionExecutionSection
+              startingTopicNumber={docCategory === 'commercial' ? 7 : 6}
+              courtJurisdictionCity={upCourtJurisdiction}
+              onCourtJurisdictionCityChange={setUpCourtJurisdiction}
+              placeOfExecutionCity={upExecutionPlace}
+              onPlaceOfExecutionCityChange={setUpExecutionPlace}
+            />
+
             {/* Dynamic Custom Clause Injector */}
             <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
               <div className="flex items-center justify-between">
@@ -3865,7 +3893,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
 
             {/* Bill Breakdown & Disbursements */}
-            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
+            <CheckoutBillBreakdown
+              pricing={pricing}
+              stateName={selectedState}
+              luckyDiscountPercent={luckyDiscountPercent}
+              onWinLuckyDiscount={setLuckyDiscountPercent}
+            />
 
             {/* Form Actions */}
             <div className="flex items-center justify-between pt-5 mt-6 border-t border-slate-200">

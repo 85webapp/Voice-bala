@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ChevronRight,
   FileText,
   Building,
   Key,
@@ -12,10 +11,15 @@ import {
   UserCheck,
   Calendar,
   Car,
+  Bike,
   FileQuestion,
   GraduationCap,
   Sparkles,
-  Smartphone
+  Smartphone,
+  IndianRupee,
+  FileSpreadsheet,
+  Award,
+  ScrollText
 } from 'lucide-react';
 import { LegalDocument } from '../types';
 import { prefetchServiceVoice } from '../services/googleVoiceGuidance';
@@ -58,16 +62,31 @@ const getDocumentIcon = (title: string) => {
   if (lower.includes('birth') || lower.includes('age')) {
     return Calendar;
   }
+  if (lower.includes('bike')) {
+    return Bike;
+  }
   if (lower.includes('vehicle')) {
     return Car;
   }
   if (lower.includes('loss of document')) {
     return FileQuestion;
   }
-  if (lower.includes('ragging') || lower.includes('gap year') || lower.includes('child')) {
+  if (lower.includes('income')) {
+    return IndianRupee;
+  }
+  if (lower.includes('unemployment')) {
+    return FileSpreadsheet;
+  }
+  if (lower.includes('first child') || lower.includes('girl child')) {
+    return Award;
+  }
+  if (lower.includes('ragging') || lower.includes('gap year')) {
     return GraduationCap;
   }
-  if (lower.includes('electronic') || lower.includes('gadget')) {
+  if (lower.includes('declaration letter')) {
+    return ScrollText;
+  }
+  if (lower.includes('phone') || lower.includes('electronic') || lower.includes('gadget')) {
     return Smartphone;
   }
   return FileText;
@@ -95,16 +114,16 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({ document, onClick }) =
           onClick(document);
         }
       }}
-      className="group w-full bg-white hover:bg-blue-50/40 active:bg-blue-100/50 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 mb-2.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+      className="group w-full bg-white hover:bg-[#eff6ff]/60 active:bg-blue-100/50 border border-slate-200/90 hover:border-[#1e40af]/40 rounded-xl px-4 py-3.5 mb-2.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e40af]"
     >
-      {/* Left Section: Blue Icon & Document Label */}
+      {/* Left Section: Logo Blue Icon & Document Label */}
       <div className="flex items-center gap-3.5 min-w-0 pr-3">
-        <div className="shrink-0 w-10 h-10 rounded-lg bg-blue-50 group-hover:bg-blue-600 text-blue-600 group-hover:text-white flex items-center justify-center transition-colors duration-200">
+        <div className="shrink-0 w-10 h-10 rounded-lg bg-[#eff6ff] group-hover:bg-[#1e40af] text-[#1e40af] group-hover:text-white flex items-center justify-center transition-colors duration-200">
           <IconComponent className="w-5 h-5" />
         </div>
 
         <div className="flex flex-col text-left truncate">
-          <span className="text-sm sm:text-base font-semibold text-black group-hover:text-blue-700 transition-colors truncate">
+          <span className="text-sm sm:text-base font-semibold text-black group-hover:text-[#1e40af] transition-colors truncate">
             {document.title}
           </span>
         </div>

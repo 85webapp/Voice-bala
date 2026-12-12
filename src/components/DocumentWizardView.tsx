@@ -39,6 +39,8 @@ import {
   CheckoutPlansSection,
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
+import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   encryptFormDataAndSign,
   submitOrderInBackground,
@@ -426,15 +428,28 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   }, [selectedDocTitle]);
 
   const isOldVehicleDeclarationForm = useMemo(() => {
-    return selectedDocTitle === 'Old Vehicle Sales and Purchase Declaration';
+    const lower = selectedDocTitle.toLowerCase();
+    return (
+      selectedDocTitle === 'Old Vehicle Sales and Purchase Declaration' ||
+      selectedDocTitle === 'Old Bike Sales and Purchase Declaration' ||
+      (lower.includes('old bike') && lower.includes('declaration')) ||
+      (lower.includes('old vehicle') && lower.includes('declaration'))
+    );
   }, [selectedDocTitle]);
 
   const isUsedElectronicsForm = useMemo(() => {
     const lower = selectedDocTitle.toLowerCase();
     return (
       selectedDocTitle === 'Used Electronics/Gadget Sales and Purchase Agreement' ||
-      (lower.includes('used electronic') && lower.includes('sales and purchase'))
+      selectedDocTitle === 'Used Phone, Laptop and Gadgets Sales Agreement' ||
+      (lower.includes('used electronic') && lower.includes('sales')) ||
+      (lower.includes('used phone') && lower.includes('gadgets'))
     );
+  }, [selectedDocTitle]);
+
+  const isAgreementOrNoc = useMemo(() => {
+    const lower = selectedDocTitle.toLowerCase();
+    return !lower.includes('affidavit') && !lower.includes('declaration');
   }, [selectedDocTitle]);
 
   const isRentOrLeaseDoc = useMemo(() => {
@@ -468,11 +483,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     return getSafeStampDuty(selectedDocTitle, selectedState);
   }, [selectedDocTitle, selectedState]);
   const [overrideStampValue, setOverrideStampValue] = useState<number | null>(null);
+  const [customStampInput, setCustomStampInput] = useState<string>('');
   const activeStampValue = overrideStampValue ?? autoStampValue;
 
   // Whenever state or doc title changes, reset override
   useEffect(() => {
     setOverrideStampValue(null);
+    setCustomStampInput('');
   }, [selectedDocTitle, selectedState]);
 
   // Master Statutory ID Requirements (PAN, Aadhaar & Witnesses) for current document
@@ -886,6 +903,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   // Plan selection & optional witness state
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
+  const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
+  const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
+  const [upExecutionPlace, setUpExecutionPlace] = useState('');
   // Proprietorship Declaration Deed Page 5 Witness Yes/No (defaults to 'No')
   const [proprietorshipHasWitness, setProprietorshipHasWitness] = useState<'No' | 'Yes'>('No');
   // Physical courier address
@@ -936,10 +956,43 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         docTitleOrId: selectedDocTitle,
         planId: selectedPlan,
         stampOverride: activeStampValue,
-        withWitnessSign
+        withWitnessSign,
+        luckyDiscountPercent
       }),
-    [selectedDocTitle, selectedPlan, activeStampValue, withWitnessSign]
+    [selectedDocTitle, selectedPlan, activeStampValue, withWitnessSign, luckyDiscountPercent]
   );
+
+  const upJurisdictionStartingTopic = useMemo(() => {
+    if (isContentRightsForm) return 17;
+    if (isCopyrightTransferForm) return 19;
+    if (isCreatorSponsorshipForm) return 18;
+    if (isFreelancerForm) return 14;
+    if (isNdaForm) return 15;
+    if (isVideoAudioForm) return 12;
+    if (isFounderForm) return 15;
+    if (isEquipmentLeaseForm) return 16;
+    if (isUsedElectronicsForm) {
+      return (
+        20 +
+        (isPhoneOrTabletCategory(usedElectronicsDetails.gadgetCategory) ? 1 : 0) +
+        (needsTransactionReference(usedElectronicsDetails.paymentMethod) ? 1 : 0)
+      );
+    }
+    return isRentOrLeaseDoc ? 7 : 8;
+  }, [
+    isContentRightsForm,
+    isCopyrightTransferForm,
+    isCreatorSponsorshipForm,
+    isFreelancerForm,
+    isNdaForm,
+    isVideoAudioForm,
+    isFounderForm,
+    isEquipmentLeaseForm,
+    isUsedElectronicsForm,
+    usedElectronicsDetails.gadgetCategory,
+    usedElectronicsDetails.paymentMethod,
+    isRentOrLeaseDoc
+  ]);
 
   const shouldCollectWitnesses =
     (pricing.rule.witnessOptionEnabled && withWitnessSign) ||
@@ -1326,6 +1379,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           'warning'
         );
         return false;
+      }
+
+      if (isAgreementOrNoc) {
+        if (!upCourtJurisdiction.trim()) {
+          showToast('Please select or enter Court Jurisdiction City / District (Uttar Pradesh).', 'warning');
+          return false;
+        }
+        if (!upExecutionPlace.trim()) {
+          showToast('Please select or enter Place of Execution City / District (Uttar Pradesh).', 'warning');
+          return false;
+        }
       }
 
       return true;
@@ -1826,7 +1890,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         {
           pageNumber: 4,
           sectionTitle: 'Page 4: Core Legal Scope & Custom Terms',
-          fields: isContentRightsForm
+          fields: [
+            ...(isContentRightsForm
             ? [
                 fieldEntry(
                   'Nature of Content',
@@ -3609,7 +3674,16 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   : []),
                 buildSignatoryCheckbox(),
                 fieldEntry('Custom Terms Added', formattedCustomTerms, true)
-              ]
+              ]),
+            ...(isAgreementOrNoc
+              ? [
+                  fieldEntry('Court Jurisdiction State', 'Uttar Pradesh', false),
+                  fieldEntry('Court Jurisdiction City / District', upCourtJurisdiction.trim(), false),
+                  fieldEntry('Place of Execution State', 'Uttar Pradesh', false),
+                  fieldEntry('Place of Execution City / District', upExecutionPlace.trim(), false)
+                ]
+              : [])
+          ]
         },
         {
           pageNumber: 5,
@@ -4002,41 +4076,68 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             )}
 
             {/* Stamp Paper Value */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold text-slate-700 block">
                     Stamp Paper Value
                   </span>
-                  <span className="text-[11px] font-semibold text-blue-600 block mt-0.5">
+                  <span className="text-[11px] font-semibold text-[#1e40af] block mt-0.5">
                     Recommended ₹{autoStampValue} e-Stamp for {selectedDocTitle}
                   </span>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-xl font-black text-blue-600">
+                  <span className="text-xl font-black text-[#1e40af]">
                     ₹{activeStampValue}
                   </span>
                 </div>
               </div>
 
               {/* Optional Custom Stamp Paper Override */}
-              <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span className="text-slate-500">Need another denomination?</span>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
-                  {[10, 20, 50, 100, 200, 300, 500, 1000].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setOverrideStampValue(val)}
-                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                        activeStampValue === val
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
-                      }`}
-                    >
-                      ₹{val}
-                    </button>
-                  ))}
+              <div className="pt-2 border-t border-slate-200 space-y-2 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="text-slate-500">Need another denomination?</span>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin flex-nowrap">
+                    {[10, 20, 50, 100, 200, 300, 500, 1000].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setOverrideStampValue(val);
+                          setCustomStampInput('');
+                        }}
+                        className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          activeStampValue === val && !customStampInput
+                            ? 'bg-[#1e40af] text-white border-[#1e40af]'
+                            : 'bg-white text-slate-700 border-slate-300 hover:border-[#1e40af]'
+                        }`}
+                      >
+                        ₹{val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    type="number"
+                    min={10}
+                    max={100000}
+                    value={customStampInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCustomStampInput(raw);
+                      const parsed = parseInt(raw, 10);
+                      if (!raw.trim() || Number.isNaN(parsed) || parsed <= 0) {
+                        setOverrideStampValue(null);
+                      } else {
+                        setOverrideStampValue(Math.min(100000, parsed));
+                      }
+                    }}
+                    placeholder={getPlaceholder('Enter custom stamp value (e.g. ₹1414)')}
+                    aria-label="Enter custom stamp value"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e40af]"
+                  />
                 </div>
               </div>
             </div>
@@ -5092,6 +5193,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               </div>
             )}
 
+            {/* UP Court Jurisdiction & Place of Execution (ONLY on Agreements & NOCs) */}
+            {isAgreementOrNoc && (
+              <UpJurisdictionExecutionSection
+                startingTopicNumber={upJurisdictionStartingTopic}
+                courtJurisdictionCity={upCourtJurisdiction}
+                onCourtJurisdictionCityChange={setUpCourtJurisdiction}
+                placeOfExecutionCity={upExecutionPlace}
+                onPlaceOfExecutionCityChange={setUpExecutionPlace}
+              />
+            )}
+
             {/* Custom Terms / Policies: Key-Value Pair format */}
             {!isFreelancerForm && !isNdaForm && !isVideoAudioForm && !isProprietorshipForm && !isEquipmentLeaseForm && !isDeclarationLetterForm && !isOldVehicleDeclarationForm && !isUsedElectronicsForm && !isNameChangeForm && !isAddressProofForm && !isDobCorrectionForm && !isLossOfDocumentForm && !isAntiRaggingForm && !isGapYearForm && !isIncomeForm && !isUnemploymentForm && !isFirstChildForm && !isSingleGirlChildForm && (
             <div className="-mx-5 px-5 sm:-mx-7 sm:px-7 pt-4 border-t border-slate-200/80">
@@ -5386,7 +5498,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             <div className={CHECKOUT_PAGE_SPLIT_CLASS} aria-hidden="true" />
 
             {/* Bill Breakdown & Disbursements */}
-            <CheckoutBillBreakdown pricing={pricing} stateName={selectedState} />
+            <CheckoutBillBreakdown
+              pricing={pricing}
+              stateName={selectedState}
+              luckyDiscountPercent={luckyDiscountPercent}
+              onWinLuckyDiscount={setLuckyDiscountPercent}
+            />
 
             {/* Bottom Actions */}
             <div className="flex items-center justify-between pt-5 mt-6 border-t border-slate-200">
