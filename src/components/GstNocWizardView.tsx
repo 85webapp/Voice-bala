@@ -78,6 +78,7 @@ import {
 import { showToast } from '../services/toastService';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
+import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
 import {
@@ -550,6 +551,17 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     else if (currentPage === '5') setCurrentPage('4');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const wizardBackDepthMap: Record<StepId, number> = {
+    '1': 0,
+    '2': 1,
+    '3': 2,
+    '3B': 3,
+    '4': 4,
+    '5': 5
+  };
+  useBackDepth(submittedOrder || activeTab === 'request' ? 0 : wizardBackDepthMap[currentPage], handleBack);
+  useBackStep(!submittedOrder && activeTab === 'request', () => setActiveTab('form'));
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();

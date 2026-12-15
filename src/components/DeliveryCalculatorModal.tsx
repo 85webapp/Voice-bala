@@ -3,6 +3,7 @@ import { X, Clock, Zap, ShieldCheck, ArrowRight } from 'lucide-react';
 import { INITIAL_FRONT_DOCUMENTS } from '../data/documentsData';
 import { LegalDocument } from '../types';
 import { WhiteSelect } from './WhiteSelect';
+import { useBackStep } from '../utils/backNavigation';
 
 interface DeliveryCalculatorModalProps {
   onClose: () => void;
@@ -13,6 +14,7 @@ export const DeliveryCalculatorModal: React.FC<DeliveryCalculatorModalProps> = (
   onClose,
   onSelectDocument
 }) => {
+  useBackStep(true, onClose);
   const [hours, setHours] = useState<number>(12);
   const [selectedDocId, setSelectedDocId] = useState<string>(INITIAL_FRONT_DOCUMENTS[0].id);
 

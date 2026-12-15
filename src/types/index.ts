@@ -38,7 +38,19 @@ export interface OrderItem {
   baseFee: number;
   totalFee: number;
   paymentStatus: 'Paid' | 'Unpaid' | 'Cancelled';
-  status: 'Completed' | 'Processing' | 'Delivered' | 'In Review' | 'Declined' | 'Pending Process';
+  status:
+    | 'Completed'
+    | 'Processing'
+    | 'Delivered'
+    | 'In Review'
+    | 'Declined'
+    | 'Pending Process'
+    | 'Confirmed'
+    | 'Pending'
+    | 'Cancelled'
+    | 'Custom';
+  customStatusText?: string;
+  statusUpdatedAt?: string;
   pendingHours: number;
   applicantName: string;
   applicantPhone: string;
@@ -56,6 +68,7 @@ export type UserGender = 'male' | 'female' | 'other';
 export interface UserProfile {
   name: string;
   phone: string;
+  ctcId?: string;
   email: string;
   city: string;
   state: string;

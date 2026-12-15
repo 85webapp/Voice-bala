@@ -345,7 +345,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               </div>
 
               <h3 className="text-sm sm:text-base font-bold text-rose-950 mt-1">
-                {aiResult.forbiddenCategory || 'This legal filing'} is not available in this prototype
+                {aiResult.forbiddenCategory || 'This legal filing'} requires direct executive assistance
               </h3>
 
               <p className="text-xs sm:text-sm text-rose-800 mt-1 leading-relaxed">

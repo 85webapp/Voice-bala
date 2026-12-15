@@ -124,7 +124,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {profile.name || 'Member'}
                   </div>
                   <div className="text-xs text-slate-500 font-mono mt-0.5">
-                    {profile.phone ? `+91 ${profile.phone}` : 'Registered Client'}
+                    {profile.ctcId ||
+                      (profile.phone
+                        ? profile.phone.endsWith('.ctc')
+                          ? profile.phone
+                          : `${profile.phone}.ctc`
+                        : 'Registered Client')}
                   </div>
                 </div>
 

@@ -78,6 +78,7 @@ import {
 } from './FinalLegalDeclarationSection';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
+import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import { TopicHeader } from './TopicHeader';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
 import {
@@ -616,6 +617,17 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
     else if (currentPage === '5') setCurrentPage('4');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const wizardBackDepthMap: Record<StepId, number> = {
+    '1': 0,
+    '2': 1,
+    '3': 2,
+    '3B': 3,
+    '4': 4,
+    '5': 5
+  };
+  useBackDepth(submittedOrder || activeTab === 'request' ? 0 : wizardBackDepthMap[currentPage], handleBack);
+  useBackStep(!submittedOrder && activeTab === 'request', () => setActiveTab('form'));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

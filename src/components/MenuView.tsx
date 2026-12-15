@@ -16,6 +16,7 @@ import { LegalDocument } from '../types';
 import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { getServiceItemIcon } from '../utils/serviceIcons';
+import { useBackStep } from '../utils/backNavigation';
 
 interface MenuViewProps {
   onSelectDocument?: (doc: LegalDocument) => void;
@@ -26,6 +27,15 @@ export const MenuView: React.FC<MenuViewProps> = ({ onSelectDocument }) => {
   const [selectedService, setSelectedService] = useState<{ category: ServiceCategory; title: string } | null>(null);
   const [isSupportExpanded, setIsSupportExpanded] = useState<boolean>(false);
   const [showPriceCalculator, setShowPriceCalculator] = useState<boolean>(false);
+
+  useBackStep(showPriceCalculator, () => {
+    stopServiceVoice();
+    setShowPriceCalculator(false);
+  });
+  useBackStep(selectedService !== null, () => {
+    stopServiceVoice();
+    setSelectedService(null);
+  });
 
   useEffect(() => {
     return () => {

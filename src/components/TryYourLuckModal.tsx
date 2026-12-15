@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
+import { useBackStep } from '../utils/backNavigation';
 
 export type LuckyDiscountPercent = 5 | 7.5 | 11;
 
@@ -307,6 +308,8 @@ export const TryYourLuckModal: React.FC<TryYourLuckModalProps> = ({
   const [selectedCup, setSelectedCup] = useState<number | null>(null);
   const [wonPercent, setWonPercent] = useState<LuckyDiscountPercent>(7.5);
   const timersRef = useRef<number[]>([]);
+
+  useBackStep(isOpen, onClose);
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));

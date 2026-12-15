@@ -92,6 +92,7 @@ import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
+import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import { TopicHeader } from './TopicHeader';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
 
@@ -519,6 +520,17 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderItem | null>(null);
+
+  const handleWizardBack = () => {
+    setCurrentPage((p) => Math.max(1, p - 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  useBackDepth(
+    submittedOrder || activeTab === 'request' ? 0 : Math.max(0, currentPage - 1),
+    handleWizardBack
+  );
+  useBackStep(!submittedOrder && activeTab === 'request', () => setActiveTab('form'));
+
   const [submissionSecurityDetails, setSubmissionSecurityDetails] = useState<{
     encryptedPayload: string;
     signature: string;

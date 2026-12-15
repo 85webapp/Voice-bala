@@ -13,28 +13,28 @@ export const IMPORTANT_LEGAL_NOTICE_INTRO =
 
 export const IMPORTANT_LEGAL_NOTICE_POINTS: Array<{ heading: string; body: string }> = [
   {
-    heading: '1. No Legal Advice or Verification:',
-    body: 'Cotrix Tax & Compliance Group is not a law firm, advocate, notary, or government authority. We do not verify the identity of parties, authenticity of facts, property ownership, or legal validity of any transaction. All templates are provided strictly "as-is" for user convenience.'
+    heading: '1. No Legal Advice & Section 79 Intermediary Immunity:',
+    body: 'Cotrix Tax & Compliance Group (alongside its Proprietor, Owners, Officers, Staff, and Affiliates — "Protected Entities") is strictly an automated self-service drafting tool and technology intermediary under Section 79 of the IT Act, 2000 — NOT a law firm, advocate, notary, or government body. Neither voice/AI hints nor executive calls constitute legal advice. All templates are provided strictly "as-is".'
   },
   {
-    heading: '2. User-Entered Data Only:',
-    body: 'Every name, address, PAN, amount, clause, and declaration in this document has been voluntarily typed and selected by the User. Cotrix Tax & Compliance Group has zero role in altering or approving these facts.'
+    heading: '2. User-Entered Data Only & Device Attribution:',
+    body: 'Every name, address, Aadhaar/PAN, amount, jurisdiction, witness detail, and clause has been voluntarily entered by the User and is conclusively attributed to the submitting device/SIM/account holder. Any third-party unauthorized submission or forgery claim rests 100% on the User, never on the Platform.'
   },
   {
-    heading: '3. Stamp Duty, E-Sign & Registration Responsibility:',
-    body: 'Calculating, purchasing, and paying the exact applicable Stamp Duty (as per the respective State Stamp Act), along with e-Signing, notarization, or registration, is the sole legal responsibility of the User. Any recommendation or calculator shown on this platform is merely indicative. Cotrix Tax & Compliance Group shall not be liable for any under-stamped, unstamped, or defective document.'
+    heading: '3. Mandatory Pre-Use Review, Stamp Duty & Registration Responsibility:',
+    body: 'The User MUST read and verify the complete draft before paying, signing, stamping, or submitting it. Calculating and paying sufficient State Stamp Duty (Section 35 Indian Stamp Act), notarization, Aadhaar e-Sign limits, and Sub-Registrar registration (Section 17 Registration Act) is 100% the User’s own risk. Platform stamp presets are non-binding estimates only.'
   },
   {
-    heading: '4. Complete Indemnity (Zero Company Liability):',
-    body: 'If any dispute, fraud, forgery, tax penalty, police complaint, or court litigation arises out of this document, the User shall be solely responsible. The User agrees to fully indemnify and hold harmless Cotrix Tax & Compliance Group, its owners, employees, and app/website from all legal claims, losses, or liabilities.'
+    heading: '4. Binding Pay-After-Delivery & Strict Non-Refund Policy:',
+    body: 'Once drafting, e-Stamp procurement, e-Sign initiation, or delivery begins, Pay-After-Delivery charges become an irrevocable legal debt payable immediately. Blocking calls, withholding payment, or raising false chargebacks triggers blacklist, late interest (18% p.a.), Summary Suits (Order XXXVII CPC), and BNS/IPC fraud/recovery action with all legal costs on the User. Zero refunds apply once processing starts or payment completes.'
   },
   {
-    heading: '5. Electronic Consent & Audit Proof (IT Act, 2000):',
-    body: 'Ticking all declarations and submitting constitutes a legally valid electronic acceptance record (including notice version, timestamp, browser agent, and network IP) retained solely as tamper-evident compliance proof.'
+    heading: '5. Absolute Indemnity & Personal Proprietor Immunity:',
+    body: 'The User fully indemnifies and holds harmless Cotrix Tax & Compliance Group, its Proprietor personally, Owners, Employees, and App/Website from all civil suits, criminal/police FIRs, consumer CPA 2019 claims, stamp penalties, tax scrutiny, or party disputes. Users covenant never to name the Proprietor or staff personally, and any abusive review/chargeback extortion triggers defamation & cost recovery claims.'
   },
   {
-    heading: '6. Governing Law & Jurisdiction:',
-    body: 'All disputes, proceedings, or claims relating to use of this platform shall be governed by Indian law and subject to the exclusive jurisdiction of competent courts in India.'
+    heading: '6. Electronic Audit Vault, Pre-Suit Notice & Exclusive Jurisdiction:',
+    body: 'Consent logs (notice version, UTC/IST timestamps, User-Agent, and Network IP) are preserved under Section 65B Evidence Act / Section 63 BSA, 2023. Any legal claim requires a mandatory 30-day pre-suit written notice, expires permanently after 90 days, is individual-only (no class action), caps maximum liability to net service fee paid, and lies exclusively before competent courts in Uttar Pradesh, India.'
   }
 ];
 

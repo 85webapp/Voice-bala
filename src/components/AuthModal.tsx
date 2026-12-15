@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Phone, User, Lock, CheckCircle2 } from 'lucide-react';
+import { X, Hash, User, Lock, CheckCircle2 } from 'lucide-react';
 import { UserGender, UserProfile } from '../types';
 import { playConfirmationChime } from '../services/encryptionService';
 import { unlockAudioForPlayback, prefetchAgentWelcomeVoice } from '../services/googleVoiceGuidance';
@@ -9,17 +9,26 @@ interface AuthModalProps {
   onLoginSuccess: (user: Partial<UserProfile>) => void;
 }
 
+interface StoredRegisteredUser {
+  name: string;
+  ctcId?: string;
+  phone?: string;
+  passwordHash?: string;
+  password?: string;
+  gender?: UserGender;
+}
+
 export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  // Login form state
-  const [loginPhone, setLoginPhone] = useState('');
+  // Login form state (7-digit number -> automatically appended with .ctc)
+  const [loginDigits, setLoginDigits] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Register form state (Name, Gender, Mobile, Password, Confirm Password)
+  // Register form state (Name, Gender, Select Any 7 Numbers -> .ctc, Password, Confirm Password)
   const [regName, setRegName] = useState('');
   const [regGender, setRegGender] = useState<UserGender | ''>('');
-  const [regPhone, setRegPhone] = useState('');
+  const [regDigits, setRegDigits] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
@@ -30,8 +39,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
   });
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Retrieve existing registered users from localStorage
-  const getRegisteredUsers = (): Record<string, { name: string; phone: string; passwordHash?: string; password?: string; gender?: UserGender }> => {
+  const getRegisteredUsers = (): Record<string, StoredRegisteredUser> => {
     try {
       const saved = localStorage.getItem('ctc_registered_users');
       return saved ? JSON.parse(saved) : {};
@@ -55,7 +63,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanPhone = regPhone.replace(/\D/g, '');
+    const cleanDigits = regDigits.replace(/\D/g, '').slice(0, 7);
     if (!regName.trim()) {
       setErrorMsg('Please enter your full name.');
       return;
@@ -64,8 +72,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       setErrorMsg('Please select your gender.');
       return;
     }
-    if (cleanPhone.length !== 10) {
-      setErrorMsg('Please enter a valid 10-digit mobile number.');
+    if (cleanDigits.length !== 7) {
+      setErrorMsg('Please enter any 7 numbers of your choice.');
       return;
     }
     if (!regPassword || regPassword.length < 4) {
@@ -77,13 +85,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       return;
     }
 
-    // Save into local store with hashed password (never plaintext)
+    const fullCtcId = `${cleanDigits}.ctc`;
+
     try {
       const passwordHash = await hashPassword(regPassword);
       const users = getRegisteredUsers();
-      users[cleanPhone] = {
+      users[fullCtcId] = {
         name: regName.trim(),
-        phone: cleanPhone,
+        ctcId: fullCtcId,
+        phone: fullCtcId,
         passwordHash,
         gender: regGender
       };
@@ -92,17 +102,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       console.warn('Could not write user to localStorage:', err);
     }
 
-    // Green tick + sound chime
     playConfirmationChime();
     setSuccessBanner({
       visible: true,
-      message: 'You registered successfully!'
+      message: `Registered successfully as ${fullCtcId}`
     });
 
-    // Auto-slide to login tab and prefill the registered mobile number
     setTimeout(() => {
       setSuccessBanner({ visible: false, message: '' });
-      setLoginPhone(cleanPhone);
+      setLoginDigits(cleanDigits);
       setLoginPassword('');
       setMode('login');
     }, 1200);
@@ -112,9 +120,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanPhone = loginPhone.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setErrorMsg('Please enter your 10-digit mobile number.');
+    const cleanDigits = loginDigits.replace(/\D/g, '').slice(0, 7);
+    if (cleanDigits.length !== 7) {
+      setErrorMsg('Please enter your 7 numbers.');
       return;
     }
     if (!loginPassword) {
@@ -122,8 +130,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
       return;
     }
 
+    const fullCtcId = `${cleanDigits}.ctc`;
     const users = getRegisteredUsers();
-    const existingUser = users[cleanPhone];
+    const existingUser = users[fullCtcId];
 
     if (existingUser) {
       const incomingHash = await hashPassword(loginPassword);
@@ -134,12 +143,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
         setErrorMsg('Incorrect password. Please try again.');
         return;
       }
-      // Migrate legacy plaintext record to hashed password automatically
       if (!existingUser.passwordHash && incomingHash) {
         try {
-          users[cleanPhone] = {
+          users[fullCtcId] = {
             name: existingUser.name,
-            phone: existingUser.phone,
+            ctcId: fullCtcId,
+            phone: fullCtcId,
             passwordHash: incomingHash,
             gender: existingUser.gender
           };
@@ -151,21 +160,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
     const resolvedName = existingUser?.name || 'Verified Member';
     const resolvedGender: UserGender = existingUser?.gender || 'female';
 
-    // Unlock audio context & pre-warm welcome TTS inside the login click gesture
     unlockAudioForPlayback();
     prefetchAgentWelcomeVoice(resolvedName === 'Verified Member' ? '' : resolvedName, resolvedGender);
 
-    // Green tick + sound chime
     playConfirmationChime();
     setSuccessBanner({
       visible: true,
-      message: 'Successfully Logged In!'
+      message: `Successfully Logged In (${fullCtcId})!`
     });
 
     setTimeout(() => {
       onLoginSuccess({
         name: resolvedName,
-        phone: cleanPhone,
+        ctcId: fullCtcId,
+        phone: fullCtcId,
         gender: resolvedGender,
         isLoggedIn: true
       });
@@ -192,7 +200,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
           </button>
         </div>
 
-        {/* Top Tab Bar: Login / Register tabs with active blue underline */}
+        {/* Top Tab Bar: Login / Register */}
         <div className="flex border-b border-slate-200 px-6 pt-2">
           <button
             type="button"
@@ -245,21 +253,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
           {mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mobile Number
+                <label className="flex items-center text-xs font-bold text-slate-700 mb-1">
+                  <span>Your</span>
+                  <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px] font-black mx-1">
+                    7
+                  </span>
+                  <span>Numbers</span>
                 </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="relative flex items-center">
+                  <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    maxLength={10}
+                    maxLength={7}
                     required
-                    value={loginPhone}
-                    onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    value={loginDigits}
+                    onChange={(e) => setLoginDigits(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                    className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-14 py-2.5 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute right-3.5 font-mono font-bold text-xs sm:text-sm text-[#1e40af]"
+                  >
+                    .ctc
+                  </span>
                 </div>
               </div>
 
@@ -336,23 +354,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLoginSuccess })
                 </div>
               </div>
 
-              {/* 2. Mobile Number (10 digits numeric) */}
+              {/* 2. Choose Any 7 Numbers (.ctc auto-appended) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mobile Number
+                <label className="flex items-center text-xs font-bold text-slate-700 mb-0.5">
+                  <span>Select Your</span>
+                  <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px] font-black mx-1">
+                    7
+                  </span>
+                  <span>Numbers</span>
                 </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <p className="text-[11px] text-slate-500 mb-1.5">
+                  Create any 7 random numbers for your account ID (.ctc will attach automatically)
+                </p>
+                <div className="relative flex items-center">
+                  <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    maxLength={10}
+                    maxLength={7}
                     required
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    value={regDigits}
+                    onChange={(e) => setRegDigits(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                    className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-14 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute right-3.5 font-mono font-bold text-xs sm:text-sm text-[#1e40af]"
+                  >
+                    .ctc
+                  </span>
                 </div>
               </div>
 

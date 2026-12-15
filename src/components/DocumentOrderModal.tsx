@@ -22,6 +22,7 @@ import { showToast } from '../services/toastService';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
 import { WhiteSelect } from './WhiteSelect';
+import { useBackStep } from '../utils/backNavigation';
 
 interface DocumentOrderModalProps {
   document: LegalDocument;
@@ -34,6 +35,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
   onClose,
   onOrderCreated
 }) => {
+  useBackStep(true, onClose);
   const { getPlaceholder } = useExampleDetails();
   const [deliveryHours, setDeliveryHours] = useState<number>(24);
   const [selectedState, setSelectedState] = useState<string>('Delhi (NCT)');
@@ -224,25 +226,25 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
                   <span className="font-bold text-slate-900">{submittedOrder.docTitle}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Selected demo timeline:</span>
+                  <span className="text-slate-500">Selected delivery timeline:</span>
                   <span className="font-bold text-blue-600">
                     Within {submittedOrder.deliveryHours} Hours
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Displayed estimate:</span>
+                  <span className="text-slate-500">Payable Amount (Post-Delivery):</span>
                   <span className="font-bold text-slate-900">₹{submittedOrder.totalFee}</span>
                 </div>
-                <div className="flex justify-between text-emerald-600 font-semibold">
+                <div className="flex justify-between text-emerald-700 font-semibold">
                   <span>Billing Mode:</span>
-                  <span>No payment is processed in this prototype</span>
+                  <span>Pay After Delivery (Zero Upfront · Non-Refundable)</span>
                 </div>
               </div>
 
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800 text-left flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <span>
-                  This record is saved only in this browser. It has not been sent to a service provider and no document or e-stamp will be delivered.
+                  Your encrypted order has been submitted securely to Cotrix Tax &amp; Compliance Group for drafting &amp; processing, and your order ID is tracked in Dashboard.
                 </span>
               </div>
 
@@ -432,7 +434,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
                   disabled={isSubmitting}
                   className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save Demo Record'}
+                  {isSubmitting ? 'Submitting...' : 'Confirm & Submit Request'}
                   <Sparkles className="w-3.5 h-3.5" />
                 </button>
               </div>

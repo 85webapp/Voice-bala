@@ -10,7 +10,8 @@ import {
   reserveAtomicGlobalDocId,
   commitOrConfirmGlobalDocId,
   processWebsiteBRelay,
-  processOrdersMetadata
+  processOrdersMetadata,
+  processOrdersOpsRequest
 } from './lib/consentOrderServer.ts';
 
 dotenv.config();
@@ -627,6 +628,19 @@ app.post('/api/orders/metadata', async (req, res) => {
   } catch (error: any) {
     console.error('Error in /api/orders/metadata:', error);
     return res.status(500).json({ success: false, error: 'Failed to save order metadata.' });
+  }
+});
+
+app.post('/api/orders/ops', async (req, res) => {
+  try {
+    const result = await processOrdersOpsRequest(req.body || {}, {
+      headers: req.headers,
+      remoteAddress: req.ip || req.socket?.remoteAddress
+    });
+    return res.status(result.statusCode).json(result.payload);
+  } catch (error: any) {
+    console.error('Error in /api/orders/ops:', error);
+    return res.status(500).json({ success: false, error: 'Operations request failed.' });
   }
 });
 

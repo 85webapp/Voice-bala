@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Search,
   Calendar,
@@ -9,20 +9,32 @@ import {
   AlertCircle,
   FileText,
   Truck,
-  MapPin,
-  Phone,
-  Mail,
   ShieldCheck
 } from 'lucide-react';
 import { OrderItem } from '../types';
 import { showToast } from '../services/toastService';
+import { useBackStep } from '../utils/backNavigation';
 
 interface DashboardViewProps {
   orders: OrderItem[];
   onUpdateOrder?: (updated: OrderItem) => void;
+  onSyncOrderStatuses?: (
+    statusMap: Record<
+      string,
+      {
+        orderStatus: 'Confirmed' | 'Pending' | 'Cancelled' | 'Custom';
+        customStatusText: string;
+        statusUpdatedAt: string;
+      }
+    >
+  ) => void;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOrder }) => {
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  orders,
+  onUpdateOrder,
+  onSyncOrderStatuses
+}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [fromMonth, setFromDate] = useState('');
   const [toMonth, setToDate] = useState('');
@@ -36,6 +48,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
   const [courierEmail, setCourierEmail] = useState('');
   const [courierSuccessMsg, setCourierSuccessMsg] = useState(false);
 
+  useBackStep(selectedOrder !== null, () => {
+    setSelectedOrder(null);
+  });
+  useBackStep(orderForPhysical !== null, () => {
+    setOrderForPhysical(null);
+  });
+
+  const orderIdsKey = useMemo(
+    () => orders.map((o) => o.orderId).filter(Boolean).join(','),
+    [orders]
+  );
+
+  const fetchLiveStatuses = useCallback(async () => {
+    const ids = orderIdsKey ? orderIdsKey.split(',').filter(Boolean) : [];
+    if (ids.length === 0 || !onSyncOrderStatuses) return;
+    try {
+      const res = await fetch('/api/orders/ops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'status-lookup', orderIds: ids })
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data?.success && data?.statuses && typeof data.statuses === 'object') {
+        onSyncOrderStatuses(data.statuses);
+      }
+    } catch {
+      // Non-fatal offline/network skip
+    }
+  }, [orderIdsKey, onSyncOrderStatuses]);
+
+  useEffect(() => {
+    void fetchLiveStatuses();
+    const intervalId = window.setInterval(() => {
+      void fetchLiveStatuses();
+    }, 15000);
+    const handleFocus = () => {
+      void fetchLiveStatuses();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [fetchLiveStatuses]);
+
+  const syncedSelectedOrder = useMemo(() => {
+    if (!selectedOrder) return null;
+    return orders.find((o) => o.orderId === selectedOrder.orderId) || selectedOrder;
+  }, [orders, selectedOrder]);
+
   // Compute Total Spend and Total Refund
   const totalSpend = useMemo(() => {
     return orders
@@ -45,19 +108,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
 
   const totalRefund = useMemo(() => {
     return orders
-      .filter((o) => o.status === 'Declined' && o.paymentStatus === 'Paid')
+      .filter((o) => (o.status === 'Declined' || o.status === 'Cancelled') && o.paymentStatus === 'Paid')
       .reduce((sum, o) => sum + o.totalFee, 0);
   }, [orders]);
+
+  const getDisplayStatusLabel = (order: OrderItem): string => {
+    if (order.status === 'Custom' && order.customStatusText?.trim()) {
+      return order.customStatusText.trim();
+    }
+    return order.status;
+  };
 
   // Filter orders by search query and date range
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
+        const statusText = getDisplayStatusLabel(order).toLowerCase();
         const matchesQuery =
           order.docTitle.toLowerCase().includes(q) ||
           order.orderId.toLowerCase().includes(q) ||
-          order.status.toLowerCase().includes(q);
+          statusText.includes(q);
         if (!matchesQuery) return false;
       }
 
@@ -74,17 +145,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
 
   const getStatusBadgeClass = (status: OrderItem['status']) => {
     switch (status) {
+      case 'Confirmed':
       case 'Completed':
       case 'Delivered':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-emerald-50 text-[#15803d] border-emerald-200';
+      case 'Pending':
       case 'Processing':
       case 'Pending Process':
       case 'In Review':
         return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'Cancelled':
       case 'Declined':
         return 'bg-rose-50 text-rose-700 border-rose-200';
+      case 'Custom':
       default:
-        return 'bg-blue-50 text-blue-700 border-blue-200';
+        return 'bg-blue-50 text-[#1e40af] border-blue-200';
     }
   };
 
@@ -312,11 +387,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                 )}
 
                 <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full border ${getStatusBadgeClass(
+                  className={`text-xs font-bold px-2.5 py-1 rounded-full border max-w-[220px] truncate ${getStatusBadgeClass(
                     order.status
                   )}`}
+                  title={getDisplayStatusLabel(order)}
                 >
-                  {order.status}
+                  {getDisplayStatusLabel(order)}
                 </span>
 
                 <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-colors" />
@@ -327,13 +403,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
       </div>
 
       {/* Detail Modal for Selected Order */}
-      {selectedOrder && (
+      {syncedSelectedOrder && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-fadeIn">
           <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-white">
               <div>
                 <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider font-mono">
-                  {selectedOrder.orderId}
+                  {syncedSelectedOrder.orderId}
                 </span>
                 <h3 className="text-base font-black text-black mt-0.5">
                   Document Overview
@@ -352,11 +428,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
                 <div className="text-slate-500">Document Requested:</div>
                 <div className="text-sm font-bold text-black">
-                  {selectedOrder.docTitle}
+                  {syncedSelectedOrder.docTitle}
                 </div>
                 <div className="text-slate-500 text-[11px]">
-                  Date of submission: <strong>{selectedOrder.date}</strong> at{' '}
-                  <strong>{selectedOrder.createdAt}</strong>
+                  Date of submission: <strong>{syncedSelectedOrder.date}</strong> at{' '}
+                  <strong>{syncedSelectedOrder.createdAt}</strong>
                 </div>
               </div>
 
@@ -365,11 +441,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                 <div className="bg-white border border-slate-200 rounded-xl p-3">
                   <span className="text-slate-400 block text-[11px]">Processing Status</span>
                   <span
-                    className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded border ${getStatusBadgeClass(
-                      selectedOrder.status
+                    className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded border break-words max-w-full ${getStatusBadgeClass(
+                      syncedSelectedOrder.status
                     )}`}
                   >
-                    {selectedOrder.status}
+                    {getDisplayStatusLabel(syncedSelectedOrder)}
                   </span>
                 </div>
 
@@ -377,17 +453,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                   <span className="text-slate-400 block text-[11px]">Payment Status</span>
                   <span
                     className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded border ${
-                      selectedOrder.paymentStatus === 'Paid'
+                      syncedSelectedOrder.paymentStatus === 'Paid'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : selectedOrder.paymentStatus === 'Cancelled'
+                        : syncedSelectedOrder.paymentStatus === 'Cancelled'
                         ? 'bg-rose-50 text-rose-700 border-rose-200'
                         : 'bg-amber-50 text-amber-700 border-amber-200'
                     }`}
                   >
-                    {selectedOrder.paymentStatus}
+                    {syncedSelectedOrder.paymentStatus}
                   </span>
                 </div>
               </div>
+
+              {syncedSelectedOrder.status === 'Custom' && syncedSelectedOrder.customStatusText && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-[#1e40af] flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#1e40af] shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Status Update Note:</strong>
+                    <p className="mt-0.5 text-slate-800">{syncedSelectedOrder.customStatusText}</p>
+                  </div>
+                </div>
+              )}
 
               {/* Physical Dispatch Card */}
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
@@ -396,14 +482,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                     <Truck className="w-4 h-4 text-blue-600" />
                     <span>Physical Dispatch:</span>
                   </div>
-                  {selectedOrder.isPhysicalCourier ? (
+                  {syncedSelectedOrder.isPhysicalCourier ? (
                     <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                       Booked (Speed Post)
                     </span>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleOpenPhysicalModal(selectedOrder)}
+                      onClick={() => handleOpenPhysicalModal(syncedSelectedOrder)}
                       className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
                     >
                       Order Physically (+₹50)
@@ -411,24 +497,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
                   )}
                 </div>
 
-                {selectedOrder.isPhysicalCourier && selectedOrder.shippingAddress && (
+                {syncedSelectedOrder.isPhysicalCourier && syncedSelectedOrder.shippingAddress && (
                   <div className="mt-2 text-[11px] text-slate-500 border-t border-slate-200 pt-1.5">
                     <span className="font-semibold text-slate-700">Delivery Address: </span>
-                    {selectedOrder.shippingAddress} (PIN: {selectedOrder.pincode})
+                    {syncedSelectedOrder.shippingAddress} (PIN: {syncedSelectedOrder.pincode})
                   </div>
                 )}
               </div>
 
               {/* Pending duration message if pending */}
-              {selectedOrder.status === 'Processing' || selectedOrder.status === 'Pending Process' ? (
+              {syncedSelectedOrder.status === 'Processing' ||
+              syncedSelectedOrder.status === 'Pending Process' ||
+              syncedSelectedOrder.status === 'Pending' ? (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-amber-800 flex items-start gap-2">
                   <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Pending in Queue:</strong>
                     <p className="mt-0.5">
                       This request has been pending for{' '}
-                      <strong>{selectedOrder.pendingHours || 3} hours</strong> in attorney review. Target delivery within{' '}
-                      {selectedOrder.deliveryHours} hours.
+                      <strong>{syncedSelectedOrder.pendingHours || 3} hours</strong> in attorney review. Target delivery within{' '}
+                      {syncedSelectedOrder.deliveryHours} hours.
                     </p>
                   </div>
                 </div>
@@ -438,26 +526,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ orders, onUpdateOr
               <div className="border border-slate-200 rounded-xl p-3 space-y-2">
                 <div className="flex justify-between text-slate-600">
                   <span>Standard Drafting &amp; e-Stamp:</span>
-                  <span>₹{selectedOrder.baseFee}</span>
+                  <span>₹{syncedSelectedOrder.baseFee}</span>
                 </div>
-                {selectedOrder.deliveryFee > 0 && (
+                {syncedSelectedOrder.deliveryFee > 0 && (
                   <div className="flex justify-between text-blue-600">
                     <span>Physical Dispatch / Expedited Fee:</span>
-                    <span>+₹{selectedOrder.deliveryFee}</span>
+                    <span>+₹{syncedSelectedOrder.deliveryFee}</span>
                   </div>
                 )}
                 <div className="border-t border-slate-200 pt-1.5 flex justify-between font-bold text-sm text-black">
                   <span>Total Amount:</span>
-                  <span>₹{selectedOrder.totalFee}</span>
+                  <span>₹{syncedSelectedOrder.totalFee}</span>
                 </div>
               </div>
             </div>
 
             <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
-              {!selectedOrder.isPhysicalCourier ? (
+              {!syncedSelectedOrder.isPhysicalCourier ? (
                 <button
                   type="button"
-                  onClick={() => handleOpenPhysicalModal(selectedOrder)}
+                  onClick={() => handleOpenPhysicalModal(syncedSelectedOrder)}
                   className="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
                 >
                   <Truck className="w-3.5 h-3.5" />

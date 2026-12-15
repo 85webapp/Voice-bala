@@ -10,12 +10,27 @@ interface ProfileModalProps {
   onClose: () => void;
 }
 
+function extractSevenDigits(raw?: string): string {
+  if (!raw) return '';
+  const clean = raw.replace(/\.ctc$/i, '').replace(/\D/g, '');
+  return clean.length === 7 ? clean : '';
+}
+
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   profile,
   onSaveProfile,
   onClose
 }) => {
-  const [formData, setFormData] = useState<UserProfile>(profile);
+  const [formData, setFormData] = useState<UserProfile>({
+    ...profile,
+    name: profile.name || '',
+    state: profile.state || '',
+    city: profile.city || '',
+    gstin: profile.gstin || ''
+  });
+  const [sevenDigits, setSevenDigits] = useState<string>(() =>
+    extractSevenDigits(profile.ctcId || profile.phone)
+  );
   const [citySearch, setCitySearch] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -63,23 +78,33 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    const cleanPhone = formData.phone.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setErrorMsg('Please enter a valid 10-digit mobile number.');
+    if (!formData.name.trim()) {
+      setErrorMsg('Please enter your full name.');
       return;
     }
+    const cleanDigits = sevenDigits.replace(/\D/g, '').slice(0, 7);
+    if (cleanDigits.length !== 7) {
+      setErrorMsg('Please enter your 7 numbers.');
+      return;
+    }
+    const fullCtcId = `${cleanDigits}.ctc`;
     const updatedProfile: UserProfile = {
       ...formData,
-      phone: cleanPhone,
+      name: formData.name.trim(),
+      ctcId: fullCtcId,
+      phone: fullCtcId,
+      email: '',
       gender: formData.gender || 'male'
     };
     try {
       const savedUsers = localStorage.getItem('ctc_registered_users');
       const users = savedUsers ? JSON.parse(savedUsers) : {};
-      if (users[cleanPhone]) {
-        users[cleanPhone] = {
-          ...users[cleanPhone],
+      if (users[fullCtcId]) {
+        users[fullCtcId] = {
+          ...users[fullCtcId],
           name: updatedProfile.name,
+          ctcId: fullCtcId,
+          phone: fullCtcId,
           gender: updatedProfile.gender
         };
         localStorage.setItem('ctc_registered_users', JSON.stringify(users));
@@ -96,13 +121,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-fadeIn">
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header: Pure English */}
+        {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
           <h2 className="text-lg font-black text-black">Profile</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -154,7 +179,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </span>
           </div>
 
-          {/* Full Name */}
+          {/* Full Name - Completely Empty Box */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Full Name
@@ -164,12 +189,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               required
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. Ramesh Kumar"
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
-          {/* Gender (Voice Companion: Male/Other = Leo, Female = Lumi) */}
+          {/* Gender */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Gender <span className="text-slate-400 font-normal">(Voice Assistant: Male / Other = LEO, Female = LUMI)</span>
@@ -199,39 +223,36 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Mobile Number & Email */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Mobile Number
-              </label>
+          {/* Your (7) Numbers with automatic .ctc suffix (No Email field) */}
+          <div>
+            <label className="flex items-center text-xs font-bold text-slate-700 mb-1">
+              <span>Your</span>
+              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-900 text-white text-[10px] font-black mx-1">
+                7
+              </span>
+              <span>Numbers</span>
+            </label>
+            <div className="relative flex items-center">
               <input
                 type="tel"
                 inputMode="numeric"
-                maxLength={10}
+                pattern="[0-9]*"
+                maxLength={7}
                 required
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
-                placeholder="+91 98765 43210"
-                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                value={sevenDigits}
+                onChange={(e) => setSevenDigits(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-14 py-2.5 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="client@example.com"
-                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute right-3.5 font-mono font-bold text-xs sm:text-sm text-[#1e40af]"
+              >
+                .ctc
+              </span>
             </div>
           </div>
 
-          {/* State Dropdown (First) */}
+          {/* State Dropdown */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               State
@@ -240,24 +261,23 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               value={formData.state}
               onChange={(val) => handleStateChange(val)}
               options={INDIAN_STATES_LIST}
+              placeholder="Select State"
               aria-label="State"
             />
           </div>
 
-          {/* Dynamic City Dropdown (Dependent on selected state) with Search */}
+          {/* Dynamic City Dropdown */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              City ({formData.state})
+              {formData.state ? `City (${formData.state})` : 'City'}
             </label>
 
-            {/* City search box if state has many cities */}
             <div className="relative mb-2">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={citySearch}
                 onChange={(e) => setCitySearch(e.target.value)}
-                placeholder={`Search city in ${formData.state}...`}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600"
               />
             </div>
@@ -266,11 +286,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               value={formData.city}
               onChange={(val) => setFormData({ ...formData, city: val })}
               options={availableCities}
-              aria-label={`City in ${formData.state}`}
+              placeholder="Select City"
+              aria-label={formData.state ? `City in ${formData.state}` : 'City'}
             />
           </div>
 
-          {/* GSTIN (Optional) */}
+          {/* GSTIN (Optional) - Completely Empty Box */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               GSTIN (Optional)
@@ -279,7 +300,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               type="text"
               value={formData.gstin || ''}
               onChange={(e) => setFormData({ ...formData, gstin: e.target.value })}
-              placeholder="e.g. 07AAAAA0000A1Z5"
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 uppercase"
             />
           </div>

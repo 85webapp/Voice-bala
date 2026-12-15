@@ -37,6 +37,7 @@ import {
   loadGstNocWizardModule,
   preloadAllWizardChunks
 } from './utils/wizardPreload';
+import { useBackStep } from './utils/backNavigation';
 
 const DocumentWizardView = lazy(() => loadDocumentWizardModule().then((module) => ({ default: module.DocumentWizardView })));
 const RentLeaseWizardView = lazy(() => loadRentLeaseWizardModule().then((module) => ({ default: module.RentLeaseWizardView })));
@@ -91,6 +92,51 @@ export default function App() {
   const [isSupportPageOpen, setIsSupportPageOpen] = useState(false);
   const [isCheckStepsOpen, setIsCheckStepsOpen] = useState(false);
   const [checkStepsAutoPlay, setCheckStepsAutoPlay] = useState(false);
+
+  // Centralized 1-step-at-a-time phone/browser Back button unwind stack (LIFO)
+  useBackStep(activeTab !== 'home', () => {
+    stopServiceVoice();
+    setActiveTab('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  useBackStep(activeTab === 'home' && homeCategory !== 'agreements', () => {
+    stopServiceVoice();
+    setHomeCategory('agreements');
+    setActiveService(null);
+  });
+  useBackStep(activePolicyPage !== null, () => {
+    setActivePolicyPage(null);
+  });
+  useBackStep(isCheckStepsOpen, () => {
+    stopServiceVoice();
+    setCheckStepsAutoPlay(false);
+    setIsCheckStepsOpen(false);
+  });
+  useBackStep(isSupportPageOpen, () => {
+    stopServiceVoice();
+    setIsSupportPageOpen(false);
+  });
+  useBackStep(activeService !== null, () => {
+    stopServiceVoice();
+    setActiveService(null);
+  });
+  useBackStep(activeWizardDoc !== null, () => {
+    stopServiceVoice();
+    setActiveWizardDoc(null);
+  });
+  useBackStep(isProfileOpen, () => {
+    setIsProfileOpen(false);
+  });
+  useBackStep(isSettingsOpen, () => {
+    setIsSettingsOpen(false);
+  });
+  useBackStep(isAuthOpen, () => {
+    setIsAuthOpen(false);
+  });
+  useBackStep(isAgentWelcomeOpen, () => {
+    stopServiceVoice();
+    setIsAgentWelcomeOpen(false);
+  });
 
   // User Profile
   const [profile, setProfile] = useState<UserProfile>(() => {
@@ -187,6 +233,44 @@ export default function App() {
       prev.map((o) => (o.orderId === updatedOrder.orderId ? updatedOrder : o))
     );
   };
+
+  const handleSyncOrderStatuses = React.useCallback(
+    (
+      statusMap: Record<
+        string,
+        {
+          orderStatus: 'Confirmed' | 'Pending' | 'Cancelled' | 'Custom';
+          customStatusText: string;
+          statusUpdatedAt: string;
+        }
+      >
+    ) => {
+      setOrders((prev) => {
+        let changed = false;
+        const next = prev.map((o) => {
+          const live = statusMap[o.orderId];
+          if (!live) return o;
+          const nextCustom = live.orderStatus === 'Custom' ? live.customStatusText : '';
+          if (
+            o.status === live.orderStatus &&
+            (o.customStatusText || '') === nextCustom &&
+            (o.statusUpdatedAt || '') === (live.statusUpdatedAt || '')
+          ) {
+            return o;
+          }
+          changed = true;
+          return {
+            ...o,
+            status: live.orderStatus,
+            customStatusText: nextCustom,
+            statusUpdatedAt: live.statusUpdatedAt
+          };
+        });
+        return changed ? next : prev;
+      });
+    },
+    []
+  );
 
   const handleLogout = () => {
     setProfile((prev) => ({
@@ -365,6 +449,7 @@ export default function App() {
           <DashboardView
             orders={orders}
             onUpdateOrder={handleUpdateOrder}
+            onSyncOrderStatuses={handleSyncOrderStatuses}
           />
         ) : activeTab === 'agreements' ? (
           /* TAB 3: Agreements (Clean page with 7 categories and Make → buttons) */

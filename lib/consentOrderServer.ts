@@ -10,6 +10,31 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, '.data');
 const COUNTER_FILE_PATH = path.join(DATA_DIR, 'document-counter.json');
+const METADATA_FILE_PATH = path.join(DATA_DIR, 'orders-metadata.json');
+const OPS_RUNTIME_FILE_PATH = path.join(DATA_DIR, 'ops-runtime.json');
+
+export type StoredOrderStatus = 'Confirmed' | 'Pending' | 'Cancelled' | 'Custom';
+
+export interface StoredOrderMetadataItem {
+  id: number;
+  orderId: string;
+  firstPartyName: string;
+  formName: string;
+  docDate: string;
+  docTime: string;
+  timestamp: string;
+  totalPrice: string;
+  deliveryType: string;
+  orderStatus: StoredOrderStatus;
+  customStatusText: string;
+  statusUpdatedAt: string;
+}
+
+interface OpsRuntimeFileState {
+  sessionSigningSecret?: string;
+  bootstrapUsername?: string;
+  bootstrapPasswordHash?: string;
+}
 
 let pgPool: any = null;
 let pgBackoffUntil = 0;
@@ -17,6 +42,11 @@ let schemaInitPromise: Promise<void> | null = null;
 let schemaEnsuredForPool = false;
 let inMemoryGlobalDocCount: number | null = null;
 let counterLock: Promise<void> = Promise.resolve();
+let metadataLock: Promise<void> = Promise.resolve();
+let inMemoryMetadataRows: StoredOrderMetadataItem[] | null = null;
+let inMemoryRuntimeSecret: string | null = null;
+let inMemoryBootstrapCreds: { username: string; passwordHash: string } | null = null;
+const loginFailuresByIp = new Map<string, { count: number; resetAt: number }>();
 
 function cleanText(value: unknown, maxLength = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -403,6 +433,9 @@ async function ensureNeonTables(pool: any): Promise<void> {
           timestamp TEXT,
           total_price TEXT,
           delivery_type TEXT,
+          order_status TEXT NOT NULL DEFAULT 'Pending',
+          custom_status_text TEXT NOT NULL DEFAULT '',
+          status_updated_at TIMESTAMPTZ DEFAULT NOW(),
           created_at TIMESTAMPTZ DEFAULT NOW()
         );
         ALTER TABLE form_metadata
@@ -413,7 +446,15 @@ async function ensureNeonTables(pool: any): Promise<void> {
           ADD COLUMN IF NOT EXISTS doc_time TEXT,
           ADD COLUMN IF NOT EXISTS timestamp TEXT,
           ADD COLUMN IF NOT EXISTS total_price TEXT,
-          ADD COLUMN IF NOT EXISTS delivery_type TEXT;
+          ADD COLUMN IF NOT EXISTS delivery_type TEXT,
+          ADD COLUMN IF NOT EXISTS order_status TEXT NOT NULL DEFAULT 'Pending',
+          ADD COLUMN IF NOT EXISTS custom_status_text TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMPTZ DEFAULT NOW();
+        CREATE TABLE IF NOT EXISTS ops_runtime_config (
+          config_key TEXT PRIMARY KEY,
+          config_value TEXT NOT NULL,
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
       `)
       .then(() => {
         schemaEnsuredForPool = true;
@@ -977,6 +1018,97 @@ function describeRelayFetchError(err: any, targetUrl: string): {
   }
 }
 
+function withMetadataLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = metadataLock.then(task, task);
+  metadataLock = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function normalizeStoredOrderStatus(raw: unknown): StoredOrderStatus {
+  const val = cleanText(raw, 40);
+  if (val === 'Confirmed' || val === 'Pending' || val === 'Cancelled' || val === 'Custom') {
+    return val;
+  }
+  return 'Pending';
+}
+
+function readLocalMetadataRows(): StoredOrderMetadataItem[] {
+  if (inMemoryMetadataRows !== null) return inMemoryMetadataRows;
+  try {
+    if (fs.existsSync(METADATA_FILE_PATH)) {
+      const raw = fs.readFileSync(METADATA_FILE_PATH, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        inMemoryMetadataRows = parsed
+          .filter((item) => item && typeof item === 'object')
+          .map((item, idx) => ({
+            id: Number.isFinite(Number(item.id)) ? Number(item.id) : idx + 1,
+            orderId: cleanText(item.orderId, 60),
+            firstPartyName: cleanText(item.firstPartyName, 150) || 'Applicant',
+            formName: cleanText(item.formName, 200) || 'Legal Agreement',
+            docDate: cleanText(item.docDate, 40),
+            docTime: cleanText(item.docTime, 40),
+            timestamp: cleanText(item.timestamp, 60),
+            totalPrice: cleanText(String(item.totalPrice ?? '0'), 40),
+            deliveryType: cleanText(item.deliveryType, 80) || 'Digital Copy',
+            orderStatus: normalizeStoredOrderStatus(item.orderStatus),
+            customStatusText: cleanText(item.customStatusText, 280),
+            statusUpdatedAt: cleanText(item.statusUpdatedAt, 60) || cleanText(item.timestamp, 60)
+          }));
+        return inMemoryMetadataRows;
+      }
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+  inMemoryMetadataRows = [];
+  return inMemoryMetadataRows;
+}
+
+function writeLocalMetadataRows(rows: StoredOrderMetadataItem[]): void {
+  const capped = rows.slice(0, 300);
+  inMemoryMetadataRows = capped;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(METADATA_FILE_PATH, JSON.stringify(capped, null, 2), 'utf8');
+  } catch {
+    // Read-only FS fallback remains in memory
+  }
+}
+
+function upsertLocalMetadataRow(entry: Omit<StoredOrderMetadataItem, 'id'>): StoredOrderMetadataItem {
+  const rows = [...readLocalMetadataRows()];
+  const existingIdx = entry.orderId
+    ? rows.findIndex((r) => r.orderId === entry.orderId)
+    : -1;
+  if (existingIdx >= 0) {
+    const existing = rows[existingIdx];
+    const updated: StoredOrderMetadataItem = {
+      ...existing,
+      firstPartyName: entry.firstPartyName || existing.firstPartyName,
+      formName: entry.formName || existing.formName,
+      docDate: entry.docDate || existing.docDate,
+      docTime: entry.docTime || existing.docTime,
+      timestamp: entry.timestamp || existing.timestamp,
+      totalPrice: entry.totalPrice || existing.totalPrice,
+      deliveryType: entry.deliveryType || existing.deliveryType
+    };
+    rows[existingIdx] = updated;
+    writeLocalMetadataRows(rows);
+    return updated;
+  }
+  const nextId = rows.reduce((maxId, r) => Math.max(maxId, r.id), 0) + 1;
+  const created: StoredOrderMetadataItem = { ...entry, id: nextId };
+  rows.unshift(created);
+  writeLocalMetadataRows(rows);
+  return created;
+}
+
 export async function processOrdersMetadata(body: Record<string, any>): Promise<{
   statusCode: number;
   payload: Record<string, any>;
@@ -1011,26 +1143,73 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
   const cleanDeliveryType =
     cleanText(body?.deliveryType || body?.natureOfDelivery, 80) || 'Digital Copy';
 
+  await withMetadataLock(async () => {
+    upsertLocalMetadataRow({
+      orderId: cleanOrderId,
+      firstPartyName: cleanFirstParty,
+      formName: cleanFormName,
+      docDate: cleanDocDate,
+      docTime: cleanDocTime,
+      timestamp: cleanTimestamp,
+      totalPrice: cleanTotalPrice,
+      deliveryType: cleanDeliveryType,
+      orderStatus: 'Pending',
+      customStatusText: '',
+      statusUpdatedAt: cleanTimestamp
+    });
+  });
+
   const pool = await getPostgresPool();
   let storedInDatabase = false;
 
   if (pool) {
     try {
       await ensureNeonTables(pool);
-      await pool.query(
-        `INSERT INTO form_metadata (order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`,
-        [
-          cleanOrderId,
-          cleanFirstParty,
-          cleanFormName,
-          cleanDocDate,
-          cleanDocTime,
-          cleanTimestamp,
-          cleanTotalPrice,
-          cleanDeliveryType
-        ]
-      );
+      const existingRes = cleanOrderId
+        ? await pool.query(
+            `SELECT id FROM form_metadata WHERE order_id = $1 ORDER BY id DESC LIMIT 1;`,
+            [cleanOrderId]
+          )
+        : null;
+
+      if (existingRes && existingRes.rows && existingRes.rows.length > 0) {
+        await pool.query(
+          `UPDATE form_metadata
+           SET first_party_name = $2,
+               form_name = $3,
+               doc_date = $4,
+               doc_time = $5,
+               timestamp = $6,
+               total_price = $7,
+               delivery_type = $8
+           WHERE id = $1;`,
+          [
+            existingRes.rows[0].id,
+            cleanFirstParty,
+            cleanFormName,
+            cleanDocDate,
+            cleanDocTime,
+            cleanTimestamp,
+            cleanTotalPrice,
+            cleanDeliveryType
+          ]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO form_metadata (order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Pending', '', NOW());`,
+          [
+            cleanOrderId,
+            cleanFirstParty,
+            cleanFormName,
+            cleanDocDate,
+            cleanDocTime,
+            cleanTimestamp,
+            cleanTotalPrice,
+            cleanDeliveryType
+          ]
+        );
+      }
       storedInDatabase = true;
     } catch (dbError: any) {
       const host = getSafeDbHostLabel(getDatabaseConnectionString());
@@ -1060,6 +1239,703 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
         deliveryType: cleanDeliveryType
       }
     }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Discreet Order Operations Auth, Status Sync & Workspace Endpoints
+// ---------------------------------------------------------------------------
+function readOpsRuntimeFile(): OpsRuntimeFileState {
+  try {
+    if (fs.existsSync(OPS_RUNTIME_FILE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(OPS_RUNTIME_FILE_PATH, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        return parsed as OpsRuntimeFileState;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function writeOpsRuntimeFile(patch: Partial<OpsRuntimeFileState>): void {
+  try {
+    const current = readOpsRuntimeFile();
+    const next = { ...current, ...patch };
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(OPS_RUNTIME_FILE_PATH, JSON.stringify(next, null, 2), 'utf8');
+  } catch {
+    // Non-fatal on read-only serverless FS
+  }
+}
+
+async function readOpsConfigValue(key: string): Promise<string | null> {
+  const pool = await getPostgresPool();
+  if (pool) {
+    try {
+      await ensureNeonTables(pool);
+      const res = await pool.query(
+        `SELECT config_value FROM ops_runtime_config WHERE config_key = $1 LIMIT 1;`,
+        [key]
+      );
+      if (res?.rows?.[0]?.config_value) {
+        return String(res.rows[0].config_value);
+      }
+    } catch (err: any) {
+      if (isNetworkOrDnsDbError(err)) {
+        resetPostgresPool(15_000);
+      }
+    }
+  }
+  const local = readOpsRuntimeFile();
+  if (key === 'session_signing_secret' && local.sessionSigningSecret) {
+    return local.sessionSigningSecret;
+  }
+  if (key === 'bootstrap_credentials' && local.bootstrapUsername && local.bootstrapPasswordHash) {
+    return JSON.stringify({
+      username: local.bootstrapUsername,
+      passwordHash: local.bootstrapPasswordHash
+    });
+  }
+  return null;
+}
+
+async function writeOpsConfigValue(key: string, value: string): Promise<void> {
+  const pool = await getPostgresPool();
+  if (pool) {
+    try {
+      await ensureNeonTables(pool);
+      await pool.query(
+        `INSERT INTO ops_runtime_config (config_key, config_value, updated_at)
+         VALUES ($1, $2, NOW())
+         ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = NOW();`,
+        [key, value]
+      );
+    } catch (err: any) {
+      if (isNetworkOrDnsDbError(err)) {
+        resetPostgresPool(15_000);
+      }
+    }
+  }
+  if (key === 'session_signing_secret') {
+    writeOpsRuntimeFile({ sessionSigningSecret: value });
+  } else if (key === 'bootstrap_credentials') {
+    try {
+      const parsed = JSON.parse(value);
+      writeOpsRuntimeFile({
+        bootstrapUsername: parsed.username,
+        bootstrapPasswordHash: parsed.passwordHash
+      });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function getSessionSigningSecret(): Promise<string> {
+  const envSecret = readFirstEnv(['SESSION_SECRET', 'OPS_SESSION_SECRET']);
+  if (envSecret && envSecret.length >= 16) return envSecret;
+
+  if (inMemoryRuntimeSecret) return inMemoryRuntimeSecret;
+
+  const stored = await readOpsConfigValue('session_signing_secret');
+  if (stored && stored.length >= 32) {
+    inMemoryRuntimeSecret = stored;
+    return stored;
+  }
+
+  const generated = crypto.randomBytes(32).toString('hex');
+  inMemoryRuntimeSecret = generated;
+  await writeOpsConfigValue('session_signing_secret', generated);
+  return generated;
+}
+
+function timingSafeSha256Equal(a: string, b: string): boolean {
+  const ha = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hb = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function hashScryptPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyScryptPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(derived, expectedBuf);
+  } catch {
+    return false;
+  }
+}
+
+async function getConfiguredCredentialsMode(): Promise<
+  | { mode: 'env'; username: string; password: string }
+  | { mode: 'bootstrap'; username: string; passwordHash: string }
+  | { mode: 'unconfigured' }
+> {
+  const envUser = readFirstEnv(['ADMIN_USERNAME']);
+  const envPass = readFirstEnv(['ADMIN_PASSWORD']);
+  if (envUser && envPass) {
+    return { mode: 'env', username: envUser, password: envPass };
+  }
+
+  if (inMemoryBootstrapCreds) {
+    return {
+      mode: 'bootstrap',
+      username: inMemoryBootstrapCreds.username,
+      passwordHash: inMemoryBootstrapCreds.passwordHash
+    };
+  }
+
+  const stored = await readOpsConfigValue('bootstrap_credentials');
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed?.username && parsed?.passwordHash) {
+        inMemoryBootstrapCreds = {
+          username: String(parsed.username),
+          passwordHash: String(parsed.passwordHash)
+        };
+        return {
+          mode: 'bootstrap',
+          username: inMemoryBootstrapCreds.username,
+          passwordHash: inMemoryBootstrapCreds.passwordHash
+        };
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+
+  return { mode: 'unconfigured' };
+}
+
+async function signOpsToken(username: string): Promise<{ token: string; expiresAt: number }> {
+  const secret = await getSessionSigningSecret();
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + 8 * 60 * 60; // 8 hours
+  const payloadB64 = Buffer.from(
+    JSON.stringify({ sub: username, iat, exp, v: 1 }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
+  return { token: `${payloadB64}.${sig}`, expiresAt: exp * 1000 };
+}
+
+async function verifyOpsBearerToken(
+  authHeaderRaw: string | string[] | undefined
+): Promise<{ valid: boolean; username?: string }> {
+  const headerStr = Array.isArray(authHeaderRaw)
+    ? authHeaderRaw[0] || ''
+    : typeof authHeaderRaw === 'string'
+    ? authHeaderRaw
+    : '';
+  const match = /^Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(headerStr.trim());
+  if (!match) return { valid: false };
+  const [payloadB64, sigB64] = match[1].split('.');
+  if (!payloadB64 || !sigB64) return { valid: false };
+
+  const secret = await getSessionSigningSecret();
+  const expectedSig = crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
+  if (!timingSafeSha256Equal(sigB64, expectedSig)) {
+    return { valid: false };
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!decoded || typeof decoded.sub !== 'string' || typeof decoded.exp !== 'number') {
+      return { valid: false };
+    }
+    if (decoded.exp < nowSec) {
+      return { valid: false };
+    }
+    return { valid: true, username: decoded.sub };
+  } catch {
+    return { valid: false };
+  }
+}
+
+function isSameOriginMutationAllowed(headers?: Record<string, string | string[] | undefined>): boolean {
+  if (!headers) return true;
+  const hostHeader = Array.isArray(headers['x-forwarded-host'])
+    ? headers['x-forwarded-host'][0]
+    : headers['x-forwarded-host'] || headers.host || '';
+  const reqHost = cleanText(String(hostHeader), 200).toLowerCase();
+  if (!reqHost) return true;
+
+  const originRaw = Array.isArray(headers.origin) ? headers.origin[0] : headers.origin;
+  const refererRaw = Array.isArray(headers.referer) ? headers.referer[0] : headers.referer;
+  const candidate = originRaw || refererRaw;
+  if (!candidate) return true;
+  try {
+    const parsed = new URL(String(candidate));
+    return parsed.host.toLowerCase() === reqHost;
+  } catch {
+    return false;
+  }
+}
+
+function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const entry = loginFailuresByIp.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= 10) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function recordLoginFailure(ip: string): void {
+  const now = Date.now();
+  const entry = loginFailuresByIp.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    loginFailuresByIp.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+  } else {
+    entry.count += 1;
+  }
+  if (loginFailuresByIp.size > 2000) {
+    const firstKey = loginFailuresByIp.keys().next().value;
+    if (firstKey) loginFailuresByIp.delete(firstKey);
+  }
+}
+
+function clearLoginFailures(ip: string): void {
+  loginFailuresByIp.delete(ip);
+}
+
+async function listAllOrdersMerged(): Promise<StoredOrderMetadataItem[]> {
+  const localRows = readLocalMetadataRows();
+  const pool = await getPostgresPool();
+  if (!pool) {
+    return localRows;
+  }
+
+  try {
+    await ensureNeonTables(pool);
+    const result = await pool.query(
+      `SELECT id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at, created_at
+       FROM form_metadata
+       ORDER BY id DESC
+       LIMIT 300;`
+    );
+    const byKey = new Map<string, StoredOrderMetadataItem>();
+    for (const row of result?.rows || []) {
+      const orderId = cleanText(row.order_id, 60) || `row_${row.id}`;
+      if (byKey.has(orderId)) continue;
+      byKey.set(orderId, {
+        id: Number(row.id) || 0,
+        orderId,
+        firstPartyName: cleanText(row.first_party_name, 150) || 'Applicant',
+        formName: cleanText(row.form_name, 200) || 'Legal Agreement',
+        docDate: cleanText(row.doc_date, 40),
+        docTime: cleanText(row.doc_time, 40),
+        timestamp: cleanText(row.timestamp, 60) || (row.created_at ? new Date(row.created_at).toISOString() : ''),
+        totalPrice: cleanText(row.total_price, 40) || '0',
+        deliveryType: cleanText(row.delivery_type, 80) || 'Digital Copy',
+        orderStatus: normalizeStoredOrderStatus(row.order_status),
+        customStatusText: cleanText(row.custom_status_text, 280),
+        statusUpdatedAt: row.status_updated_at
+          ? new Date(row.status_updated_at).toISOString()
+          : cleanText(row.timestamp, 60)
+      });
+    }
+    for (const localRow of localRows) {
+      if (localRow.orderId && !byKey.has(localRow.orderId)) {
+        byKey.set(localRow.orderId, localRow);
+      }
+    }
+    return Array.from(byKey.values());
+  } catch (err: any) {
+    if (isNetworkOrDnsDbError(err)) {
+      resetPostgresPool(15_000);
+    }
+    return localRows;
+  }
+}
+
+async function updateStoredOrderStatus(params: {
+  orderId: string;
+  orderStatus: StoredOrderStatus;
+  customStatusText?: string;
+}): Promise<StoredOrderMetadataItem | null> {
+  const cleanOrderId = cleanText(params.orderId, 60);
+  if (!cleanOrderId) return null;
+
+  const nextStatus = params.orderStatus;
+  const nextCustomText =
+    nextStatus === 'Custom' ? cleanText(params.customStatusText, 280) : '';
+  const nowIso = new Date().toISOString();
+
+  await withMetadataLock(async () => {
+    const rows = [...readLocalMetadataRows()];
+    const idx = rows.findIndex((r) => r.orderId === cleanOrderId);
+    if (idx >= 0) {
+      rows[idx] = {
+        ...rows[idx],
+        orderStatus: nextStatus,
+        customStatusText: nextCustomText,
+        statusUpdatedAt: nowIso
+      };
+      writeLocalMetadataRows(rows);
+    }
+  });
+
+  const pool = await getPostgresPool();
+  if (pool) {
+    try {
+      await ensureNeonTables(pool);
+      const updRes = await pool.query(
+        `UPDATE form_metadata
+         SET order_status = $2,
+             custom_status_text = $3,
+             status_updated_at = NOW()
+         WHERE order_id = $1
+         RETURNING id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at;`,
+        [cleanOrderId, nextStatus, nextCustomText]
+      );
+      if (updRes?.rows?.[0]) {
+        const row = updRes.rows[0];
+        return {
+          id: Number(row.id) || 0,
+          orderId: cleanText(row.order_id, 60),
+          firstPartyName: cleanText(row.first_party_name, 150) || 'Applicant',
+          formName: cleanText(row.form_name, 200) || 'Legal Agreement',
+          docDate: cleanText(row.doc_date, 40),
+          docTime: cleanText(row.doc_time, 40),
+          timestamp: cleanText(row.timestamp, 60),
+          totalPrice: cleanText(row.total_price, 40) || '0',
+          deliveryType: cleanText(row.delivery_type, 80) || 'Digital Copy',
+          orderStatus: normalizeStoredOrderStatus(row.order_status),
+          customStatusText: cleanText(row.custom_status_text, 280),
+          statusUpdatedAt: row.status_updated_at
+            ? new Date(row.status_updated_at).toISOString()
+            : nowIso
+        };
+      }
+    } catch (err: any) {
+      if (isNetworkOrDnsDbError(err)) {
+        resetPostgresPool(15_000);
+      }
+    }
+  }
+
+  const localUpdated = readLocalMetadataRows().find((r) => r.orderId === cleanOrderId);
+  return localUpdated || null;
+}
+
+export async function lookupPublicOrderStatuses(orderIdsRaw: unknown): Promise<{
+  statuses: Record<
+    string,
+    {
+      orderStatus: StoredOrderStatus;
+      customStatusText: string;
+      statusUpdatedAt: string;
+    }
+  >;
+}> {
+  const cleanIds = Array.isArray(orderIdsRaw)
+    ? Array.from(
+        new Set(
+          orderIdsRaw
+            .map((id) => cleanText(id, 60))
+            .filter((id) => Boolean(id) && !id.startsWith('row_'))
+        )
+      ).slice(0, 50)
+    : [];
+
+  const statuses: Record<
+    string,
+    { orderStatus: StoredOrderStatus; customStatusText: string; statusUpdatedAt: string }
+  > = {};
+
+  if (cleanIds.length === 0) {
+    return { statuses };
+  }
+
+  // First fill from local mirror
+  for (const row of readLocalMetadataRows()) {
+    if (cleanIds.includes(row.orderId)) {
+      statuses[row.orderId] = {
+        orderStatus: row.orderStatus,
+        customStatusText: row.customStatusText,
+        statusUpdatedAt: row.statusUpdatedAt
+      };
+    }
+  }
+
+  // Authoritative Neon Postgres lookup
+  const pool = await getPostgresPool();
+  if (pool) {
+    try {
+      await ensureNeonTables(pool);
+      const res = await pool.query(
+        `SELECT DISTINCT ON (order_id) order_id, order_status, custom_status_text, status_updated_at
+         FROM form_metadata
+         WHERE order_id = ANY($1::text[])
+         ORDER BY order_id, id DESC;`,
+        [cleanIds]
+      );
+      for (const row of res?.rows || []) {
+        const oid = cleanText(row.order_id, 60);
+        if (!oid) continue;
+        statuses[oid] = {
+          orderStatus: normalizeStoredOrderStatus(row.order_status),
+          customStatusText: cleanText(row.custom_status_text, 280),
+          statusUpdatedAt: row.status_updated_at
+            ? new Date(row.status_updated_at).toISOString()
+            : ''
+        };
+      }
+    } catch (err: any) {
+      if (isNetworkOrDnsDbError(err)) {
+        resetPostgresPool(15_000);
+      }
+    }
+  }
+
+  return { statuses };
+}
+
+export async function processOrdersOpsRequest(
+  body: Record<string, any>,
+  reqMeta?: {
+    headers?: Record<string, string | string[] | undefined>;
+    remoteAddress?: string;
+  }
+): Promise<{
+  statusCode: number;
+  payload: Record<string, any>;
+}> {
+  const action = cleanText(body?.action, 40);
+
+  // Public scoped dashboard status lookup (only queries caller's own orderIds)
+  if (action === 'status-lookup') {
+    const result = await lookupPublicOrderStatuses(body?.orderIds);
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        ...result
+      }
+    };
+  }
+
+  if (!isSameOriginMutationAllowed(reqMeta?.headers)) {
+    return {
+      statusCode: 403,
+      payload: { success: false, error: 'Cross-origin request rejected.' }
+    };
+  }
+
+  if (action === 'auth-status') {
+    const creds = await getConfiguredCredentialsMode();
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        configured: creds.mode !== 'unconfigured',
+        source: creds.mode
+      }
+    };
+  }
+
+  if (action === 'bootstrap-setup') {
+    const creds = await getConfiguredCredentialsMode();
+    if (creds.mode !== 'unconfigured') {
+      return {
+        statusCode: 409,
+        payload: {
+          success: false,
+          error: 'Credentials are already configured. Sign in with existing credentials.'
+        }
+      };
+    }
+    const username = cleanText(body?.username, 80);
+    const password = typeof body?.password === 'string' ? body.password.trim() : '';
+    if (username.length < 3) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'Username must be at least 3 characters.' }
+      };
+    }
+    if (password.length < 6 || password.length > 128) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'Password must be between 6 and 128 characters.' }
+      };
+    }
+    const passwordHash = hashScryptPassword(password);
+    inMemoryBootstrapCreds = { username, passwordHash };
+    await writeOpsConfigValue(
+      'bootstrap_credentials',
+      JSON.stringify({ username, passwordHash })
+    );
+    const { token, expiresAt } = await signOpsToken(username);
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        token,
+        expiresAt,
+        username
+      }
+    };
+  }
+
+  if (action === 'login') {
+    const clientIp = extractClientIp(reqMeta?.headers || {}, reqMeta?.remoteAddress);
+    const rate = checkLoginRateLimit(clientIp);
+    if (!rate.allowed) {
+      return {
+        statusCode: 429,
+        payload: {
+          success: false,
+          error: `Too many failed attempts. Try again in ${rate.retryAfterSec}s.`
+        }
+      };
+    }
+
+    const creds = await getConfiguredCredentialsMode();
+    if (creds.mode === 'unconfigured') {
+      return {
+        statusCode: 503,
+        payload: {
+          success: false,
+          requiresSetup: true,
+          error: 'Server credentials (ADMIN_USERNAME / ADMIN_PASSWORD) are not configured yet.'
+        }
+      };
+    }
+
+    const username = cleanText(body?.username, 80);
+    const password = typeof body?.password === 'string' ? body.password.trim() : '';
+    if (!username || !password) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'Username and password are required.' }
+      };
+    }
+
+    let valid = false;
+    if (creds.mode === 'env') {
+      const userMatch = timingSafeSha256Equal(username, creds.username);
+      const passMatch = timingSafeSha256Equal(password, creds.password);
+      valid = userMatch && passMatch;
+    } else {
+      const userMatch = timingSafeSha256Equal(username, creds.username);
+      const passMatch = verifyScryptPassword(password, creds.passwordHash);
+      valid = userMatch && passMatch;
+    }
+
+    if (!valid) {
+      recordLoginFailure(clientIp);
+      return {
+        statusCode: 401,
+        payload: { success: false, error: 'Invalid username or password.' }
+      };
+    }
+
+    clearLoginFailures(clientIp);
+    const { token, expiresAt } = await signOpsToken(username);
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        token,
+        expiresAt,
+        username
+      }
+    };
+  }
+
+  // Protected routes below require verified Bearer session token
+  const session = await verifyOpsBearerToken(reqMeta?.headers?.authorization);
+  if (!session.valid) {
+    return {
+      statusCode: 401,
+      payload: { success: false, error: 'Unauthorized or expired session. Please sign in again.' }
+    };
+  }
+
+  if (action === 'list') {
+    const orders = await listAllOrdersMerged();
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        orders
+      }
+    };
+  }
+
+  if (action === 'update-status') {
+    const orderId = cleanText(body?.orderId, 60);
+    const rawStatus = cleanText(body?.orderStatus, 30);
+    const customStatusText = cleanText(body?.customStatusText, 280);
+
+    if (!orderId) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'orderId is required.' }
+      };
+    }
+    if (
+      rawStatus !== 'Confirmed' &&
+      rawStatus !== 'Pending' &&
+      rawStatus !== 'Cancelled' &&
+      rawStatus !== 'Custom'
+    ) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'Invalid orderStatus.' }
+      };
+    }
+    if (rawStatus === 'Custom' && !customStatusText) {
+      return {
+        statusCode: 400,
+        payload: { success: false, error: 'Message text is required for Send Request.' }
+      };
+    }
+
+    const updated = await updateStoredOrderStatus({
+      orderId,
+      orderStatus: rawStatus,
+      customStatusText
+    });
+    if (!updated) {
+      return {
+        statusCode: 404,
+        payload: { success: false, error: 'Order record not found.' }
+      };
+    }
+
+    return {
+      statusCode: 200,
+      payload: {
+        success: true,
+        order: updated
+      }
+    };
+  }
+
+  return {
+    statusCode: 400,
+    payload: { success: false, error: 'Unsupported action.' }
   };
 }
 

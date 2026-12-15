@@ -67,6 +67,7 @@ import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuida
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { FormRequestTabBar, HorizontalSwipeContainer, WizardModeTab } from './FormRequestTabBar';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
+import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import {
   CreatorSponsorshipPage4,
   CreatorSponsorshipDetails,
@@ -1419,6 +1420,26 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const skipPage3ForBack = isUnilateral && !isMinorGuardianFlow && !isAntiRaggingForm;
+  const wizardBackDepth =
+    submittedOrder || activeTab === 'request'
+      ? 0
+      : currentPage <= 1
+        ? 0
+        : currentPage === 2
+          ? 1
+          : currentPage === 3
+            ? 2
+            : currentPage === 4
+              ? skipPage3ForBack
+                ? 2
+                : 3
+              : skipPage3ForBack
+                ? 3
+                : 4;
+  useBackDepth(wizardBackDepth, handlePrev);
+  useBackStep(!submittedOrder && activeTab === 'request', () => setActiveTab('form'));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
