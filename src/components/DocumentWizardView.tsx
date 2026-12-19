@@ -3811,7 +3811,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
         orderId: newOrderId,
-        deliveryType: getPlanOrderDeliveryType(selectedPlan)
+        deliveryType: getPlanOrderDeliveryType(selectedPlan),
+        showStatus: 'Form' as const,
+        submissionType: 'form' as const
       };
 
       submitOrderInBackground({
@@ -3842,7 +3844,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         shippingAddress: selectedPlan === 'online_plus_physical' ? shippingAddress : undefined,
         pincode: selectedPlan === 'online_plus_physical' ? shippingPincode : undefined,
         shippingPhone: selectedPlan === 'online_plus_physical' ? shippingPhone : undefined,
-        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered'
+        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered',
+        submissionType: 'form',
+        showStatus: 'Form'
       };
 
       setSubmittedOrder(newOrder);
@@ -4025,6 +4029,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           categoryLabel={initialDoc.category}
           onBack={onBack}
           onSwitchToForm={() => setActiveTab('form')}
+          onOrderCreated={onOrderCreated}
         />
       ) : (
       /* Main Wizard Form Container */

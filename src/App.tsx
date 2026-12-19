@@ -38,6 +38,13 @@ import {
   preloadAllWizardChunks
 } from './utils/wizardPreload';
 import { useBackStep } from './utils/backNavigation';
+import {
+  clearGuestOrders,
+  getUserScopeId,
+  loadScopedOrders,
+  purgeLegacySharedOrdersKey,
+  saveScopedOrders
+} from './utils/userOrderStorage';
 
 const DocumentWizardView = lazy(() => loadDocumentWizardModule().then((module) => ({ default: module.DocumentWizardView })));
 const RentLeaseWizardView = lazy(() => loadRentLeaseWizardModule().then((module) => ({ default: module.RentLeaseWizardView })));
@@ -159,19 +166,25 @@ export default function App() {
     };
   });
 
-  // Orders / Records - Clean by default, only populated when user files an application
+  // Orders / Records - Strictly isolated per logged-in user account (zero cross-account leakage)
   const [orders, setOrders] = useState<OrderItem[]>(() => {
+    purgeLegacySharedOrdersKey();
     try {
-      const saved = localStorage.getItem('ctc_user_orders_v2');
-      if (saved) {
-        const parsed: OrderItem[] = JSON.parse(saved);
-        // Exclude old mock demo order IDs
-        const filtered = parsed.filter(o => o.orderId !== 'CTC-849120' && o.orderId !== 'CTC-520194');
-        return filtered;
+      const savedProfile = localStorage.getItem('ctc_user_profile_v2');
+      if (savedProfile) {
+        const parsedProfile = JSON.parse(savedProfile);
+        const initialScope = getUserScopeId(parsedProfile);
+        return loadScopedOrders(initialScope);
       }
     } catch {}
-    return [];
+    return loadScopedOrders(null);
   });
+
+  const activeUserScope = React.useMemo(
+    () => getUserScopeId(profile),
+    [profile.isLoggedIn, profile.ctcId, profile.phone, profile.email]
+  );
+  const loadedScopeRef = React.useRef<string | null>(activeUserScope);
 
   useEffect(() => {
     try {
@@ -219,13 +232,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('ctc_user_orders_v2', JSON.stringify(orders));
-    } catch {}
-  }, [orders]);
+    if (loadedScopeRef.current !== activeUserScope) {
+      loadedScopeRef.current = activeUserScope;
+      setOrders(loadScopedOrders(activeUserScope));
+      return;
+    }
+    saveScopedOrders(activeUserScope, orders);
+  }, [activeUserScope, orders]);
 
   const handleOrderCreated = (newOrder: OrderItem) => {
-    setOrders((prev) => [newOrder, ...prev]);
+    const scopedOrder: OrderItem = {
+      ...newOrder,
+      ...(activeUserScope ? { ownerId: activeUserScope } : {})
+    };
+    setOrders((prev) => [scopedOrder, ...prev]);
   };
 
   const handleUpdateOrder = (updatedOrder: OrderItem) => {
@@ -273,24 +293,47 @@ export default function App() {
   );
 
   const handleLogout = () => {
-    setProfile((prev) => ({
-      ...prev,
+    const clearedProfile: UserProfile = {
+      name: '',
+      phone: '',
+      email: '',
+      city: '',
+      state: '',
       isLoggedIn: false
-    }));
+    };
+    clearGuestOrders();
+    loadedScopeRef.current = null;
+    setProfile(clearedProfile);
+    setOrders([]);
+    try {
+      localStorage.setItem('ctc_user_profile_v2', JSON.stringify(clearedProfile));
+    } catch {}
   };
 
   const handleLoginSuccess = (loginData: Partial<UserProfile>) => {
+    // Build a clean profile for the newly signed-in account so no previous user's fields leak
     const nextProfile: UserProfile = {
-      ...profile,
-      ...loginData,
+      name: loginData.name || '',
+      phone: loginData.phone || '',
+      email: loginData.email || '',
+      city: loginData.city || '',
+      state: loginData.state || '',
+      gstin: loginData.gstin,
+      gender: loginData.gender,
+      ctcId: loginData.ctcId,
+      assistantMode: loginData.assistantMode,
       isLoggedIn: true
     };
+    const nextScope = getUserScopeId(nextProfile);
+    clearGuestOrders();
+    loadedScopeRef.current = nextScope;
     setProfile(nextProfile);
-    // Persist synchronously before opening AgentWelcomeModal so voice engine immediately reads gender & name
+    setOrders(loadScopedOrders(nextScope));
+    // Persist synchronously before opening AgentWelcomeModal
     try {
       localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
     } catch {}
-    setStoredVoiceAiPersona(nextProfile.gender === 'male' ? 'leo' : 'lumi');
+    // Do not lock voice persona to gender at login; AgentWelcomeModal always plays the combined Lumi + Leo sequence
     setIsAgentWelcomeOpen(true);
   };
 
@@ -463,14 +506,21 @@ export default function App() {
           /* TAB 1: Home */
           activeService ? (
             activeService.title === 'GST Registration' ? (
-              <GstRegistrationWizard onBack={() => { stopServiceVoice(); setActiveService(null); }} />
+              <GstRegistrationWizard
+                onBack={() => { stopServiceVoice(); setActiveService(null); }}
+                onOrderCreated={handleOrderCreated}
+              />
             ) : activeService.title === 'MSME Udyam Registration' ? (
-              <UdyamRegistrationWizard onBack={() => { stopServiceVoice(); setActiveService(null); }} />
+              <UdyamRegistrationWizard
+                onBack={() => { stopServiceVoice(); setActiveService(null); }}
+                onOrderCreated={handleOrderCreated}
+              />
             ) : (
               <ServiceFormView
                 category={activeService.category}
                 title={activeService.title}
                 onBack={() => { stopServiceVoice(); setActiveService(null); }}
+                onOrderCreated={handleOrderCreated}
               />
             )
           ) : (
@@ -869,12 +919,13 @@ export default function App() {
             } catch {}
             setIsAgentWelcomeOpen(false);
           }}
-          onContinueWithAgent={() => {
+          onContinueWithAgent={(selectedPersona) => {
             const nextProfile: UserProfile = { ...profile, assistantMode: 'assistant' };
             setProfile(nextProfile);
             try {
               localStorage.setItem('ctc_user_profile_v2', JSON.stringify(nextProfile));
             } catch {}
+            setStoredVoiceAiPersona(selectedPersona);
             setIsAgentWelcomeOpen(false);
           }}
         />

@@ -9,11 +9,13 @@ import {
   AlertCircle,
   FileText,
   Truck,
-  ShieldCheck
+  ShieldCheck,
+  PhoneCall
 } from 'lucide-react';
 import { OrderItem } from '../types';
 import { showToast } from '../services/toastService';
 import { useBackStep } from '../utils/backNavigation';
+import { isRequestOrder } from '../utils/userOrderStorage';
 
 interface DashboardViewProps {
   orders: OrderItem[];
@@ -36,6 +38,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSyncOrderStatuses
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [recordTab, setRecordTab] = useState<'form' | 'request'>('form');
   const [fromMonth, setFromDate] = useState('');
   const [toMonth, setToDate] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
@@ -119,9 +122,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return order.status;
   };
 
-  // Filter orders by search query and date range
+  const formOrders = useMemo(
+    () => orders.filter((o) => !isRequestOrder(o)),
+    [orders]
+  );
+
+  const requestOrders = useMemo(
+    () => orders.filter((o) => isRequestOrder(o)),
+    [orders]
+  );
+
+  const activeSourceOrders = recordTab === 'request' ? requestOrders : formOrders;
+
+  // Filter orders by active slider tab, search query, and date range
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
+    return activeSourceOrders.filter((order) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const statusText = getDisplayStatusLabel(order).toLowerCase();
@@ -141,7 +156,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       return true;
     });
-  }, [orders, searchQuery, fromMonth, toMonth]);
+  }, [activeSourceOrders, searchQuery, fromMonth, toMonth]);
 
   const getStatusBadgeClass = (status: OrderItem['status']) => {
     switch (status) {
@@ -234,7 +249,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ₹{totalSpend.toLocaleString('en-IN')}
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">
-            Across {orders.length} agreements
+            Across {formOrders.length} forms · {requestOrders.length} requests
           </span>
         </div>
 
@@ -272,6 +287,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Clear
             </button>
           )}
+        </div>
+
+        {/* Form / Request 2-Option Slider */}
+        <div
+          role="tablist"
+          aria-label="Filter between Forms and Requests"
+          className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/90"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recordTab === 'form'}
+            onClick={() => setRecordTab('form')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 cursor-pointer ${
+              recordTab === 'form'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+            }`}
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span>Form</span>
+            <span
+              className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                recordTab === 'form'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {formOrders.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recordTab === 'request'}
+            onClick={() => setRecordTab('request')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all duration-200 cursor-pointer ${
+              recordTab === 'request'
+                ? 'bg-[#15803d] text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+            }`}
+          >
+            <PhoneCall className="w-4 h-4 shrink-0" />
+            <span>Request</span>
+            <span
+              className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                recordTab === 'request'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {requestOrders.length}
+            </span>
+          </button>
         </div>
 
         {/* Date Filter: To and From */}
@@ -322,7 +392,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1 mb-1">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-            All Records ({filteredOrders.length})
+            {recordTab === 'request'
+              ? `Requests (${filteredOrders.length})`
+              : `Forms (${filteredOrders.length})`}
           </span>
           <span className="text-[11px] text-slate-400">
             Click to view status &amp; timeline
@@ -331,74 +403,106 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {filteredOrders.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500">
-            <FileText className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-            <p className="text-sm font-bold text-slate-700">No records found</p>
+            {recordTab === 'request' ? (
+              <PhoneCall className="w-8 h-8 mx-auto text-emerald-300 mb-2" />
+            ) : (
+              <FileText className="w-8 h-8 mx-auto text-blue-200 mb-2" />
+            )}
+            <p className="text-sm font-bold text-slate-700">
+              {recordTab === 'request' ? 'No requests found' : 'No forms found'}
+            </p>
             <p className="text-xs text-slate-400 mt-0.5">
-              Adjust date filters or create an agreement from the Home tab.
+              {recordTab === 'request'
+                ? 'Submitted 1-hour callback and service requests will appear here.'
+                : 'Adjust date filters or create an agreement from the Home tab.'}
             </p>
           </div>
         ) : (
-          filteredOrders.map((order) => (
-            <div
-              key={order.orderId}
-              onClick={() => setSelectedOrder(order)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setSelectedOrder(order);
-                }
-              }}
-              className="group bg-white hover:bg-blue-50/40 active:bg-blue-100/40 border border-slate-200/90 hover:border-blue-300 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none"
-            >
-              {/* Document Name and Date */}
-              <div className="min-w-0 pr-3">
-                <h3 className="text-sm sm:text-base font-semibold text-black group-hover:text-blue-700 transition-colors truncate">
-                  {order.docTitle}
-                </h3>
-                <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
-                  <span>{order.date}</span>
-                  <span>&bull;</span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    {order.orderId}
+          filteredOrders.map((order) => {
+            const isReq = isRequestOrder(order);
+            return (
+              <div
+                key={order.orderId}
+                onClick={() => setSelectedOrder(order)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedOrder(order);
+                  }
+                }}
+                className={`group bg-white border border-slate-200/90 rounded-xl px-4 py-3.5 shadow-2xs hover:shadow-xs transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none ${
+                  isReq
+                    ? 'hover:bg-emerald-50/40 active:bg-emerald-100/40 hover:border-emerald-300'
+                    : 'hover:bg-blue-50/40 active:bg-blue-100/40 hover:border-blue-300'
+                }`}
+              >
+                {/* Document Name and Date */}
+                <div className="min-w-0 pr-3">
+                  <h3
+                    className={`text-sm sm:text-base font-semibold text-black transition-colors truncate ${
+                      isReq ? 'group-hover:text-[#15803d]' : 'group-hover:text-blue-700'
+                    }`}
+                  >
+                    {order.docTitle}
+                  </h3>
+                  <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                    <span>{order.date}</span>
+                    <span>&bull;</span>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {order.orderId}
+                    </span>
+                    {!isReq && (
+                      <>
+                        <span>&bull;</span>
+                        <span className="text-slate-600 font-medium">₹{order.totalFee}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status & Action on Right */}
+                <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                  {isReq ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#15803d] bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                      <PhoneCall className="w-3 h-3" />
+                      <span>{order.showStatus || 'Request'}</span>
+                    </span>
+                  ) : order.isPhysicalCourier ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full">
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>Speed Post</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenPhysicalModal(order, e)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 border border-slate-300 hover:border-blue-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Truck className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Order Physically</span>
+                    </button>
+                  )}
+
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full border max-w-[220px] truncate ${getStatusBadgeClass(
+                      order.status
+                    )}`}
+                    title={getDisplayStatusLabel(order)}
+                  >
+                    {getDisplayStatusLabel(order)}
                   </span>
-                  <span>&bull;</span>
-                  <span className="text-slate-600 font-medium">₹{order.totalFee}</span>
+
+                  <ChevronRight
+                    className={`w-4 h-4 text-slate-400 transition-colors ${
+                      isReq ? 'group-hover:text-[#15803d]' : 'group-hover:text-blue-600'
+                    }`}
+                  />
                 </div>
               </div>
-
-              {/* Status & Physical Order Option on Right */}
-              <div className="flex items-center gap-2.5 shrink-0">
-                {order.isPhysicalCourier ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full">
-                    <Truck className="w-3.5 h-3.5" />
-                    <span>Speed Post</span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenPhysicalModal(order, e)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 border border-slate-300 hover:border-blue-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <Truck className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Order Physically</span>
-                  </button>
-                )}
-
-                <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full border max-w-[220px] truncate ${getStatusBadgeClass(
-                    order.status
-                  )}`}
-                  title={getDisplayStatusLabel(order)}
-                >
-                  {getDisplayStatusLabel(order)}
-                </span>
-
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-colors" />
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -426,7 +530,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="p-5 space-y-4 text-xs">
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
-                <div className="text-slate-500">Document Requested:</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-slate-500">
+                    {isRequestOrder(syncedSelectedOrder) ? 'Request Submitted:' : 'Document Requested:'}
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isRequestOrder(syncedSelectedOrder)
+                        ? 'bg-emerald-50 text-[#15803d] border-emerald-200'
+                        : 'bg-blue-50 text-blue-700 border-blue-200'
+                    }`}
+                  >
+                    {isRequestOrder(syncedSelectedOrder)
+                      ? syncedSelectedOrder.showStatus || 'Request'
+                      : 'Form'}
+                  </span>
+                </div>
                 <div className="text-sm font-bold text-black">
                   {syncedSelectedOrder.docTitle}
                 </div>
@@ -475,35 +594,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               )}
 
-              {/* Physical Dispatch Card */}
-              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-slate-700 font-bold">
-                    <Truck className="w-4 h-4 text-blue-600" />
-                    <span>Physical Dispatch:</span>
+              {/* Physical Dispatch Card (Forms only) */}
+              {!isRequestOrder(syncedSelectedOrder) ? (
+                <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-slate-700 font-bold">
+                      <Truck className="w-4 h-4 text-blue-600" />
+                      <span>Physical Dispatch:</span>
+                    </div>
+                    {syncedSelectedOrder.isPhysicalCourier ? (
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        Booked (Speed Post)
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPhysicalModal(syncedSelectedOrder)}
+                        className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Order Physically (+₹50)
+                      </button>
+                    )}
                   </div>
-                  {syncedSelectedOrder.isPhysicalCourier ? (
-                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      Booked (Speed Post)
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenPhysicalModal(syncedSelectedOrder)}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
-                    >
-                      Order Physically (+₹50)
-                    </button>
+
+                  {syncedSelectedOrder.isPhysicalCourier && syncedSelectedOrder.shippingAddress && (
+                    <div className="mt-2 text-[11px] text-slate-500 border-t border-slate-200 pt-1.5">
+                      <span className="font-semibold text-slate-700">Delivery Address: </span>
+                      {syncedSelectedOrder.shippingAddress} (PIN: {syncedSelectedOrder.pincode})
+                    </div>
                   )}
                 </div>
-
-                {syncedSelectedOrder.isPhysicalCourier && syncedSelectedOrder.shippingAddress && (
-                  <div className="mt-2 text-[11px] text-slate-500 border-t border-slate-200 pt-1.5">
-                    <span className="font-semibold text-slate-700">Delivery Address: </span>
-                    {syncedSelectedOrder.shippingAddress} (PIN: {syncedSelectedOrder.pincode})
+              ) : (
+                <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-200 text-emerald-900 flex items-start gap-2">
+                  <PhoneCall className="w-4 h-4 text-[#15803d] shrink-0 mt-0.5" />
+                  <div>
+                    <strong>Callback Request Tracked:</strong>
+                    <p className="mt-0.5 text-[11px] text-emerald-800">
+                      Only non-sensitive request metadata is stored here for live status tracking. Our team will contact you shortly.
+                    </p>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Pending duration message if pending */}
               {syncedSelectedOrder.status === 'Processing' ||
@@ -522,27 +653,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               ) : null}
 
-              {/* Charges Summary */}
-              <div className="border border-slate-200 rounded-xl p-3 space-y-2">
-                <div className="flex justify-between text-slate-600">
-                  <span>Standard Drafting &amp; e-Stamp:</span>
-                  <span>₹{syncedSelectedOrder.baseFee}</span>
-                </div>
-                {syncedSelectedOrder.deliveryFee > 0 && (
-                  <div className="flex justify-between text-blue-600">
-                    <span>Physical Dispatch / Expedited Fee:</span>
-                    <span>+₹{syncedSelectedOrder.deliveryFee}</span>
+              {/* Charges Summary (Forms only) */}
+              {!isRequestOrder(syncedSelectedOrder) && (
+                <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Standard Drafting &amp; e-Stamp:</span>
+                    <span>₹{syncedSelectedOrder.baseFee}</span>
                   </div>
-                )}
-                <div className="border-t border-slate-200 pt-1.5 flex justify-between font-bold text-sm text-black">
-                  <span>Total Amount:</span>
-                  <span>₹{syncedSelectedOrder.totalFee}</span>
+                  {syncedSelectedOrder.deliveryFee > 0 && (
+                    <div className="flex justify-between text-blue-600">
+                      <span>Physical Dispatch / Expedited Fee:</span>
+                      <span>+₹{syncedSelectedOrder.deliveryFee}</span>
+                    </div>
+                  )}
+                  <div className="border-t border-slate-200 pt-1.5 flex justify-between font-bold text-sm text-black">
+                    <span>Total Amount:</span>
+                    <span>₹{syncedSelectedOrder.totalFee}</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
-              {!syncedSelectedOrder.isPhysicalCourier ? (
+              {!isRequestOrder(syncedSelectedOrder) && !syncedSelectedOrder.isPhysicalCourier ? (
                 <button
                   type="button"
                   onClick={() => handleOpenPhysicalModal(syncedSelectedOrder)}
@@ -552,7 +685,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span>Order Physically</span>
                 </button>
               ) : (
-                <span className="text-xs text-slate-400">Physical courier included</span>
+                <span className="text-xs text-slate-400">
+                  {isRequestOrder(syncedSelectedOrder) ? 'Request status syncs live' : 'Physical courier included'}
+                </span>
               )}
 
               <button

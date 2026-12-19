@@ -3,12 +3,14 @@ import { ArrowLeft } from 'lucide-react';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
+import { OrderItem } from '../types';
 
 interface GstRegistrationWizardProps {
   onBack: () => void;
+  onOrderCreated?: (order: OrderItem) => void;
 }
 
-export const GstRegistrationWizard: React.FC<GstRegistrationWizardProps> = ({ onBack }) => {
+export const GstRegistrationWizard: React.FC<GstRegistrationWizardProps> = ({ onBack, onOrderCreated }) => {
   const [selectedTitle, setSelectedTitle] = useState('GST Registration');
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export const GstRegistrationWizard: React.FC<GstRegistrationWizardProps> = ({ on
         categoryLabel="Registrations"
         onBack={handleBack}
         onItemChange={setSelectedTitle}
+        onOrderCreated={onOrderCreated}
       />
     </div>
   );

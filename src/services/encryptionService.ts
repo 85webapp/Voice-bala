@@ -3,6 +3,7 @@ import {
   FINAL_LEGAL_DECLARATION_CHECKBOXES,
   IMPORTANT_LEGAL_NOTICE_TEXT
 } from '../data/legalConsentTexts';
+import { updateOrderIdInScopedStorage } from '../utils/userOrderStorage';
 
 export const WEBSITE_B_API_ENDPOINT = 'https://2nd-bew.vercel.app/api/receive-order';
 
@@ -154,6 +155,8 @@ export interface LightweightMetadata {
   docDate?: string;
   docTime?: string;
   deliveryType?: string;
+  showStatus?: ShowStatusType;
+  submissionType?: 'form' | 'request';
 }
 
 export interface UploadedDocumentPayload {
@@ -601,7 +604,15 @@ export async function saveLightweightMetadata(
         docTime,
         timestamp: validDate.toISOString(),
         totalPrice: String(metadata.totalPrice),
-        deliveryType: metadata.deliveryType || 'Digital Copy'
+        deliveryType: metadata.deliveryType || 'Digital Copy',
+        showStatus:
+          metadata.showStatus ||
+          (metadata.submissionType === 'request' ? 'Request' : 'Form'),
+        submissionType:
+          metadata.submissionType ||
+          (metadata.showStatus === 'Request' || metadata.showStatus === 'Request 1-Hour Callback'
+            ? 'request'
+            : 'form')
       })
     });
 
@@ -1222,27 +1233,7 @@ function updateStoredLocalOrderId(tempOrderId: string, confirmedOrderId: string)
   if (typeof window === 'undefined' || !tempOrderId || !confirmedOrderId || tempOrderId === confirmedOrderId) {
     return;
   }
-  try {
-    const saved = window.localStorage.getItem('ctc_user_orders_v2');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        let changed = false;
-        const next = parsed.map((o: any) => {
-          if (o && o.orderId === tempOrderId) {
-            changed = true;
-            return { ...o, orderId: confirmedOrderId };
-          }
-          return o;
-        });
-        if (changed) {
-          window.localStorage.setItem('ctc_user_orders_v2', JSON.stringify(next));
-        }
-      }
-    }
-  } catch {
-    // ignore storage sync error
-  }
+  updateOrderIdInScopedStorage(tempOrderId, confirmedOrderId);
 
   try {
     window.dispatchEvent(

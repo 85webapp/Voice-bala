@@ -61,6 +61,9 @@ export interface OrderItem {
   pincode?: string;
   shippingPhone?: string;
   shippingStatus?: 'Pending Dispatch' | 'Dispatched via Speed Post' | 'Delivered' | 'Not Ordered';
+  submissionType?: 'form' | 'request';
+  showStatus?: 'Form' | 'Request 1-Hour Callback' | 'Request';
+  ownerId?: string;
 }
 
 export type UserGender = 'male' | 'female' | 'other';

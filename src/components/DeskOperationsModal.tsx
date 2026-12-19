@@ -5,9 +5,11 @@ import {
   Clock,
   Eye,
   EyeOff,
+  FileText,
   Lock,
   LogOut,
   MessageSquarePlus,
+  PhoneCall,
   RefreshCw,
   Search,
   Send,
@@ -32,9 +34,28 @@ interface OpsOrderRecord {
   timestamp: string;
   totalPrice: string;
   deliveryType: string;
+  showStatus?: string;
+  submissionType?: 'form' | 'request';
   orderStatus: BackendOrderStatus;
   customStatusText: string;
   statusUpdatedAt: string;
+}
+
+function isRequestOpsRecord(order: OpsOrderRecord): boolean {
+  if (order.submissionType === 'request') return true;
+  if (order.submissionType === 'form') return false;
+  if (order.showStatus === 'Request' || order.showStatus === 'Request 1-Hour Callback') {
+    return true;
+  }
+  if (order.showStatus === 'Form') return false;
+  const formLower = (order.formName || '').toLowerCase();
+  const delLower = (order.deliveryType || '').toLowerCase();
+  return (
+    formLower.includes('1-hour callback') ||
+    formLower.includes('callback request') ||
+    delLower.includes('callback request') ||
+    delLower.includes('service consultation')
+  );
 }
 
 interface DeskOperationsModalProps {
@@ -53,6 +74,7 @@ export const DeskOperationsModal: React.FC<DeskOperationsModalProps> = ({ onClos
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
+  const [deskCategory, setDeskCategory] = useState<'form' | 'request'>('form');
   const [activeTab, setActiveTab] = useState<OpsTab>('Confirmed');
   const [orders, setOrders] = useState<OpsOrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -221,27 +243,40 @@ export const DeskOperationsModal: React.FC<DeskOperationsModalProps> = ({ onClos
     setPasswordInput('');
   };
 
+  const formCategoryOrders = useMemo(
+    () => orders.filter((o) => !isRequestOpsRecord(o)),
+    [orders]
+  );
+
+  const requestCategoryOrders = useMemo(
+    () => orders.filter((o) => isRequestOpsRecord(o)),
+    [orders]
+  );
+
+  const categoryOrders = deskCategory === 'request' ? requestCategoryOrders : formCategoryOrders;
+
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return orders;
-    return orders.filter(
+    if (!q) return categoryOrders;
+    return categoryOrders.filter(
       (o) =>
         o.orderId.toLowerCase().includes(q) ||
         o.formName.toLowerCase().includes(q) ||
         o.firstPartyName.toLowerCase().includes(q) ||
         o.customStatusText.toLowerCase().includes(q) ||
-        o.orderStatus.toLowerCase().includes(q)
+        o.orderStatus.toLowerCase().includes(q) ||
+        (o.showStatus || '').toLowerCase().includes(q)
     );
-  }, [orders, searchQuery]);
+  }, [categoryOrders, searchQuery]);
 
   const counts = useMemo(() => {
     return {
-      Confirmed: orders.filter((o) => o.orderStatus === 'Confirmed').length,
-      Pending: orders.filter((o) => o.orderStatus === 'Pending').length,
-      Cancelled: orders.filter((o) => o.orderStatus === 'Cancelled').length,
-      Custom: orders.filter((o) => o.orderStatus === 'Custom').length
+      Confirmed: categoryOrders.filter((o) => o.orderStatus === 'Confirmed').length,
+      Pending: categoryOrders.filter((o) => o.orderStatus === 'Pending').length,
+      Cancelled: categoryOrders.filter((o) => o.orderStatus === 'Cancelled').length,
+      Custom: categoryOrders.filter((o) => o.orderStatus === 'Custom').length
     };
-  }, [orders]);
+  }, [categoryOrders]);
 
   const { primaryOrders, secondaryOrders } = useMemo(() => {
     if (activeTab === 'SendRequest') {
@@ -335,9 +370,18 @@ export const DeskOperationsModal: React.FC<DeskOperationsModalProps> = ({ onClos
               <h4 className="text-sm font-bold text-slate-900 leading-snug break-words">
                 {order.formName}
               </h4>
-              <div className="mt-0.5 inline-flex items-center gap-1.5">
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-xs font-bold text-[#1e40af] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
                   {order.orderId}
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                    isRequestOpsRecord(order)
+                      ? 'bg-emerald-50 text-[#15803d] border-emerald-200'
+                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                  }`}
+                >
+                  {isRequestOpsRecord(order) ? order.showStatus || 'Request' : 'Form'}
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2 py-0.5 rounded-md border max-w-full break-words ${statusInfo.badgeClass}`}
@@ -584,6 +628,69 @@ export const DeskOperationsModal: React.FC<DeskOperationsModalProps> = ({ onClos
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            {/* Form / Request 2-Option Slider */}
+            <div
+              role="tablist"
+              aria-label="Filter between Forms and Requests"
+              className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={deskCategory === 'form'}
+                onClick={() => {
+                  setDeskCategory('form');
+                  setSelectedRequestOrderId(null);
+                  setCustomMessageInput('');
+                }}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                  deskCategory === 'form'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                }`}
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>Form</span>
+                <span
+                  className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                    deskCategory === 'form'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {formCategoryOrders.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={deskCategory === 'request'}
+                onClick={() => {
+                  setDeskCategory('request');
+                  setSelectedRequestOrderId(null);
+                  setCustomMessageInput('');
+                }}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                  deskCategory === 'request'
+                    ? 'bg-[#15803d] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                }`}
+              >
+                <PhoneCall className="w-4 h-4 shrink-0" />
+                <span>Request</span>
+                <span
+                  className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                    deskCategory === 'request'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {requestCategoryOrders.length}
+                </span>
+              </button>
+            </div>
+
             {/* 4 Tabs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
@@ -671,7 +778,9 @@ export const DeskOperationsModal: React.FC<DeskOperationsModalProps> = ({ onClos
               </div>
             ) : filteredOrders.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-500">
-                No order records found yet.
+                {deskCategory === 'request'
+                  ? 'No request records found yet.'
+                  : 'No form order records found yet.'}
               </div>
             ) : (
               <div className="space-y-4">

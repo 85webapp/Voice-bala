@@ -25,6 +25,8 @@ export interface StoredOrderMetadataItem {
   timestamp: string;
   totalPrice: string;
   deliveryType: string;
+  showStatus: string;
+  submissionType: 'form' | 'request';
   orderStatus: StoredOrderStatus;
   customStatusText: string;
   statusUpdatedAt: string;
@@ -433,6 +435,8 @@ async function ensureNeonTables(pool: any): Promise<void> {
           timestamp TEXT,
           total_price TEXT,
           delivery_type TEXT,
+          show_status TEXT NOT NULL DEFAULT 'Form',
+          submission_type TEXT NOT NULL DEFAULT 'form',
           order_status TEXT NOT NULL DEFAULT 'Pending',
           custom_status_text TEXT NOT NULL DEFAULT '',
           status_updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -447,6 +451,8 @@ async function ensureNeonTables(pool: any): Promise<void> {
           ADD COLUMN IF NOT EXISTS timestamp TEXT,
           ADD COLUMN IF NOT EXISTS total_price TEXT,
           ADD COLUMN IF NOT EXISTS delivery_type TEXT,
+          ADD COLUMN IF NOT EXISTS show_status TEXT NOT NULL DEFAULT 'Form',
+          ADD COLUMN IF NOT EXISTS submission_type TEXT NOT NULL DEFAULT 'form',
           ADD COLUMN IF NOT EXISTS order_status TEXT NOT NULL DEFAULT 'Pending',
           ADD COLUMN IF NOT EXISTS custom_status_text TEXT NOT NULL DEFAULT '',
           ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMPTZ DEFAULT NOW();
@@ -1047,6 +1053,37 @@ function normalizeStoredOrderStatus(raw: unknown): StoredOrderStatus {
   return 'Pending';
 }
 
+function resolveMetadataShowStatusAndType(params: {
+  rawShowStatus?: unknown;
+  rawSubmissionType?: unknown;
+  deliveryType?: string;
+  formName?: string;
+}): { showStatus: string; submissionType: 'form' | 'request' } {
+  const cleanShow = cleanText(params.rawShowStatus, 60);
+  const cleanType = cleanText(params.rawSubmissionType, 20).toLowerCase();
+  if (cleanShow === 'Request 1-Hour Callback') {
+    return { showStatus: 'Request 1-Hour Callback', submissionType: 'request' };
+  }
+  if (cleanShow === 'Request') {
+    return { showStatus: 'Request', submissionType: 'request' };
+  }
+  if (cleanShow === 'Form') {
+    return { showStatus: 'Form', submissionType: 'form' };
+  }
+  if (cleanType === 'request') {
+    return { showStatus: 'Request', submissionType: 'request' };
+  }
+  const deliveryLower = (params.deliveryType || '').toLowerCase();
+  const formLower = (params.formName || '').toLowerCase();
+  if (deliveryLower.includes('1-hour callback') || formLower.includes('1-hour callback')) {
+    return { showStatus: 'Request 1-Hour Callback', submissionType: 'request' };
+  }
+  if (deliveryLower.includes('service consultation') || deliveryLower.includes('callback request')) {
+    return { showStatus: 'Request', submissionType: 'request' };
+  }
+  return { showStatus: 'Form', submissionType: 'form' };
+}
+
 function readLocalMetadataRows(): StoredOrderMetadataItem[] {
   if (inMemoryMetadataRows !== null) return inMemoryMetadataRows;
   try {
@@ -1056,20 +1093,32 @@ function readLocalMetadataRows(): StoredOrderMetadataItem[] {
       if (Array.isArray(parsed)) {
         inMemoryMetadataRows = parsed
           .filter((item) => item && typeof item === 'object')
-          .map((item, idx) => ({
-            id: Number.isFinite(Number(item.id)) ? Number(item.id) : idx + 1,
-            orderId: cleanText(item.orderId, 60),
-            firstPartyName: cleanText(item.firstPartyName, 150) || 'Applicant',
-            formName: cleanText(item.formName, 200) || 'Legal Agreement',
-            docDate: cleanText(item.docDate, 40),
-            docTime: cleanText(item.docTime, 40),
-            timestamp: cleanText(item.timestamp, 60),
-            totalPrice: cleanText(String(item.totalPrice ?? '0'), 40),
-            deliveryType: cleanText(item.deliveryType, 80) || 'Digital Copy',
-            orderStatus: normalizeStoredOrderStatus(item.orderStatus),
-            customStatusText: cleanText(item.customStatusText, 280),
-            statusUpdatedAt: cleanText(item.statusUpdatedAt, 60) || cleanText(item.timestamp, 60)
-          }));
+          .map((item, idx) => {
+            const formName = cleanText(item.formName, 200) || 'Legal Agreement';
+            const deliveryType = cleanText(item.deliveryType, 80) || 'Digital Copy';
+            const { showStatus, submissionType } = resolveMetadataShowStatusAndType({
+              rawShowStatus: item.showStatus,
+              rawSubmissionType: item.submissionType,
+              deliveryType,
+              formName
+            });
+            return {
+              id: Number.isFinite(Number(item.id)) ? Number(item.id) : idx + 1,
+              orderId: cleanText(item.orderId, 60),
+              firstPartyName: cleanText(item.firstPartyName, 150) || 'Applicant',
+              formName,
+              docDate: cleanText(item.docDate, 40),
+              docTime: cleanText(item.docTime, 40),
+              timestamp: cleanText(item.timestamp, 60),
+              totalPrice: cleanText(String(item.totalPrice ?? '0'), 40),
+              deliveryType,
+              showStatus,
+              submissionType,
+              orderStatus: normalizeStoredOrderStatus(item.orderStatus),
+              customStatusText: cleanText(item.customStatusText, 280),
+              statusUpdatedAt: cleanText(item.statusUpdatedAt, 60) || cleanText(item.timestamp, 60)
+            };
+          });
         return inMemoryMetadataRows;
       }
     }
@@ -1108,7 +1157,9 @@ function upsertLocalMetadataRow(entry: Omit<StoredOrderMetadataItem, 'id'>): Sto
       docTime: entry.docTime || existing.docTime,
       timestamp: entry.timestamp || existing.timestamp,
       totalPrice: entry.totalPrice || existing.totalPrice,
-      deliveryType: entry.deliveryType || existing.deliveryType
+      deliveryType: entry.deliveryType || existing.deliveryType,
+      showStatus: entry.showStatus || existing.showStatus,
+      submissionType: entry.submissionType || existing.submissionType
     };
     rows[existingIdx] = updated;
     writeLocalMetadataRows(rows);
@@ -1154,6 +1205,13 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
   const cleanOrderId = cleanText(body?.orderId, 60);
   const cleanDeliveryType =
     cleanText(body?.deliveryType || body?.natureOfDelivery, 80) || 'Digital Copy';
+  const { showStatus: cleanShowStatus, submissionType: cleanSubmissionType } =
+    resolveMetadataShowStatusAndType({
+      rawShowStatus: body?.showStatus,
+      rawSubmissionType: body?.submissionType,
+      deliveryType: cleanDeliveryType,
+      formName: cleanFormName
+    });
 
   await withMetadataLock(async () => {
     upsertLocalMetadataRow({
@@ -1165,6 +1223,8 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
       timestamp: cleanTimestamp,
       totalPrice: cleanTotalPrice,
       deliveryType: cleanDeliveryType,
+      showStatus: cleanShowStatus,
+      submissionType: cleanSubmissionType,
       orderStatus: 'Pending',
       customStatusText: '',
       statusUpdatedAt: cleanTimestamp
@@ -1193,7 +1253,9 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
                doc_time = $5,
                timestamp = $6,
                total_price = $7,
-               delivery_type = $8
+               delivery_type = $8,
+               show_status = $9,
+               submission_type = $10
            WHERE id = $1;`,
           [
             existingRes.rows[0].id,
@@ -1203,13 +1265,15 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
             cleanDocTime,
             cleanTimestamp,
             cleanTotalPrice,
-            cleanDeliveryType
+            cleanDeliveryType,
+            cleanShowStatus,
+            cleanSubmissionType
           ]
         );
       } else {
         await pool.query(
-          `INSERT INTO form_metadata (order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Pending', '', NOW());`,
+          `INSERT INTO form_metadata (order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, show_status, submission_type, order_status, custom_status_text, status_updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Pending', '', NOW());`,
           [
             cleanOrderId,
             cleanFirstParty,
@@ -1218,7 +1282,9 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
             cleanDocTime,
             cleanTimestamp,
             cleanTotalPrice,
-            cleanDeliveryType
+            cleanDeliveryType,
+            cleanShowStatus,
+            cleanSubmissionType
           ]
         );
       }
@@ -1248,7 +1314,9 @@ export async function processOrdersMetadata(body: Record<string, any>): Promise<
         docTime: cleanDocTime,
         timestamp: cleanTimestamp,
         totalPrice: cleanTotalPrice,
-        deliveryType: cleanDeliveryType
+        deliveryType: cleanDeliveryType,
+        showStatus: cleanShowStatus,
+        submissionType: cleanSubmissionType
       }
     }
   };
@@ -1540,7 +1608,7 @@ async function listAllOrdersMerged(): Promise<StoredOrderMetadataItem[]> {
   try {
     await ensureNeonTables(pool);
     const result = await pool.query(
-      `SELECT id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at, created_at
+      `SELECT id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, show_status, submission_type, order_status, custom_status_text, status_updated_at, created_at
        FROM form_metadata
        ORDER BY id DESC
        LIMIT 300;`
@@ -1549,16 +1617,26 @@ async function listAllOrdersMerged(): Promise<StoredOrderMetadataItem[]> {
     for (const row of result?.rows || []) {
       const orderId = cleanText(row.order_id, 60) || `row_${row.id}`;
       if (byKey.has(orderId)) continue;
+      const formName = cleanText(row.form_name, 200) || 'Legal Agreement';
+      const deliveryType = cleanText(row.delivery_type, 80) || 'Digital Copy';
+      const { showStatus, submissionType } = resolveMetadataShowStatusAndType({
+        rawShowStatus: row.show_status,
+        rawSubmissionType: row.submission_type,
+        deliveryType,
+        formName
+      });
       byKey.set(orderId, {
         id: Number(row.id) || 0,
         orderId,
         firstPartyName: cleanText(row.first_party_name, 150) || 'Applicant',
-        formName: cleanText(row.form_name, 200) || 'Legal Agreement',
+        formName,
         docDate: cleanText(row.doc_date, 40),
         docTime: cleanText(row.doc_time, 40),
         timestamp: cleanText(row.timestamp, 60) || (row.created_at ? new Date(row.created_at).toISOString() : ''),
         totalPrice: cleanText(row.total_price, 40) || '0',
-        deliveryType: cleanText(row.delivery_type, 80) || 'Digital Copy',
+        deliveryType,
+        showStatus,
+        submissionType,
         orderStatus: normalizeStoredOrderStatus(row.order_status),
         customStatusText: cleanText(row.custom_status_text, 280),
         statusUpdatedAt: row.status_updated_at
@@ -1617,21 +1695,31 @@ async function updateStoredOrderStatus(params: {
              custom_status_text = $3,
              status_updated_at = NOW()
          WHERE order_id = $1
-         RETURNING id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, order_status, custom_status_text, status_updated_at;`,
+         RETURNING id, order_id, first_party_name, form_name, doc_date, doc_time, timestamp, total_price, delivery_type, show_status, submission_type, order_status, custom_status_text, status_updated_at;`,
         [cleanOrderId, nextStatus, nextCustomText]
       );
       if (updRes?.rows?.[0]) {
         const row = updRes.rows[0];
+        const formName = cleanText(row.form_name, 200) || 'Legal Agreement';
+        const deliveryType = cleanText(row.delivery_type, 80) || 'Digital Copy';
+        const { showStatus, submissionType } = resolveMetadataShowStatusAndType({
+          rawShowStatus: row.show_status,
+          rawSubmissionType: row.submission_type,
+          deliveryType,
+          formName
+        });
         return {
           id: Number(row.id) || 0,
           orderId: cleanText(row.order_id, 60),
           firstPartyName: cleanText(row.first_party_name, 150) || 'Applicant',
-          formName: cleanText(row.form_name, 200) || 'Legal Agreement',
+          formName,
           docDate: cleanText(row.doc_date, 40),
           docTime: cleanText(row.doc_time, 40),
           timestamp: cleanText(row.timestamp, 60),
           totalPrice: cleanText(row.total_price, 40) || '0',
-          deliveryType: cleanText(row.delivery_type, 80) || 'Digital Copy',
+          deliveryType,
+          showStatus,
+          submissionType,
           orderStatus: normalizeStoredOrderStatus(row.order_status),
           customStatusText: cleanText(row.custom_status_text, 280),
           statusUpdatedAt: row.status_updated_at

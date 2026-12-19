@@ -1017,7 +1017,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: pricing.totalPayable,
         orderId: newOrderId,
-        deliveryType: getPlanOrderDeliveryType(selectedPlan)
+        deliveryType: getPlanOrderDeliveryType(selectedPlan),
+        showStatus: 'Form' as const,
+        submissionType: 'form' as const
       };
 
       submitOrderInBackground({
@@ -1048,7 +1050,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         shippingAddress: selectedPlan === 'online_plus_physical' ? shippingAddress : undefined,
         pincode: selectedPlan === 'online_plus_physical' ? shippingPincode : undefined,
         shippingPhone: selectedPlan === 'online_plus_physical' ? shippingPhone : undefined,
-        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered'
+        shippingStatus: selectedPlan === 'online_plus_physical' ? 'Pending Dispatch' : 'Not Ordered',
+        submissionType: 'form',
+        showStatus: 'Form'
       };
 
       setSubmittedOrder(newOrder);
@@ -1196,6 +1200,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
           categoryLabel={initialDoc.category}
           onBack={onBack}
           onSwitchToForm={() => setActiveTab('form')}
+          onOrderCreated={onOrderCreated}
         />
       ) : (
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 sm:p-7">

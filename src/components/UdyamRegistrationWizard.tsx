@@ -3,12 +3,14 @@ import { ArrowLeft } from 'lucide-react';
 import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { stopServiceVoice } from '../services/googleVoiceGuidance';
+import { OrderItem } from '../types';
 
 interface UdyamRegistrationWizardProps {
   onBack: () => void;
+  onOrderCreated?: (order: OrderItem) => void;
 }
 
-export const UdyamRegistrationWizard: React.FC<UdyamRegistrationWizardProps> = ({ onBack }) => {
+export const UdyamRegistrationWizard: React.FC<UdyamRegistrationWizardProps> = ({ onBack, onOrderCreated }) => {
   const [selectedTitle, setSelectedTitle] = useState('MSME Udyam Registration');
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export const UdyamRegistrationWizard: React.FC<UdyamRegistrationWizardProps> = (
         categoryLabel="Registrations"
         onBack={handleBack}
         onItemChange={setSelectedTitle}
+        onOrderCreated={onOrderCreated}
       />
     </div>
   );

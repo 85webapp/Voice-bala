@@ -27,6 +27,7 @@ import {
 import { playServiceVoice } from '../services/googleVoiceGuidance';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { WhiteSelect } from './WhiteSelect';
+import { OrderItem } from '../types';
 
 export const ALL_INDIAN_STATES_UTS: string[] = [
   'Uttar Pradesh',
@@ -259,6 +260,7 @@ interface QuickCallbackRequestPanelProps {
   onBack?: () => void;
   onSwitchToForm?: () => void;
   onItemChange?: (item: string) => void;
+  onOrderCreated?: (order: OrderItem) => void;
 }
 
 export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps> = ({
@@ -267,7 +269,8 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
   categoryLabel,
   onBack,
   onSwitchToForm,
-  onItemChange
+  onItemChange,
+  onOrderCreated
 }) => {
   const datalistId = useId();
   const [fullName, setFullName] = useState('');
@@ -414,7 +417,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       matchedDoc?.category ||
       (mode === 'registration' ? 'Registrations' : 'Agreements & Affidavits');
 
-    const showStatus = mode === 'registration' ? 'Request' : 'Request 1-Hour Callback';
+    const showStatus = (mode === 'registration' ? 'Request' : 'Request 1-Hour Callback') as 'Request' | 'Request 1-Hour Callback';
 
     const overview = buildSubmissionOverview({
       showStatus,
@@ -470,7 +473,9 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       timestamp: overview.submittedTimestampISO,
       totalPrice: 'Callback Request',
       orderId,
-      deliveryType: '1-Hour Callback Request'
+      deliveryType: '1-Hour Callback Request',
+      showStatus,
+      submissionType: 'request' as const
     };
 
     const encrypted = encryptFormDataAndSign(payload);
@@ -482,6 +487,28 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
         setReferenceId(confirmedId);
       }
     });
+
+    const todayISO = overview.submittedTimestampISO.slice(0, 10);
+    const newOrder: OrderItem = {
+      orderId,
+      docTitle: mode === 'registration' ? selectedItem : `${selectedItem} (1-Hour Callback Request)`,
+      createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      date: todayISO,
+      deliveryHours: 1,
+      deliveryFee: 0,
+      baseFee: 0,
+      totalFee: 0,
+      paymentStatus: 'Unpaid',
+      status: 'Pending',
+      pendingHours: 0,
+      applicantName: fullName.trim(),
+      applicantPhone: cleanPhone,
+      state: effectiveState || 'Uttar Pradesh',
+      stampDenomination: mode === 'registration' ? 'Service Request' : 'Callback Request',
+      submissionType: 'request',
+      showStatus
+    };
+    onOrderCreated?.(newOrder);
 
     setReferenceId(orderId);
     playConfirmationChime();

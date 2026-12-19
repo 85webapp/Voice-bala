@@ -2183,11 +2183,13 @@ function fetchNaturalMp3Buffer(url: string): Promise<ArrayBuffer | null> {
   return promise;
 }
 
-export function prefetchAgentWelcomeVoice(_userName: string, gender: VoiceGender = 'male') {
+export const AGENT_WELCOME_SEQ_LUMI_KEY = 'agent_welcome_seq_lumi';
+export const AGENT_WELCOME_SEQ_LEO_KEY = 'agent_welcome_seq_leo';
+
+export function prefetchAgentWelcomeVoice(_userName: string = '', _gender: VoiceGender = 'female') {
   if (typeof window === 'undefined') return;
-  const persona = getAgentPersona(gender);
-  const mp3Url = persona.isMale ? ELEVENLABS_LEO_MP3 : ELEVENLABS_LUMI_MP3;
-  void fetchNaturalMp3Buffer(mp3Url);
+  void fetchNaturalMp3Buffer(LUMI_SWITCHER_DEMO_URL);
+  void fetchNaturalMp3Buffer(LEO_SWITCHER_DEMO_URL);
 }
 
 function playStudioMp3Element(
@@ -2253,51 +2255,128 @@ function playStudioMp3Element(
   }
 }
 
-export function playAgentWelcomeVoice(userName: string, gender: VoiceGender = 'male') {
+export function playAgentWelcomeVoice(_userName: string = '', _gender: VoiceGender = 'female') {
   if (typeof window === 'undefined') return;
   stopServiceVoice();
 
-  const persona = getAgentPersona(gender);
-  const canonicalKey = `agent_welcome_${persona.isMale ? 'leo' : 'lumi'}`;
-  const mp3Url = persona.isMale ? ELEVENLABS_LEO_MP3 : ELEVENLABS_LUMI_MP3;
+  const sequence: Array<{ url: string; key: string }> = [
+    { url: LUMI_SWITCHER_DEMO_URL, key: AGENT_WELCOME_SEQ_LUMI_KEY },
+    { url: LEO_SWITCHER_DEMO_URL, key: AGENT_WELCOME_SEQ_LEO_KEY }
+  ];
   const thisSession = ++currentPlaySessionId;
 
-  currentPlayingServiceKey = canonicalKey;
+  currentPlayingServiceKey = sequence[0].key;
   notifyListeners();
-  unlockAudioForPlayback();
+  unlockAudioForPlayback(false);
 
-  const fallbackToTtsWelcome = () => {
+  void fetchNaturalMp3Buffer(LUMI_SWITCHER_DEMO_URL);
+  void fetchNaturalMp3Buffer(LEO_SWITCHER_DEMO_URL);
+
+  const fallbackToTtsSequence = () => {
     if (thisSession !== currentPlaySessionId) return;
-    const userLang = (localStorage.getItem('userAudioLanguage') || localStorage.getItem('ctc_audio_language_v2') || 'hi') as VoiceLanguageCode;
-    const rawScript = buildAgentWelcomeScript(userName, gender, userLang);
-    const textToSpeak = rawScript
-      .replace(/['"“”‘’]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (ttsBackendStatus === 'unavailable') {
-      fallbackToSpeechSynthesis(textToSpeak, userLang, canonicalKey, thisSession, gender);
-      return;
-    }
-    const chunks = splitClientSpeechChunks(textToSpeak, 185);
-    const chunkPromises = chunks.map((chunk) => fetchSingleTtsChunk(chunk, userLang));
-    const cachedFirst = chunkAudioCache.get(getChunkCacheKey(userLang, chunks[0]));
-    playChunkSequence(chunks, chunkPromises, 0, userLang, textToSpeak, canonicalKey, thisSession, cachedFirst, gender);
+    fallbackToSpeechSynthesis(
+      'यहाँ से आप अपनी मनपसंद वॉइस सेलेक्ट कर सकते हैं जैसे मैं हूँ लूमी। और मैं हूँ लियो, जो बेस्ट हो, उसके नेम पे क्लिक करिए।',
+      'hi',
+      AGENT_WELCOME_SEQ_LUMI_KEY,
+      thisSession,
+      'female'
+    );
   };
 
-  // Use cached ElevenLabs MP3 Blob synchronously if already prefetched, otherwise stream directly and cache
-  const cachedMp3 = mp3AudioBufferCache.get(mp3Url);
-  if (cachedMp3) {
-    const blobUrl = URL.createObjectURL(new Blob([cachedMp3], { type: 'audio/mpeg' }));
-    if (currentBlobUrl) {
-      try { URL.revokeObjectURL(currentBlobUrl); } catch {}
+  const playStep = (index: number, allowBlobCache = true) => {
+    if (thisSession !== currentPlaySessionId) return;
+    if (index >= sequence.length) {
+      stopServiceVoice();
+      return;
     }
-    currentBlobUrl = blobUrl;
-    playStudioMp3Element(blobUrl, canonicalKey, thisSession, fallbackToTtsWelcome);
-    return;
-  }
 
-  void fetchNaturalMp3Buffer(mp3Url);
-  playStudioMp3Element(mp3Url, canonicalKey, thisSession, fallbackToTtsWelcome);
+    const step = sequence[index];
+    currentPlayingServiceKey = step.key;
+    notifyListeners();
+
+    const cachedBuf = allowBlobCache ? mp3AudioBufferCache.get(step.url) : undefined;
+    let srcToPlay = step.url;
+    const prevBlobUrl = currentBlobUrl;
+    let nextBlobUrl: string | null = null;
+    if (cachedBuf) {
+      nextBlobUrl = URL.createObjectURL(new Blob([cachedBuf], { type: 'audio/mpeg' }));
+      srcToPlay = nextBlobUrl;
+    }
+
+    const audio = sharedAudioElement || new Audio();
+    sharedAudioElement = audio;
+    currentAudioPlayer = audio;
+    cleanupAudioElementHandlers(audio);
+
+    audio.muted = false;
+    audio.volume = 1.0;
+    audio.defaultPlaybackRate = 1.0;
+    audio.playbackRate = 1.0;
+    const anyAudio = audio as any;
+    anyAudio.preservesPitch = true;
+    anyAudio.mozPreservesPitch = true;
+    anyAudio.webkitPreservesPitch = true;
+    audio.src = srcToPlay;
+    currentBlobUrl = nextBlobUrl;
+    if (prevBlobUrl && prevBlobUrl !== nextBlobUrl) {
+      try {
+        URL.revokeObjectURL(prevBlobUrl);
+      } catch {}
+    }
+
+    const handleFailure = () => {
+      if (thisSession !== currentPlaySessionId) return;
+      if (nextBlobUrl && allowBlobCache) {
+        playStep(index, false);
+        return;
+      }
+      if (index + 1 < sequence.length) {
+        playStep(index + 1, true);
+      } else if (index === 0) {
+        fallbackToTtsSequence();
+      } else {
+        stopServiceVoice();
+      }
+    };
+
+    audio.onplay = () => {
+      if (thisSession !== currentPlaySessionId) {
+        audio.pause();
+        return;
+      }
+      isAudioElementUnlocked = true;
+      audio.muted = false;
+      currentPlayingServiceKey = step.key;
+      notifyListeners();
+    };
+
+    audio.onended = () => {
+      if (thisSession !== currentPlaySessionId) return;
+      playStep(index + 1, true);
+    };
+
+    audio.onerror = handleFailure;
+
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          if (thisSession !== currentPlaySessionId) {
+            audio.pause();
+            return;
+          }
+          audio.muted = false;
+          currentPlayingServiceKey = step.key;
+          notifyListeners();
+        })
+        .catch(() => {
+          if (thisSession !== currentPlaySessionId) return;
+          handleFailure();
+        });
+    }
+  };
+
+  playStep(0, true);
 }
 
 function splitSpeechChunks(text: string, maxLength = 160): string[] {

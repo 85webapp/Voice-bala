@@ -28,17 +28,20 @@ import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { WhiteSelect } from './WhiteSelect';
+import { OrderItem } from '../types';
 
 interface ServiceFormViewProps {
   category: ServiceCategory;
   title: string;
   onBack: () => void;
+  onOrderCreated?: (order: OrderItem) => void;
 }
 
 export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
   category,
   title: initialTitle,
-  onBack
+  onBack,
+  onOrderCreated
 }) => {
   const { getPlaceholder } = useExampleDetails();
   const [selectedTitle, setSelectedTitle] = useState(initialTitle);
@@ -295,7 +298,9 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       timestamp: new Date().toISOString(),
       totalPrice: '0',
       orderId: ref,
-      deliveryType: 'Service Consultation'
+      deliveryType: 'Service Consultation',
+      showStatus,
+      submissionType: 'request' as const
     };
 
     submitOrderInBackground({
@@ -305,6 +310,27 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
         setReferenceId(confirmedId);
       }
     });
+
+    const newOrder: OrderItem = {
+      orderId: ref,
+      docTitle: selectedTitle,
+      createdAt: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      date: now.toISOString().slice(0, 10),
+      deliveryHours: 24,
+      deliveryFee: 0,
+      baseFee: 0,
+      totalFee: 0,
+      paymentStatus: 'Unpaid',
+      status: 'Pending',
+      pendingHours: 0,
+      applicantName: name.trim() || 'Service Applicant',
+      applicantPhone: phone.replace(/\D/g, ''),
+      state: '',
+      stampDenomination: 'Service Request',
+      submissionType: 'request',
+      showStatus
+    };
+    onOrderCreated?.(newOrder);
 
     setReferenceId(ref);
     setIsSubmitted(true);
@@ -459,6 +485,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
           categoryLabel={category.title}
           onBack={handleBack}
           onItemChange={setSelectedTitle}
+          onOrderCreated={onOrderCreated}
         />
       ) : (
         /* The Tailored Service Application Form */

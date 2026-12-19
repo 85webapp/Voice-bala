@@ -132,7 +132,9 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         timestamp: new Date().toISOString(),
         totalPrice: totalFee,
         orderId: newOrderId,
-        deliveryType: deliveryHours <= 4 ? 'Express Digital Delivery' : 'Standard Digital Delivery'
+        deliveryType: deliveryHours <= 4 ? 'Express Digital Delivery' : 'Standard Digital Delivery',
+        showStatus: 'Form' as const,
+        submissionType: 'form' as const
       };
 
       submitOrderInBackground({
@@ -158,7 +160,9 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
         applicantName: party1Name,
         applicantPhone: phone,
         state: selectedState,
-        stampDenomination: stampValue
+        stampDenomination: stampValue,
+        submissionType: 'form',
+        showStatus: 'Form'
       };
 
       setSubmittedOrder(newOrder);
