@@ -833,6 +833,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
       ].filter((doc): doc is UploadedDocumentPayload => Boolean(doc));
 
       const submissionOverview = buildSubmissionOverview({
+        showStatus: 'Form',
         orderId: newOrderId,
         requestType: 'Rent / Lease Agreement Request',
         mainCategory: 'Rent & Property',
@@ -1307,6 +1308,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
       // 1. Gather clean sensitive data for client-side encryption (zero redundant duplicates)
       const sensitiveData = {
+        showStatus: 'Form' as const,
         orderId: newOrderId,
         submissionOverview,
         documentTitle: formattedDocTitle,

@@ -711,6 +711,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
       );
 
       const submissionOverview = buildSubmissionOverview({
+        showStatus: 'Form',
         orderId: newOrderId,
         requestType: 'Commercial NOC Request',
         mainCategory: 'Rent & Property',
@@ -1117,6 +1118,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
       // 1. Gather clean sensitive data for zero-database encryption (zero redundant duplicates)
       const sensitiveData = {
+        showStatus: 'Form' as const,
         orderId: newOrderId,
         submissionOverview,
         documentTitle: 'Commercial No-Objection Certificate (NOC)',

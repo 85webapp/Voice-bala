@@ -79,6 +79,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
       const isAffidavit = document.title.toLowerCase().includes('affidavit');
 
       const submissionOverview = buildSubmissionOverview({
+        showStatus: 'Form',
         orderId: newOrderId,
         requestType: isAffidavit ? 'Affidavit Request (Quick Order)' : 'Legal Agreement Request (Quick Order)',
         mainCategory: document.category,
@@ -110,6 +111,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
       ];
 
       const sensitiveData = {
+        showStatus: 'Form' as const,
         orderId: newOrderId,
         submissionOverview,
         sections,

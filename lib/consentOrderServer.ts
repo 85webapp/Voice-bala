@@ -691,10 +691,21 @@ export async function processWebsiteBRelay(
         : freshMeta.ipAddress;
   }
 
-  const canonicalLegalData: Record<string, any> =
+  const rawCanonicalLegalData: Record<string, any> =
     incoming.legalData && typeof incoming.legalData === 'object'
       ? { ...incoming.legalData }
       : { ...incoming };
+
+  const rawShowStatus = cleanText(
+    incoming.showStatus ||
+      rawCanonicalLegalData.showStatus ||
+      rawCanonicalLegalData.submissionOverview?.showStatus ||
+      incoming.submissionOverview?.showStatus,
+    80
+  );
+  const canonicalLegalData: Record<string, any> = rawShowStatus
+    ? { showStatus: rawShowStatus, ...rawCanonicalLegalData }
+    : rawCanonicalLegalData;
 
   if (existingConsentProof) {
     canonicalLegalData.consentProof = existingConsentProof;
@@ -809,6 +820,7 @@ export async function processWebsiteBRelay(
     .digest('hex');
 
   const finalRelayBody: Record<string, any> = {
+    ...(rawShowStatus ? { showStatus: rawShowStatus } : {}),
     ...incoming,
     legalData: canonicalLegalData,
     encryptedPayload,

@@ -169,7 +169,10 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
       'bank-loans': 'Bank Loan & Finance File Request'
     };
 
+    const showStatus = 'Request' as const;
+
     const submissionOverview = buildSubmissionOverview({
+      showStatus,
       orderId: ref,
       requestType: requestTypeMap[category.id] || `${category.title} Request`,
       mainCategory: category.title,
@@ -271,6 +274,7 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
     }
 
     const sensitiveData = {
+      showStatus,
       orderId: ref,
       submissionOverview,
       sections,

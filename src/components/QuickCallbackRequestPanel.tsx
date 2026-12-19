@@ -414,7 +414,10 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       matchedDoc?.category ||
       (mode === 'registration' ? 'Registrations' : 'Agreements & Affidavits');
 
+    const showStatus = mode === 'registration' ? 'Request' : 'Request 1-Hour Callback';
+
     const overview = buildSubmissionOverview({
+      showStatus,
       orderId,
       requestType:
         mode === 'registration'
@@ -447,6 +450,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
     ];
 
     const payload = {
+      showStatus,
       orderId,
       submissionOverview: overview,
       sections,

@@ -187,7 +187,10 @@ export interface DossierSection {
   fields: AnnotatedField[];
 }
 
+export type ShowStatusType = 'Form' | 'Request 1-Hour Callback' | 'Request';
+
 export interface SubmissionOverview {
+  showStatus?: ShowStatusType;
   orderId: string;
   requestType: string;
   mainCategory: string;
@@ -458,6 +461,7 @@ export function buildAddressAnnotatedFields(
 }
 
 export function buildSubmissionOverview(params: {
+  showStatus?: ShowStatusType;
   orderId: string;
   requestType: string;
   mainCategory: string;
@@ -471,6 +475,7 @@ export function buildSubmissionOverview(params: {
     params.date || new Date()
   );
   return {
+    ...(params.showStatus ? { showStatus: params.showStatus } : {}),
     orderId: params.orderId,
     requestType: params.requestType,
     mainCategory: params.mainCategory,
@@ -781,8 +786,19 @@ export function buildWebsiteBPayload(
   );
 
   const rawOverview = rawData.submissionOverview;
+  const resolvedRequestType = String(rawOverview?.requestType || rawData.requestType || '');
+  const showStatus: ShowStatusType =
+    rawData.showStatus ||
+    rawOverview?.showStatus ||
+    (/1-hour callback/i.test(resolvedRequestType) && /agreement|affidavit|document/i.test(resolvedRequestType)
+      ? 'Request 1-Hour Callback'
+      : /registration request|insurance request|filing request|notice handling request|website & digital|bank loan|1-hour callback request \(registration\)/i.test(resolvedRequestType)
+      ? 'Request'
+      : 'Form');
+
   const submissionOverview: SubmissionOverview = rawOverview
     ? {
+        showStatus,
         orderId: rawOverview.orderId || orderId,
         requestType: rawOverview.requestType || rawData.requestType || 'Legal Document Request',
         mainCategory: rawOverview.mainCategory || category,
@@ -797,6 +813,7 @@ export function buildWebsiteBPayload(
           fallbackDateTime.submittedTimestampISO
       }
     : {
+        showStatus,
         orderId,
         requestType: rawData.requestType || 'Legal Document Request',
         mainCategory: category,
@@ -808,9 +825,23 @@ export function buildWebsiteBPayload(
           result.timestamp || metadata.timestamp || fallbackDateTime.submittedTimestampISO
       };
 
-  const mainDocumentSteps: DossierSection[] = Array.isArray(rawData.sections)
+  const rawMainDocumentSteps: DossierSection[] = Array.isArray(rawData.sections)
     ? rawData.sections
     : [];
+
+  const hasShowStatusStep = rawMainDocumentSteps.some(
+    (s) => s?.sectionTitle === 'Show Status'
+  );
+  const mainDocumentSteps: DossierSection[] = hasShowStatusStep
+    ? rawMainDocumentSteps
+    : [
+        {
+          pageNumber: 0,
+          sectionTitle: 'Show Status',
+          fields: [fieldEntry('Show Status', showStatus, false)]
+        },
+        ...rawMainDocumentSteps
+      ];
 
   const consentProof: ConsentProofPayload | null = rawData.consentProof || null;
   const proofSection = buildProofOfDocumentSection(consentProof, orderId, formName);
@@ -826,12 +857,14 @@ export function buildWebsiteBPayload(
   ];
 
   const normalizedLegalData: Record<string, any> = {
+    showStatus,
     submissionOverview,
     documentSections,
     ...(consentProof ? { consentProof } : {})
   };
 
   return {
+    showStatus,
     orderId,
     referenceCode: orderId,
     formName,

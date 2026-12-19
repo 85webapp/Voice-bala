@@ -657,6 +657,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
       const southBound = formatSingleBoundary(buildingBoundaries.south);
 
       const submissionOverview = buildSubmissionOverview({
+        showStatus: 'Form',
         orderId: newOrderId,
         requestType: 'Landlord NOC for GST Registration',
         mainCategory: 'Rent & Property',
@@ -987,6 +988,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
 
       // 1. Gather clean sensitive data for zero-database encryption (zero redundant duplicates)
       const sensitiveData = {
+        showStatus: 'Form' as const,
         orderId: newOrderId,
         submissionOverview,
         documentTitle: 'Landlord NOC for GST Registration',

@@ -1535,6 +1535,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         : 'Agreement Request';
 
       const submissionOverview = buildSubmissionOverview({
+        showStatus: 'Form',
         orderId: newOrderId,
         requestType: inferredRequestType,
         mainCategory: resolvedMainCategory,
@@ -3773,6 +3774,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
       // 1. Gather clean canonical details for client-side encryption (zero redundant duplicates)
       const sensitiveData = {
+        showStatus: 'Form' as const,
         orderId: newOrderId,
         submissionOverview,
         documentTitle: selectedDocTitle,
