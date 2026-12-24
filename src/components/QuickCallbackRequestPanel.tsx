@@ -274,6 +274,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
 }) => {
   const datalistId = useId();
   const [fullName, setFullName] = useState('');
+  const [fatherOrHusbandName, setFatherOrHusbandName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [pincode, setPincode] = useState('');
@@ -321,6 +322,11 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
   const districtSuggestions = useMemo(
     () => getDistrictSuggestionsForState(effectiveState || 'Uttar Pradesh'),
     [effectiveState]
+  );
+
+  const isNameChangeAffidavit = useMemo(
+    () => mode === 'document' && selectedItem.toLowerCase().includes('name change'),
+    [mode, selectedItem]
   );
 
   const contextualQuestion = useMemo(
@@ -399,6 +405,10 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       setFormError('Please enter your Full Name.');
       return;
     }
+    if (isNameChangeAffidavit && !fatherOrHusbandName.trim()) {
+      setFormError("Please enter Father's / Husband's Name.");
+      return;
+    }
     if (cleanPhone.length !== 10) {
       setFormError('Please enter a valid 10-digit Mobile Number.');
       return;
@@ -442,6 +452,9 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
             false
           ),
           fieldEntry('Full Name', fullName.trim(), false),
+          ...(isNameChangeAffidavit
+            ? [fieldEntry("Father's / Husband's Name", fatherOrHusbandName.trim(), false)]
+            : []),
           fieldEntry('Mobile Number (10 Digits)', cleanPhone, false),
           fieldEntry('Email Address', email.trim(), true),
           fieldEntry('PIN Code (6 Digits)', pincode.trim(), true),
@@ -462,6 +475,7 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
       category: resolvedCategory,
       state: effectiveState || 'Uttar Pradesh',
       clientName: fullName.trim(),
+      ...(isNameChangeAffidavit ? { fatherOrHusbandName: fatherOrHusbandName.trim() } : {}),
       clientPhone: cleanPhone,
       clientEmail: email.trim(),
       timestamp: overview.submittedTimestampISO
@@ -637,82 +651,177 @@ export const QuickCallbackRequestPanel: React.FC<QuickCallbackRequestPanelProps>
           />
         </div>
 
-        {/* Name, Mobile, Email */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-slate-500" />
-              Full Name <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Enter your full name"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
-          </div>
+        {/* Name, Father's / Husband's Name (for Name Change Affidavit), Mobile, Email, PIN */}
+        {isNameChangeAffidavit ? (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:order-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-slate-500" />
+                  Full Name <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-              <PhoneCall className="w-3.5 h-3.5 text-slate-500" />
-              Mobile Number (10 Digits) <span className="text-rose-600">*</span>
-            </label>
-            <input
-              type="tel"
-              required
-              inputMode="numeric"
-              maxLength={10}
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              placeholder="10-digit WhatsApp / Calling No."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
-          </div>
-        </div>
+              <div className="sm:order-3">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-slate-500" />
+                  Father&apos;s / Husband&apos;s Name <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fatherOrHusbandName}
+                  onChange={(e) => setFatherOrHusbandName(e.target.value)}
+                  placeholder="Enter father's or husband's name"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5 text-slate-500" />
-              Email Address <span className="text-slate-400 font-medium">(Optional)</span>
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com (Optional)"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
-          </div>
+              <div className="sm:order-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <PhoneCall className="w-3.5 h-3.5 text-slate-500" />
+                  Mobile Number (10 Digits) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit WhatsApp / Calling No."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between gap-1.5">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                PIN Code (6 Digits) <span className="text-slate-400 font-medium">(Optional)</span>
-              </span>
-              {isLookingUpPin && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Fetching...
+              <div className="sm:order-4">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-slate-500" />
+                  Email Address <span className="text-slate-400 font-medium">(Optional)</span>
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com (Optional)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                  PIN Code (6 Digits) <span className="text-slate-400 font-medium">(Optional)</span>
                 </span>
+                {isLookingUpPin && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Fetching...
+                  </span>
+                )}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={pincode}
+                onChange={(e) => handlePincodeChange(e.target.value)}
+                placeholder="e.g. 205001 (auto-fills State & District)"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              {pinLookupNote && (
+                <p className="mt-1 text-[11px] font-semibold text-emerald-700">{pinLookupNote}</p>
               )}
-            </label>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={pincode}
-              onChange={(e) => handlePincodeChange(e.target.value)}
-              placeholder="e.g. 205001 (auto-fills State & District)"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
-            {pinLookupNote && (
-              <p className="mt-1 text-[11px] font-semibold text-emerald-700">{pinLookupNote}</p>
-            )}
-          </div>
-        </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-slate-500" />
+                  Full Name <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <PhoneCall className="w-3.5 h-3.5 text-slate-500" />
+                  Mobile Number (10 Digits) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit WhatsApp / Calling No."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-slate-500" />
+                  Email Address <span className="text-slate-400 font-medium">(Optional)</span>
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com (Optional)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                    PIN Code (6 Digits) <span className="text-slate-400 font-medium">(Optional)</span>
+                  </span>
+                  {isLookingUpPin && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Fetching...
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pincode}
+                  onChange={(e) => handlePincodeChange(e.target.value)}
+                  placeholder="e.g. 205001 (auto-fills State & District)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                {pinLookupNote && (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">{pinLookupNote}</p>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* State & District/City */}
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
