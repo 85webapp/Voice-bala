@@ -502,9 +502,9 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
     slug: 'used-electronics-gadget-sales-purchase',
     bodyType: 'agreement',
     lumiNameUrl:
-      '/assets/aistudio/ElevenLabs_2026-12-01T06_39_40_Monika_Sogam_-_Calm_and_Natural_pvc_s50_sim75_v4_26a805a2.mp3',
+      '/assets/aistudio/ElevenLabs_2026-12-23T13_27_54_Monika_Sogam_-_Calm_and_Natural_pvc_s50_sim75_v4_99257b32.mp3',
     leoNameUrl:
-      '/assets/aistudio/ElevenLabs_2026-12-01T06_39_04_Prashant_-_Warm__Clear_Hindi_Explainer_pvc_s50_sim75_v4_e76ecd27.mp3'
+      '/assets/aistudio/ElevenLabs_2026-12-23T13_28_12_Prashant_-_Warm__Clear_Hindi_Explainer_pvc_s50_sim75_v4_787cd394.mp3'
   },
   { title: '11th Month Rent Agreement', aliases: ['11 Month Rent Agreement'], slug: 'rent-11-month', bodyType: 'agreement' },
   { title: 'Landlord NOC for Business', slug: 'landlord-noc-business', bodyType: 'document' },
@@ -535,13 +535,7 @@ const DOCUMENT_LUMI_CONFIGS: StudioDocumentConfig[] = [
   { title: 'Unemployment Affidavit', slug: 'unemployment-affidavit', bodyType: 'document' },
   { title: 'First Child Affidavit', slug: 'first-child-affidavit', bodyType: 'document' },
   { title: 'Single Girl Child Affidavit', slug: 'single-girl-child-affidavit', bodyType: 'document' },
-  { title: 'Declaration Letter', slug: 'declaration-letter', bodyType: 'document' },
-  {
-    title: 'Old Vehicle Sales and Purchase Declaration',
-    aliases: ['Old Bike Sales and Purchase Declaration', 'Old Bike Purchase Declaration'],
-    slug: 'old-vehicle-sales-declaration',
-    bodyType: 'special_full'
-  }
+  { title: 'Declaration Letter', slug: 'declaration-letter', bodyType: 'document' }
 ];
 
 const DOCUMENT_STUDIO_CONFIG_BY_KEY = new Map<string, StudioDocumentConfig>();
@@ -1519,6 +1513,12 @@ function cleanupAudioElementHandlers(audio: HTMLAudioElement | null) {
  */
 export function stopServiceVoice() {
   currentPlaySessionId++;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('ctc-stop-all-voice'));
+    } catch {}
+  }
 
   if (speechHeartbeatTimer) {
     clearInterval(speechHeartbeatTimer);

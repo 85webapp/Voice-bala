@@ -5,6 +5,7 @@ import { DateOfBirthPicker, calculateAgeInYears } from './DateOfBirthPicker';
 import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { useExampleDetails } from '../hooks/useExampleDetails';
+import { SmartPanInput } from './SmartIdentityInputs';
 
 export type ParentRoleOption = '' | 'Fathers' | 'Mothers';
 
@@ -274,25 +275,12 @@ export const NameChangeMinorGuardianPage: React.FC<NameChangeMinorGuardianPagePr
               {isFather ? "Father's PAN card number" : "Mother's PAN card number"}{' '}
               <span className="text-red-500 font-bold">*</span>
             </label>
-            <input
-              type="text"
-              maxLength={10}
+            <SmartPanInput
+              required
               value={activeParent.pan}
-              onChange={(e) => handlePanChange(e.target.value)}
-              onKeyDown={(e) => {
-                const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
-                if (
-                  !hasSelection &&
-                  activeParent.pan.length >= 10 &&
-                  e.key.length === 1 &&
-                  !e.ctrlKey &&
-                  !e.metaKey &&
-                  !e.altKey
-                ) {
-                  e.preventDefault();
-                }
-              }}
+              onValueChange={(val) => updateParentField('pan', val)}
               placeholder={getPlaceholder('ABCDE1234F')}
+              ariaLabel={isFather ? "Father's PAN card number" : "Mother's PAN card number"}
               className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>

@@ -33,7 +33,12 @@ app.use(express.json({ limit: '32kb' }));
 
 // Initialize Google GenAI
 const apiKey = process.env.GEMINI_API_KEY || '';
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+const ai = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+    })
+  : null;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 // Master Permitted Legal Documents
@@ -63,8 +68,7 @@ const ALLOWED_DOCUMENTS = [
   { id: 'unemployment-affidavit', title: 'Unemployment Affidavit', category: 'Education, Job & Government' },
   { id: 'first-child-affidavit', title: 'First Child Affidavit', category: 'Education, Job & Government' },
   { id: 'single-girl-child-affidavit', title: 'Single Girl Child Affidavit', category: 'Education, Job & Government' },
-  { id: 'declaration-letter', title: 'Declaration Letter', category: 'Finance, HR & Vehicle' },
-  { id: 'old-vehicle-sales-declaration', title: 'Old Vehicle Sales and Purchase Declaration', category: 'Finance, HR & Vehicle' }
+  { id: 'declaration-letter', title: 'Declaration Letter', category: 'Finance, HR & Vehicle' }
 ];
 
 // Helper: check for forbidden categories
@@ -681,6 +685,66 @@ app.get('/robots.txt', (_req, res) => {
   }
 
   return res.send('User-agent: Google-Extended\nAllow: /\n\nUser-agent: *\nAllow: /\n');
+});
+
+app.post('/api/reorganize-story', async (req, res) => {
+  try {
+    const rawStory = typeof req.body?.story === 'string' ? req.body.story.trim() : '';
+    const documentNames = cleanText(req.body?.documentNames, 300);
+    const dateOfLoss = cleanText(req.body?.dateOfLoss, 40);
+    const lostPlace = cleanText(req.body?.lostPlace, 200);
+
+    if (!rawStory) {
+      return res.status(400).json({ error: 'Please write your story first before clicking Reorganize.' });
+    }
+    if (rawStory.length > 4000) {
+      return res.status(413).json({ error: 'Story text is too long. Please keep it under 4000 characters.' });
+    }
+    if (!ai) {
+      return res.status(503).json({
+        error: 'AI story reorganization is not configured. Please check GEMINI_API_KEY in Settings > Secrets.'
+      });
+    }
+
+    const contextLines: string[] = [];
+    if (documentNames) contextLines.push(`Lost Document(s): ${documentNames}`);
+    if (dateOfLoss) contextLines.push(`Date of Loss: ${dateOfLoss}`);
+    if (lostPlace) contextLines.push(`Place of Loss: ${lostPlace}`);
+
+    const promptInput = [
+      contextLines.length > 0 ? `Context:\n${contextLines.join('\n')}` : '',
+      `User's raw story:\n"""\n${rawStory}\n"""`,
+      'Rewrite this story cleanly for a Loss of Document Affidavit.'
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: promptInput,
+      system_instruction:
+        'You are a careful legal drafting editor for Indian affidavits. Rewrite the user\'s raw account of how their document was lost into clear, formal, first-person prose suitable for a Loss of Document Affidavit. Fix all grammar, spelling, punctuation, capitalization, and sentence flow. Keep it concise (1 short paragraph, around 2 to 5 sentences). CRITICAL RULES: (1) Only use facts explicitly stated by the user or provided context — NEVER invent dates, times, FIR numbers, police station names, vehicle numbers, or events. (2) Keep the same language style as the user (if the user wrote in Hindi Devanagari, return polished Hindi; if English or Hinglish, return polished clear English). (3) Output ONLY the rewritten narrative paragraph with no quotes, no headings, no explanations, and no markdown.',
+      generation_config: { thinking_level: 'low' },
+      store: false
+    });
+
+    const rewritten = (interaction.output_text || '').trim().replace(/^["']|["']$/g, '').trim();
+    if (!rewritten) {
+      return res.status(502).json({ error: 'Could not generate a rewritten story. Please try again.' });
+    }
+
+    return res.json({ success: true, reorganizedStory: rewritten });
+  } catch (error: any) {
+    console.error('Error in /api/reorganize-story:', error?.message || error);
+    const status = Number(error?.status) || 502;
+    if (status === 429) {
+      return res.status(429).json({ error: 'AI service is busy right now. Please try again in a moment.' });
+    }
+    if (status === 400 || status === 403) {
+      return res.status(502).json({ error: 'AI key error. Please check your GEMINI_API_KEY in Settings > Secrets.' });
+    }
+    return res.status(502).json({ error: 'Failed to reorganize story with AI. Please try again.' });
+  }
 });
 
 app.use('/api', (_req, res) => {

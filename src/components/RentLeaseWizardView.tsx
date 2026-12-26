@@ -95,6 +95,9 @@ import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import { TopicHeader } from './TopicHeader';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
+import { InAppMediaUploadButton } from './InAppMediaUpload';
+import { SmartPanInput, formatPanValue } from './SmartIdentityInputs';
+import { clearValidationHighlights } from '../utils/validationHighlight';
 
 interface RentLeaseWizardViewProps {
   document: LegalDocument;
@@ -167,14 +170,11 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [physicalStampFile, setPhysicalStampFile] = useState<UploadedDocumentPayload | null>(null);
   const physicalStampUploaded = Boolean(physicalStampFile);
 
-  const handleRealFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>,
+  const handleRealFileObject = async (
+    file: File,
     fieldLabel: string,
     setter: React.Dispatch<React.SetStateAction<UploadedDocumentPayload | null>>
   ) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
     const payload = await readFileAsUploadPayload(file, fieldLabel);
     if (payload) {
       setter(payload);
@@ -225,8 +225,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
   // Strict 10-char PAN input sanitization
   const handlePanInput = (raw: string, setter: (val: string) => void) => {
-    const sanitized = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
-    setter(sanitized);
+    setter(formatPanValue(raw));
   };
 
   // Corporate Landlord fields
@@ -488,6 +487,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [w2Mobile, setW2Mobile] = useState('');
 
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState<string>('');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
   const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
   const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
@@ -741,6 +741,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    clearValidationHighlights();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (withWitnessSign) {
@@ -779,6 +780,11 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
       }
     }
 
+    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
+      showToast('Please enter the last 4 digits of your Aadhaar card.', 'warning');
+      return;
+    }
+
     if (selectedPlan === 'online_plus_physical') {
       if (!shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please provide complete physical shipping address and 6-digit pincode.', 'warning');
@@ -798,6 +804,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
     }
 
     setConsentError(null);
+    stopServiceVoice();
     setIsSubmitting(true);
 
     try {
@@ -1290,6 +1297,22 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            fieldEntry(
+              'Aadhaar Having Status',
+              selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+                ? 'Yes'
+                : 'No',
+              false
+            ),
+            ...(selectedPlan === 'self_sign'
+              ? [
+                  fieldEntry(
+                    'Masked Aadhaar (Last 4 Digits)',
+                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
+                    false
+                  )
+                ]
+              : []),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
@@ -1318,6 +1341,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         clientName: landlordName || 'Applicant',
         clientPhone: landlordMobile || '',
         clientEmail: landlordEmail || '',
+        aadhaarHavingStatus:
+          selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+            ? 'Yes'
+            : 'No',
         sections,
         uploadedDocuments,
         isUnilateral: false,
@@ -1682,20 +1709,20 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                       </span>
                     </div>
 
-                    <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      physicalStampUploaded
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
-                    }`}>
+                    <InAppMediaUploadButton
+                      title="Upload Pre-Purchased Physical Stamp Paper"
+                      onFileSelected={(file) =>
+                        handleRealFileObject(file, 'Pre-Purchased Physical Stamp Paper', setPhysicalStampFile)
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        physicalStampUploaded
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                          : 'bg-blue-600 text-white hover:bg-blue-700'
+                      }`}
+                    >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>{physicalStampFile ? `✓ ${physicalStampFile.fileName}` : 'Upload Stamp File'}</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        className="hidden"
-                        onChange={(e) => handleRealFileSelect(e, 'Pre-Purchased Physical Stamp Paper', setPhysicalStampFile)}
-                      />
-                    </label>
+                    </InAppMediaUploadButton>
                     {physicalStampFile && (
                       <button
                         type="button"
@@ -2104,19 +2131,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     : 'PAN Card Number'}{' '}
                   <span className="text-red-500 font-bold">*</span>
                 </label>
-                <input
-                  type="text"
+                <SmartPanInput
                   required
-                  maxLength={10}
                   value={landlordPan}
-                  onChange={(e) => handlePanInput(e.target.value, setLandlordPan)}
-                  onKeyDown={(e) => {
-                    const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
-                    if (!hasSelection && landlordPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                      e.preventDefault();
-                    }
-                  }}
+                  onValueChange={(val) => handlePanInput(val, setLandlordPan)}
                   placeholder={getPlaceholder("Enter 10-Character PAN")}
+                  ariaLabel="Landlord PAN Card Number"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -2216,12 +2236,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                         <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
                           Co-Owner PAN Number
                         </label>
-                        <input
-                          type="text"
-                          maxLength={10}
+                        <SmartPanInput
                           value={co.pan}
-                          onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                          onValueChange={(val) => updateCoOwner(co.id, 'pan', val)}
                           placeholder={getPlaceholder("Co-Owner PAN")}
+                          ariaLabel="Co-Owner PAN Number"
+                          showHint={false}
                           className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-slate-900"
                         />
                       </div>
@@ -2278,20 +2298,20 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   <div className="flex items-center justify-between p-2.5 bg-white border border-blue-200 rounded-lg gap-2 flex-wrap">
                     <span className="text-xs text-slate-700">Certified POA Document:</span>
                     <div className="flex items-center gap-2">
-                      <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        poaFileUploaded
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}>
+                      <InAppMediaUploadButton
+                        title="Upload Certified POA Document"
+                        onFileSelected={(file) =>
+                          handleRealFileObject(file, 'Certified Power of Attorney (POA) Document', setPoaFile)
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          poaFileUploaded
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                            : 'bg-blue-600 text-white hover:bg-blue-700'
+                        }`}
+                      >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>{poaFile ? `✓ ${poaFile.fileName}` : 'Upload Certified POA'}</span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          className="hidden"
-                          onChange={(e) => handleRealFileSelect(e, 'Certified Power of Attorney (POA) Document', setPoaFile)}
-                        />
-                      </label>
+                      </InAppMediaUploadButton>
                       {poaFile && (
                         <button
                           type="button"
@@ -2333,20 +2353,24 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
                 {ownershipProofType !== 'None' && (
                   <div className="flex items-center gap-2">
-                    <label className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      propertyDocUploaded
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                        : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 border border-slate-300'
-                    }`}>
+                    <InAppMediaUploadButton
+                      title="Upload Property Ownership Document"
+                      onFileSelected={(file) =>
+                        handleRealFileObject(
+                          file,
+                          `Property Ownership Document (${ownershipProofType})`,
+                          setPropertyDocFile
+                        )
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        propertyDocUploaded
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                          : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 border border-slate-300'
+                      }`}
+                    >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>{propertyDocFile ? `✓ ${propertyDocFile.fileName}` : 'Upload Property Document'}</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        className="hidden"
-                        onChange={(e) => handleRealFileSelect(e, `Property Ownership Document (${ownershipProofType})`, setPropertyDocFile)}
-                      />
-                    </label>
+                    </InAppMediaUploadButton>
                     {propertyDocFile && (
                       <button
                         type="button"
@@ -2474,19 +2498,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       PAN Card Number <span className="text-red-500 font-bold">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <SmartPanInput
                       required
-                      maxLength={10}
                       value={tenantPan}
-                      onChange={(e) => handlePanInput(e.target.value, setTenantPan)}
-                      onKeyDown={(e) => {
-                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
-                        if (!hasSelection && tenantPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                          e.preventDefault();
-                        }
-                      }}
+                      onValueChange={(val) => handlePanInput(val, setTenantPan)}
                       placeholder={getPlaceholder("Enter 10-Character PAN")}
+                      ariaLabel="Tenant PAN Card Number"
                       className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
@@ -2618,13 +2635,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                         <label className="block text-xs font-bold text-slate-700 mb-1">
                           {commLabels.panLabel} <span className="text-red-500 font-bold">*</span>
                         </label>
-                        <input
-                          type="text"
+                        <SmartPanInput
                           required
-                          maxLength={10}
                           value={commercialCompanyPan}
-                          onChange={(e) => setCommercialCompanyPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                          onValueChange={setCommercialCompanyPan}
                           placeholder={getPlaceholder("ABCDE1234F")}
+                          ariaLabel={commLabels.panLabel}
                           className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </div>
@@ -2782,13 +2798,12 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                         <label className="block text-xs font-bold text-slate-700 mb-1">
                           {commLabels.panLabel} <span className="text-red-500 font-bold">*</span>
                         </label>
-                        <input
-                          type="text"
+                        <SmartPanInput
                           required
-                          maxLength={10}
                           value={commercialCompanyPan}
-                          onChange={(e) => setCommercialCompanyPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                          onValueChange={setCommercialCompanyPan}
                           placeholder={getPlaceholder("Enter 10-Character Corporate PAN")}
+                          ariaLabel={commLabels.panLabel}
                           className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </div>
@@ -2922,11 +2937,27 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                             : 'Board Resolution Copy:'}
                         </span>
                         <div className="flex items-center gap-2">
-                          <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            authDocUploaded
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                              : 'bg-blue-600 text-white hover:bg-blue-700'
-                          }`}>
+                          <InAppMediaUploadButton
+                            title={
+                              commercialEntityType === 'Partnership Firm'
+                                ? 'Upload Partnership Authorization Letter'
+                                : 'Upload Board Resolution Copy'
+                            }
+                            onFileSelected={(file) =>
+                              handleRealFileObject(
+                                file,
+                                commercialEntityType === 'Partnership Firm'
+                                  ? 'Partnership Authorization Letter'
+                                  : 'Board Resolution Copy',
+                                setAuthDocFile
+                              )
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              authDocUploaded
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                                : 'bg-blue-600 text-white hover:bg-blue-700'
+                            }`}
+                          >
                             <UploadCloud className="w-3.5 h-3.5" />
                             <span>
                               {authDocFile
@@ -2935,17 +2966,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                                 ? 'Upload Partner Authorization'
                                 : 'Upload Board Resolution Copy'}
                             </span>
-                            <input
-                              type="file"
-                              accept="image/*,.pdf"
-                              className="hidden"
-                              onChange={(e) => handleRealFileSelect(
-                                e,
-                                commercialEntityType === 'Partnership Firm' ? 'Partnership Authorization Letter' : 'Board Resolution Copy',
-                                setAuthDocFile
-                              )}
-                            />
-                          </label>
+                          </InAppMediaUploadButton>
                           {authDocFile && (
                             <button
                               type="button"
@@ -3793,6 +3814,8 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               pricing={pricing}
               selectedPlan={selectedPlan}
               onSelectPlan={setSelectedPlan}
+              aadhaarLast4={selfSignAadhaarLast4}
+              onAadhaarLast4Change={setSelfSignAadhaarLast4}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
               witnessSection={

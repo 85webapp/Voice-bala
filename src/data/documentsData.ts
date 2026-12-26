@@ -5,7 +5,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
   {
     id: 'used-electronics-gadget-sales-purchase',
     title: 'Used Phone, Laptop and Gadgets Sales Agreement',
-    category: 'Phone, Laptop and Vehicle Deals',
+    category: 'Old Phones, Laptops & Gadgets Deals',
     description: 'Pre-owned phone, laptop, tablet, camera, gaming console, or electronics sale agreement capturing IMEI/serial, condition, lock removal, payment, and warranty.',
     standardHours: 24,
     basePrice: 329,
@@ -265,7 +265,7 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
     stampDutyRecommended: '₹10'
   },
 
-  // 7. Finance, HR & Vehicle (2)
+  // 7. Finance, HR & Vehicle (1)
   {
     id: 'declaration-letter',
     title: 'Declaration Letter',
@@ -275,16 +275,6 @@ export const INITIAL_FRONT_DOCUMENTS: LegalDocument[] = [
     basePrice: 184,
     requiredFields: ['Declarant Name', 'Statement of Facts', 'Purpose'],
     stampDutyRecommended: '₹10'
-  },
-  {
-    id: 'old-vehicle-sales-declaration',
-    title: 'Old Bike Sales and Purchase Declaration',
-    category: 'Phone, Laptop and Vehicle Deals',
-    description: 'Pre-owned bike & vehicle sale & delivery declaration protecting seller and buyer on RTO handover date and time.',
-    standardHours: 24,
-    basePrice: 319,
-    requiredFields: ['Seller Name', 'Buyer Name', 'Vehicle Reg. No.', 'Handover Date & Time'],
-    stampDutyRecommended: '₹100'
   }
 ];
 
@@ -309,12 +299,11 @@ export const FEATURED_11_AGREEMENTS_ORDER = [
 export const MASTER_CATEGORIES: DocumentCategory[] = [
   {
     id: 'phone-laptop-vehicle-deals',
-    name: 'Phone, Laptop and Vehicle Deals',
+    name: 'Old Phones, Laptops & Gadgets Deals',
     iconName: 'PhoneLaptopBike',
-    description: 'Used phone, laptop, gadgets, and old bike/vehicle sale & purchase contracts.',
+    description: 'Used phone, laptop, tablet, camera, and gadget sale & purchase contracts.',
     items: [
-      'Used Phone, Laptop and Gadgets Sales Agreement',
-      'Old Bike Sales and Purchase Declaration'
+      'Used Phone, Laptop and Gadgets Sales Agreement'
     ]
   },
   {

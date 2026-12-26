@@ -1,3 +1,8 @@
+import {
+  autoHighlightFromValidationMessage,
+  clearValidationHighlights
+} from '../utils/validationHighlight';
+
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
 
 export interface ToastMessage {
@@ -36,6 +41,16 @@ export function showToast(message: string, type: ToastType = 'warning', duration
 
   toasts = [newToast, ...toasts.slice(0, 4)];
   notify();
+
+  if (typeof window !== 'undefined') {
+    if (type === 'warning') {
+      window.requestAnimationFrame(() => {
+        autoHighlightFromValidationMessage(message);
+      });
+    } else if (type === 'success') {
+      clearValidationHighlights();
+    }
+  }
 
   if (duration > 0) {
     setTimeout(() => {

@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
-import { UploadCloud, FileCheck2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { UploadCloud, FileCheck2, Plus } from 'lucide-react';
 import { TopicHeader } from './TopicHeader';
 import { WhiteSelect } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { INDIAN_28_STATES, INDIAN_8_UTS } from './AddressFieldGroup';
+import { InAppMediaUploadButton } from './InAppMediaUpload';
 import {
   CircleIndicator,
   optionCardClass,
@@ -33,6 +34,23 @@ export const NAME_CHANGE_NEWSPAPER_OPTIONS = [
   'No, I had declared only affidavit for now.'
 ] as const;
 
+export const DOCUMENTS_TO_CORRECT_OPTIONS = [
+  'Aadhaar Card',
+  'PAN Card',
+  'Voter ID',
+  'Driving License',
+  'Passport',
+  'Visa',
+  'Bank Passbook',
+  'Debit Card',
+  'Credit Card',
+  'Loan Document',
+  'Marksheet',
+  'Birth Certificate',
+  'Ration Card',
+  'Utility Bill'
+] as const;
+
 export const NAME_CHANGE_DECLARATION_POINTS = {
   goodFaith:
     'I confirm this name change is made in good faith, not to deceive anyone, avoid debts/legal duties, and there are no pending criminal proceedings or court restraint against me.',
@@ -56,6 +74,11 @@ export interface NameChangeDetails {
   proofDetails: string;
   showProofUpload: boolean;
   whereNameWillBeUpdated: string;
+  wrongFirstName: string;
+  wrongMiddleName: string;
+  wrongLastName: string;
+  documentsToCorrect: string[];
+  customDocumentsToCorrect: string[];
   purposeOfAffidavit: '' | (typeof NAME_CHANGE_PURPOSE_OPTIONS)[number];
   purposeSpecificDetail: string;
   newspaperNoticeChoice: '' | (typeof NAME_CHANGE_NEWSPAPER_OPTIONS)[number];
@@ -80,6 +103,11 @@ export const DEFAULT_NAME_CHANGE_DETAILS: NameChangeDetails = {
   proofDetails: '',
   showProofUpload: false,
   whereNameWillBeUpdated: '',
+  wrongFirstName: '',
+  wrongMiddleName: '',
+  wrongLastName: '',
+  documentsToCorrect: [],
+  customDocumentsToCorrect: [],
   purposeOfAffidavit: '',
   purposeSpecificDetail: '',
   newspaperNoticeChoice: '',
@@ -97,6 +125,16 @@ export function formatAdoptedFullName(details: NameChangeDetails): string {
     details.newFirstName.trim(),
     details.newMiddleName.trim(),
     details.newLastName.trim()
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function formatWrongFullName(details: NameChangeDetails): string {
+  return [
+    details.wrongFirstName.trim(),
+    details.wrongMiddleName.trim(),
+    details.wrongLastName.trim()
   ]
     .filter(Boolean)
     .join(' ');
@@ -129,6 +167,9 @@ export function validateNameChangePage4(
   }
   if (details.showProofUpload && !proofFile) {
     return 'Please choose and upload a file under Upload Document.';
+  }
+  if (!details.wrongFirstName.trim()) {
+    return 'Please enter First Name under Wrong / Defective Name.';
   }
   if (!details.purposeOfAffidavit) {
     return 'Please select an option under Purpose of Affidavit.';
@@ -172,13 +213,44 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
 }) => {
   const { getPlaceholder } = useExampleDetails();
   const [isReadingProofFile, setIsReadingProofFile] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [customDocInput, setCustomDocInput] = useState('');
 
   const update = <K extends keyof NameChangeDetails>(
     key: K,
     val: NameChangeDetails[K]
   ) => {
     onChange({ ...value, [key]: val });
+  };
+
+  const toggleDocumentToCorrect = (docName: string) => {
+    const exists = value.documentsToCorrect.includes(docName);
+    const next = exists
+      ? value.documentsToCorrect.filter((d) => d !== docName)
+      : [...value.documentsToCorrect, docName];
+    update('documentsToCorrect', next);
+  };
+
+  const handleAddCustomDocument = () => {
+    const cleaned = customDocInput.trim();
+    if (!cleaned) return;
+    const allKnown = [
+      ...DOCUMENTS_TO_CORRECT_OPTIONS,
+      ...value.customDocumentsToCorrect
+    ];
+    const matchExisting = allKnown.find((d) => d.toLowerCase() === cleaned.toLowerCase());
+    if (matchExisting) {
+      if (!value.documentsToCorrect.includes(matchExisting)) {
+        update('documentsToCorrect', [...value.documentsToCorrect, matchExisting]);
+      }
+      setCustomDocInput('');
+      return;
+    }
+    onChange({
+      ...value,
+      customDocumentsToCorrect: [...value.customDocumentsToCorrect, cleaned],
+      documentsToCorrect: [...value.documentsToCorrect, cleaned]
+    });
+    setCustomDocInput('');
   };
 
   const handleDetailsChange = (nextRaw: string) => {
@@ -209,10 +281,7 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
     });
   };
 
-  const handleProofFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleProofFileObject = async (file: File) => {
     setIsReadingProofFile(true);
     try {
       const label = value.proofDocumentName.trim()
@@ -455,17 +524,11 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={handleProofFileSelect}
-                  className="sr-only"
-                />
-                <button
-                  type="button"
+                <InAppMediaUploadButton
+                  title="Upload Proof Document"
+                  helperText="Use camera or pick any file format (image, PDF, DOC, etc.)"
                   disabled={isReadingProofFile}
-                  onClick={() => fileInputRef.current?.click()}
+                  onFileSelected={handleProofFileObject}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
                     proofFile
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
@@ -480,7 +543,7 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
                       ? 'Change File'
                       : 'Choose File'}
                   </span>
-                </button>
+                </InAppMediaUploadButton>
                 {proofFile && (
                   <button
                     type="button"
@@ -510,10 +573,117 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         </div>
       </div>
 
-      {/* 4. Purpose of Affidavit */}
-      <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
+      {/* 4. Wrong / Defective Name & Documents to Correct */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-4`}>
         <TopicHeader
           number={4}
+          title="Wrong / Defective Name Details"
+          question="What is the incorrect or defective name printed on your existing records?"
+          required
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              First Name <span className="text-red-500 font-bold">*</span>
+            </label>
+            <input
+              type="text"
+              value={value.wrongFirstName}
+              onChange={(e) => update('wrongFirstName', e.target.value)}
+              placeholder={getPlaceholder('e.g. Arav')}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Middle Name <span className="text-slate-400 font-normal">(Optional)</span>
+            </label>
+            <input
+              type="text"
+              value={value.wrongMiddleName}
+              onChange={(e) => update('wrongMiddleName', e.target.value)}
+              placeholder={getPlaceholder('e.g. Kumar')}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Last Name <span className="text-slate-400 font-normal">(Optional)</span>
+            </label>
+            <input
+              type="text"
+              value={value.wrongLastName}
+              onChange={(e) => update('wrongLastName', e.target.value)}
+              placeholder={getPlaceholder('e.g. Shrama')}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+        </div>
+
+        <div className={`${SUBQUESTION_DIVIDER_CLASS} pt-3 space-y-2.5`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="block text-xs font-bold text-slate-800">
+              Document(s) to Correct <span className="text-slate-400 font-normal">(Select all that apply)</span>
+            </label>
+            {value.documentsToCorrect.length > 0 && (
+              <span className="text-[11px] font-bold text-blue-700">
+                {value.documentsToCorrect.length} selected
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {[...DOCUMENTS_TO_CORRECT_OPTIONS, ...value.customDocumentsToCorrect].map((docName) => {
+              const isSelected = value.documentsToCorrect.includes(docName);
+              return (
+                <label key={docName} className={optionCardClass(isSelected, '', true)}>
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleDocumentToCorrect(docName)}
+                    className="sr-only"
+                  />
+                  <CircleIndicator checked={isSelected} />
+                  <span>{docName}</span>
+                </label>
+              );
+            })}
+          </div>
+
+          {/* Add Custom Document Input */}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              value={customDocInput}
+              onChange={(e) => setCustomDocInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomDocument();
+                }
+              }}
+              placeholder="Add other document name (e.g. Service Book)"
+              className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomDocument}
+              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Purpose of Affidavit */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
+        <TopicHeader
+          number={5}
           title="Purpose of Affidavit"
           question="For what purpose or authority will this name change affidavit be used?"
           required
@@ -555,10 +725,10 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         )}
       </div>
 
-      {/* 5. Newspaper or Official Notice (Placed ABOVE the 4 mandatory checkboxes) */}
+      {/* 6. Newspaper or Official Notice (Placed ABOVE the 4 mandatory checkboxes) */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={5}
+          number={6}
           title="Newspaper or Official Notice"
           question="Will you publish this name change in a newspaper or official government notice if required?"
           required
@@ -664,7 +834,7 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
       {/* 7. Verification Place (Placed BELOW the 4 checkboxes) */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
-          number={6}
+          number={7}
           title="Verification Place"
           question="In which city or place is the affidavit being verified or executed?"
           required

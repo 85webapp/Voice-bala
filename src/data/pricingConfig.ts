@@ -259,7 +259,7 @@ export const DOCUMENT_PRICING_RULES: Record<string, DocumentPricingRule> = {
     isUnilateral: true
   },
 
-  // 7. Phone, Laptop and Vehicle Deals / Declaration Letter
+  // 7. Old Phones, Laptops & Gadgets Deals / Declaration Letter
   'declaration-letter': {
     id: 'declaration-letter',
     title: 'Declaration Letter',

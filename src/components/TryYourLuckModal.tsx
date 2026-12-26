@@ -307,6 +307,7 @@ export const TryYourLuckModal: React.FC<TryYourLuckModalProps> = ({
   const [slotOrder, setSlotOrder] = useState<[number, number, number]>([0, 1, 2]);
   const [selectedCup, setSelectedCup] = useState<number | null>(null);
   const [wonPercent, setWonPercent] = useState<LuckyDiscountPercent>(7.5);
+  const [swapDurationMs, setSwapDurationMs] = useState<number>(520);
   const timersRef = useRef<number[]>([]);
 
   useBackStep(isOpen, onClose);
@@ -351,17 +352,26 @@ export const TryYourLuckModal: React.FC<TryYourLuckModalProps> = ({
     setPhase('covering');
     playCupMoveSound(190);
 
-    // Step 2: Execute genuine random cup swaps across the 3 slots
-    const swaps = generateShuffleSwaps(9);
+    // Step 2: Execute genuine random cup swaps: start slow -> gently speed up -> stop cleanly
+    // Keeps true cupPrizes[cupIdx] attached to the exact physical cup the entire time!
+    const swapCount = 9;
+    const swaps = generateShuffleSwaps(swapCount);
     let currentOrder: [number, number, number] = [0, 1, 2];
+
+    // Progressive step durations (ms): starts calm & slow (680ms), builds to moderate speed (320ms)
+    const stepDurations = [680, 620, 560, 500, 440, 390, 355, 330, 320];
 
     schedule(() => {
       setPhase('shuffling');
     }, 520);
 
+    let elapsed = 600;
     swaps.forEach(([posA, posB], idx) => {
-      const delay = 560 + idx * 235;
+      const duration = stepDurations[idx] ?? 320;
+      const delay = elapsed;
+      elapsed += duration + 70; // small crisp breathing pause between swaps so user can visually follow
       schedule(() => {
+        setSwapDurationMs(duration);
         const cupAtA = currentOrder.indexOf(posA);
         const cupAtB = currentOrder.indexOf(posB);
         const nextOrder: [number, number, number] = [...currentOrder] as [number, number, number];
@@ -369,15 +379,14 @@ export const TryYourLuckModal: React.FC<TryYourLuckModalProps> = ({
         nextOrder[cupAtB] = posA;
         currentOrder = nextOrder;
         setSlotOrder(nextOrder);
-        playCupMoveSound(240 + (idx % 3) * 35);
+        playCupMoveSound(220 + (idx % 3) * 30);
       }, delay);
     });
 
-    // Step 3: Stop shuffling and show "Select This One" buttons
-    const totalShuffleEnd = 560 + swaps.length * 235 + 240;
+    // Step 3: Stop shuffling cleanly after last swap finishes and show "Select This One" buttons
     schedule(() => {
       setPhase('pick');
-    }, totalShuffleEnd);
+    }, elapsed + 260);
   };
 
   const handleCupSelect = (cupIndex: number) => {
@@ -498,7 +507,7 @@ export const TryYourLuckModal: React.FC<TryYourLuckModalProps> = ({
                       style={{
                         width: '33.3333%',
                         transform: `translateX(${slot * 100}%)`,
-                        transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+                        transition: `transform ${swapDurationMs}ms cubic-bezier(0.37, 0, 0.63, 1)`
                       }}
                       className="absolute inset-y-0 left-0 flex flex-col items-center justify-end pb-3 px-1.5"
                     >

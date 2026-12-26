@@ -5,6 +5,7 @@ import { DateOfBirthPicker, SmartDatePicker } from './DateOfBirthPicker';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { OptionalWord } from './TopicHeader';
+import { SmartPanInput } from './SmartIdentityInputs';
 
 export const COMPANY_SUBTYPE_OPTIONS = [
   'Private Limited Company (Pvt Ltd)',
@@ -396,17 +397,12 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 {labels.panLabel} <span className="text-red-500 font-bold">*</span>
               </label>
-              <input
-                type="text"
+              <SmartPanInput
                 required
-                maxLength={10}
                 value={companyPan}
-                onChange={(e) =>
-                  onCompanyPanChange(
-                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
-                  )
-                }
+                onValueChange={onCompanyPanChange}
                 placeholder={getPlaceholder('ABCDE1234F')}
+                ariaLabel={labels.panLabel}
                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
@@ -581,17 +577,12 @@ export const CompanyEntityFields: React.FC<CompanyEntityFieldsProps> = ({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 {labels.panLabel} <span className="text-red-500 font-bold">*</span>
               </label>
-              <input
-                type="text"
+              <SmartPanInput
                 required
-                maxLength={10}
                 value={companyPan}
-                onChange={(e) =>
-                  onCompanyPanChange(
-                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
-                  )
-                }
+                onValueChange={onCompanyPanChange}
                 placeholder={getPlaceholder('AABCA1234D')}
+                ariaLabel={labels.panLabel}
                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>

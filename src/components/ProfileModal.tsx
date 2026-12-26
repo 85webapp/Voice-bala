@@ -3,6 +3,7 @@ import { X, Plus, Camera, Search, Check } from 'lucide-react';
 import { UserGender, UserProfile } from '../types';
 import { STATE_CITIES_MAP, INDIAN_STATES_LIST } from '../data/indianCities';
 import { WhiteSelect } from './WhiteSelect';
+import { InAppMediaUploadButton } from './InAppMediaUpload';
 
 interface ProfileModalProps {
   profile: UserProfile;
@@ -61,18 +62,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setCitySearch('');
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev) => ({
-          ...prev,
-          avatarUrl: reader.result as string
-        }));
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleLogoFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFormData((prev) => ({
+        ...prev,
+        avatarUrl: reader.result as string
+      }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -164,15 +162,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
 
               {/* Add Logo Plus Button */}
-              <label className="absolute bottom-0 right-0 w-7 h-7 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors">
+              <InAppMediaUploadButton
+                title="Upload Profile Logo"
+                imagesOnly
+                helperText="Select or capture a profile photo / logo"
+                ariaLabel="Upload Profile Logo"
+                onFileSelected={handleLogoFile}
+                className="absolute bottom-0 right-0 w-7 h-7 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors"
+              >
                 <Plus className="w-4 h-4" />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLogoUpload}
-                  className="hidden"
-                />
-              </label>
+              </InAppMediaUploadButton>
             </div>
             <span className="text-xs font-semibold text-slate-600 mt-2">
               {formData.avatarUrl ? 'Change Logo' : 'Add Logo'}

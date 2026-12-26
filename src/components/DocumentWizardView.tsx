@@ -174,8 +174,10 @@ import {
   DEFAULT_NAME_CHANGE_DETAILS,
   validateNameChangePage4,
   formatAdoptedFullName,
+  formatWrongFullName,
   NAME_CHANGE_DECLARATION_POINTS
 } from './NameChangeAffidavitPage4';
+import { FieldAudioSpeakerButton } from './FieldAudioSpeakerButton';
 import {
   NameChangeMinorGuardianPage,
   MinorGuardianDetails,
@@ -203,8 +205,12 @@ import {
   DEFAULT_LOSS_OF_DOCUMENT_DETAILS,
   validateLossOfDocumentPage4,
   LOSS_POLICE_REPORT_OPTIONS,
-  LOSS_DECLARATION_POINTS
+  LOSS_DECLARATION_POINTS,
+  getResolvedLostDocName,
+  getFormattedLostDocNumber
 } from './LossOfDocumentAffidavitPage4';
+import { SmartPanInput, formatPanValue } from './SmartIdentityInputs';
+import { clearValidationHighlights } from '../utils/validationHighlight';
 import {
   AntiRaggingRolePage,
   AntiRaggingRoleDetails,
@@ -588,8 +594,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   // Strict 10-char PAN input sanitization
   const handlePanInput = (raw: string, setter: (val: string) => void) => {
-    const sanitized = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
-    setter(sanitized);
+    setter(formatPanValue(raw));
   };
 
   // --- PAGE 4: Core Document Specific Details ---
@@ -623,6 +628,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     DEFAULT_NAME_CHANGE_DETAILS
   );
   const [nameChangeProofFile, setNameChangeProofFile] = useState<UploadedDocumentPayload | null>(null);
+  const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState('');
   const [addressProofDetails, setAddressProofDetails] = useState<AddressProofDetails>(
     DEFAULT_ADDRESS_PROOF_DETAILS
   );
@@ -632,6 +638,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [lossOfDocumentDetails, setLossOfDocumentDetails] = useState<LossOfDocumentDetails>(
     DEFAULT_LOSS_OF_DOCUMENT_DETAILS
   );
+  const [lostDocumentProofFile, setLostDocumentProofFile] = useState<UploadedDocumentPayload | null>(null);
   const [antiRaggingRoleDetails, setAntiRaggingRoleDetails] = useState<AntiRaggingRoleDetails>(
     DEFAULT_ANTI_RAGGING_ROLE_DETAILS
   );
@@ -1400,6 +1407,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   };
 
   const handleNext = () => {
+    clearValidationHighlights();
     if (!validatePage(currentPage)) return;
 
     if (currentPage === 2 && isUnilateral && !isMinorGuardianFlow && !isAntiRaggingForm) {
@@ -1443,6 +1451,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    clearValidationHighlights();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (shouldCollectWitnesses) {
@@ -1481,6 +1490,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
       }
     }
 
+    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
+      showToast('Please enter the last 4 digits of your Aadhaar card for Draft + Stamp Only (Self-Sign).', 'warning');
+      return;
+    }
+
     if (selectedPlan === 'online_plus_physical') {
       if (!shippingRecipientName.trim() || !shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please enter Recipient Name, Shipping Address, and 6-digit Pincode.', 'warning');
@@ -1501,6 +1515,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     }
 
     setConsentError(null);
+    stopServiceVoice();
     setIsSubmitting(true);
 
     try {
@@ -2914,6 +2929,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     ]
                   : []),
                 fieldEntry('Where Name Will Be Updated', nameChangeDetails.whereNameWillBeUpdated, true),
+                fieldEntry('Wrong / Defective First Name', nameChangeDetails.wrongFirstName, false),
+                fieldEntry('Wrong / Defective Middle Name', nameChangeDetails.wrongMiddleName, true),
+                fieldEntry('Wrong / Defective Last Name', nameChangeDetails.wrongLastName, true),
+                fieldEntry('Wrong / Defective Full Name', formatWrongFullName(nameChangeDetails), false),
+                fieldEntry(
+                  'Document(s) to Correct',
+                  nameChangeDetails.documentsToCorrect.join(', '),
+                  true
+                ),
                 fieldEntry(
                   'Purpose of Affidavit',
                   nameChangeDetails.purposeOfAffidavit ===
@@ -3171,9 +3195,34 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               ]
             : isLossOfDocumentForm
             ? [
-                fieldEntry('Lost Document Name', lossOfDocumentDetails.lostDocumentName, false),
-                fieldEntry('Lost Document Number', lossOfDocumentDetails.lostDocumentNumber, false),
-                fieldEntry('Lost Document Details', lossOfDocumentDetails.lostDocumentDetails, false),
+                fieldEntry(
+                  'Number of Lost Documents',
+                  String(lossOfDocumentDetails.documentCount || lossOfDocumentDetails.documents.length || 1),
+                  false
+                ),
+                ...(lossOfDocumentDetails.documents.length > 1
+                  ? lossOfDocumentDetails.documents.flatMap((doc, i) => [
+                      fieldEntry(`1.${i + 1} Lost Document Name`, getResolvedLostDocName(doc), false),
+                      fieldEntry(`1.${i + 1} Lost Document Number`, getFormattedLostDocNumber(doc), false),
+                      fieldEntry(`1.${i + 1} Lost Document Details`, doc.documentDetails, false)
+                    ])
+                  : [
+                      fieldEntry('Lost Document Name', lossOfDocumentDetails.lostDocumentName, false),
+                      fieldEntry('Lost Document Number', lossOfDocumentDetails.lostDocumentNumber, false),
+                      fieldEntry('Lost Document Details', lossOfDocumentDetails.lostDocumentDetails, false)
+                    ]),
+                ...(lostDocumentProofFile
+                  ? [
+                      fieldEntry(
+                        'Uploaded Lost Document Copy (Optional)',
+                        `${lostDocumentProofFile.fileName} (${Math.max(
+                          1,
+                          Math.round(lostDocumentProofFile.sizeBytes / 1024)
+                        )} KB)`,
+                        true
+                      )
+                    ]
+                  : []),
                 fieldEntry('Date of Loss', lossOfDocumentDetails.dateOfLoss, false),
                 fieldEntry('Lost Document Place', lossOfDocumentDetails.lostPlace, false),
                 fieldEntry('How the Document Was Lost', lossOfDocumentDetails.howLostDescription, false),
@@ -3760,6 +3809,28 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            fieldEntry(
+              'Aadhaar Having Status',
+              (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
+                (isLossOfDocumentForm &&
+                  lossOfDocumentDetails.documents.some(
+                    (d) =>
+                      d.documentType === 'Aadhaar Card' &&
+                      d.documentNumber.replace(/\D/g, '').length === 4
+                  ))
+                ? 'Yes'
+                : 'No',
+              false
+            ),
+            ...(selectedPlan === 'self_sign'
+              ? [
+                  fieldEntry(
+                    'Masked Aadhaar (Last 4 Digits)',
+                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
+                    false
+                  )
+                ]
+              : []),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   fieldEntry('Shipping Recipient Name', shippingRecipientName, false),
@@ -3784,15 +3855,29 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         clientName: firstPartyName || firstPartySignatory || 'Applicant',
         clientPhone: firstPartyMobile || '',
         clientEmail: firstPartyEmail || '',
+        aadhaarHavingStatus:
+          (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
+          (isLossOfDocumentForm &&
+            lossOfDocumentDetails.documents.some(
+              (d) =>
+                d.documentType === 'Aadhaar Card' &&
+                d.documentNumber.replace(/\D/g, '').length === 4
+            ))
+            ? 'Yes'
+            : 'No',
         sections,
-        uploadedDocuments:
-          isNameChangeForm && nameChangeDetails.showProofUpload && nameChangeProofFile
+        uploadedDocuments: [
+          ...(isNameChangeForm && nameChangeDetails.showProofUpload && nameChangeProofFile
             ? [nameChangeProofFile]
-            : [],
+            : []),
+          ...(isLossOfDocumentForm && lostDocumentProofFile ? [lostDocumentProofFile] : [])
+        ],
         ...(isNameChangeForm &&
         nameChangeDetails.showProofUpload &&
         nameChangeProofFile?.mimeType?.startsWith('image/')
           ? { photoUrl: nameChangeProofFile.dataUrl }
+          : isLossOfDocumentForm && lostDocumentProofFile?.mimeType?.startsWith('image/')
+          ? { photoUrl: lostDocumentProofFile.dataUrl }
           : {}),
         isUnilateral,
         consentProof,
@@ -4374,10 +4459,15 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <>
                 {/* Full Legal Name */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name'}{' '}
-                    <span className="text-red-500 font-bold">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      {isNameChangeForm ? 'Full Legal Name (Present Name)' : 'Full Legal Name'}{' '}
+                      <span className="text-red-500 font-bold">*</span>
+                    </label>
+                    {isNameChangeForm && (
+                      <FieldAudioSpeakerButton autoPlay={currentPage === 2 && isNameChangeForm} />
+                    )}
+                  </div>
                   <input
                     type="text"
                     required
@@ -4488,19 +4578,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         </span>
                       )}
                     </label>
-                    <input
-                      type="text"
+                    <SmartPanInput
                       required={effectiveFirstPartyPan === 'mandatory'}
-                      maxLength={10}
                       value={firstPartyPan}
-                      onChange={(e) => handlePanInput(e.target.value, setFirstPartyPan)}
-                      onKeyDown={(e) => {
-                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
-                        if (!hasSelection && firstPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                          e.preventDefault();
-                        }
-                      }}
+                      onValueChange={(val) => handlePanInput(val, setFirstPartyPan)}
                       placeholder={getPlaceholder('ABCDE1234F')}
+                      ariaLabel="First Party PAN Number"
                       className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
@@ -4714,19 +4797,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       PAN Number {effectiveSecondPartyPan === 'mandatory' ? <span className="text-red-500 font-bold">*</span> : effectiveSecondPartyPan === 'optional' ? <span className="text-slate-400 font-normal">(<OptionalWord highlight={isUsedElectronicsForm} />)</span> : <span className="text-slate-400 font-normal">(N/A)</span>}
                     </label>
-                    <input
-                      type="text"
+                    <SmartPanInput
                       required={effectiveSecondPartyPan === 'mandatory'}
-                      maxLength={10}
                       value={secondPartyPan}
-                      onChange={(e) => handlePanInput(e.target.value, setSecondPartyPan)}
-                      onKeyDown={(e) => {
-                        const hasSelection = (e.currentTarget.selectionStart ?? 0) !== (e.currentTarget.selectionEnd ?? 0);
-                        if (!hasSelection && secondPartyPan.length >= 10 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                          e.preventDefault();
-                        }
-                      }}
+                      onValueChange={(val) => handlePanInput(val, setSecondPartyPan)}
                       placeholder={getPlaceholder('FGHIJ5678K')}
+                      ariaLabel="Second Party PAN Number"
                       className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>
@@ -5029,6 +5105,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <LossOfDocumentAffidavitPage4
                 value={lossOfDocumentDetails}
                 onChange={setLossOfDocumentDetails}
+                lostDocFile={lostDocumentProofFile}
+                onLostDocFileChange={setLostDocumentProofFile}
                 onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
                 onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
               />
@@ -5401,6 +5479,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               onSelectPlan={setSelectedPlan}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
+              aadhaarLast4={selfSignAadhaarLast4}
+              onAadhaarLast4Change={setSelfSignAadhaarLast4}
               witnessSection={
                 <div className="space-y-4">
                   <WitnessDetailsCard

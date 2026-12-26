@@ -8,6 +8,7 @@ import {
 } from '../data/pricingConfig';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { LuckyDiscountPercent, TryYourLuckModal } from './TryYourLuckModal';
+import { MaskedAadhaarLast4Input } from './SmartIdentityInputs';
 
 export const CHECKOUT_PAGE_SPLIT_CLASS =
   '-mx-5 sm:-mx-7 bg-[#f8fafc] border-y border-slate-200 h-4 my-6';
@@ -18,6 +19,8 @@ interface CheckoutPlansSectionProps {
   onSelectPlan: (plan: CheckoutPlanId) => void;
   withWitnessSign: boolean;
   onToggleWitnessSign: (enabled: boolean) => void;
+  aadhaarLast4?: string;
+  onAadhaarLast4Change?: (digits: string) => void;
   witnessSection?: React.ReactNode;
   shippingSection?: React.ReactNode;
   standaloneCards?: boolean;
@@ -29,10 +32,23 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
   onSelectPlan,
   withWitnessSign,
   onToggleWitnessSign,
+  aadhaarLast4: controlledAadhaarLast4,
+  onAadhaarLast4Change,
   witnessSection,
   shippingSection,
   standaloneCards = false
 }) => {
+  const [internalAadhaarLast4, setInternalAadhaarLast4] = useState('');
+  const aadhaarLast4 =
+    controlledAadhaarLast4 !== undefined ? controlledAadhaarLast4 : internalAadhaarLast4;
+  const setAadhaarLast4 = (raw: string) => {
+    const clean = raw.replace(/\D/g, '').slice(0, 4);
+    if (onAadhaarLast4Change) {
+      onAadhaarLast4Change(clean);
+    } else {
+      setInternalAadhaarLast4(clean);
+    }
+  };
   const { planSummaries, rule } = pricing;
   const isSelfSign = selectedPlan === 'self_sign';
 
@@ -176,6 +192,28 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
           );
         })}
       </div>
+
+      {/* Masked Last 4 Digits of Aadhaar (Shown on Self-Sign / Draft + Stamp Only across ALL forms) */}
+      {isSelfSign && (
+        <div className="mt-2 p-4 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] space-y-2.5 animate-fadeIn">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="block text-xs sm:text-sm font-bold text-slate-900">
+              Enter your last 4 digits of Aadhaar card{' '}
+              <span className="text-red-500 font-bold">*</span>
+            </label>
+            <span className="text-[11px] font-semibold text-[#15803d]">
+              Only last 4 digits required
+            </span>
+          </div>
+          <MaskedAadhaarLast4Input
+            value={aadhaarLast4}
+            onValueChange={setAadhaarLast4}
+            accentColor="green"
+            validationKey="last 4 digits of aadhaar card"
+            ariaLabel="Last 4 digits of Aadhaar card"
+          />
+        </div>
+      )}
 
       {/* Physical Courier Shipping Form (Shown only on Plan 3) */}
       {selectedPlan === 'online_plus_physical' && shippingSection && (

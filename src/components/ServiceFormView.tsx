@@ -11,6 +11,7 @@ import { VoiceGuidanceButton } from './VoiceGuidanceButton';
 import { ttsService } from '../services/textToSpeechService';
 import { playServiceVoice, stopServiceVoice } from '../services/googleVoiceGuidance';
 import { useExampleDetails } from '../hooks/useExampleDetails';
+import { SmartPanInput } from './SmartIdentityInputs';
 import {
   encryptFormDataAndSign,
   submitOrderInBackground,
@@ -846,14 +847,13 @@ export const ServiceFormView: React.FC<ServiceFormViewProps> = ({
                       <label className="block text-xs font-bold text-slate-700 mb-1.5">
                         Permanent Account Number (PAN) <span className="text-rose-600">*</span>
                       </label>
-                      <input
-                        type="text"
+                      <SmartPanInput
                         required
-                        maxLength={10}
                         placeholder={getPlaceholder('e.g. ABCDE1234F')}
                         value={panNumber}
-                        onChange={(e) => setPanNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        onValueChange={setPanNumber}
+                        ariaLabel="Permanent Account Number (PAN)"
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
 

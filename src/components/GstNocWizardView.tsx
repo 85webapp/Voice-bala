@@ -37,6 +37,9 @@ import {
   CheckoutPlansSection,
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
+import { InAppMediaUploadButton } from './InAppMediaUpload';
+import { SmartPanInput } from './SmartIdentityInputs';
+import { clearValidationHighlights } from '../utils/validationHighlight';
 import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
 import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
@@ -241,14 +244,11 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
   const utilityDocUploaded = Boolean(utilityDocFile);
   const [docOwnerNameString, setDocOwnerNameString] = useState('');
 
-  const handleRealFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>,
+  const handleRealFileObject = async (
+    file: File,
     fieldLabel: string,
     setter: React.Dispatch<React.SetStateAction<UploadedDocumentPayload | null>>
   ) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
     const payload = await readFileAsUploadPayload(file, fieldLabel);
     if (payload) {
       setter(payload);
@@ -290,6 +290,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
 
   // --- PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & SUMMARY ---
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState<string>('');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
 
   const [witness1Name, setWitness1Name] = useState('');
@@ -565,6 +566,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    clearValidationHighlights();
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (withWitnessSign) {
@@ -603,6 +605,11 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
       }
     }
 
+    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
+      showToast('Please enter the last 4 digits of your Aadhaar card.', 'warning');
+      return;
+    }
+
     if (selectedPlan === 'online_plus_physical') {
       if (!shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please provide physical courier delivery address and 6-digit pincode.', 'warning');
@@ -622,6 +629,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
     }
 
     setConsentError(null);
+    stopServiceVoice();
     setIsSubmitting(true);
 
     try {
@@ -970,6 +978,22 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            fieldEntry(
+              'Aadhaar Having Status',
+              selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+                ? 'Yes'
+                : 'No',
+              false
+            ),
+            ...(selectedPlan === 'self_sign'
+              ? [
+                  fieldEntry(
+                    'Masked Aadhaar (Last 4 Digits)',
+                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
+                    false
+                  )
+                ]
+              : []),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
@@ -998,6 +1022,10 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         clientName: applicantName || landlordName || 'Applicant',
         clientPhone: landlordMobile || '',
         clientEmail: landlordEmail || '',
+        aadhaarHavingStatus:
+          selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+            ? 'Yes'
+            : 'No',
         sections,
         uploadedDocuments,
         isUnilateral: false,
@@ -1306,20 +1334,20 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        physicalStampUploaded
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}>
+                      <InAppMediaUploadButton
+                        title="Upload Pre-Purchased Physical Stamp Paper"
+                        onFileSelected={(file) =>
+                          handleRealFileObject(file, 'Pre-Purchased Physical Stamp Paper', setPhysicalStampFile)
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          physicalStampUploaded
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                            : 'bg-blue-600 text-white hover:bg-blue-700'
+                        }`}
+                      >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>{physicalStampFile ? `✓ ${physicalStampFile.fileName}` : 'Upload Stamp File'}</span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          className="hidden"
-                          onChange={(e) => handleRealFileSelect(e, 'Pre-Purchased Physical Stamp Paper', setPhysicalStampFile)}
-                        />
-                      </label>
+                      </InAppMediaUploadButton>
                       {physicalStampFile && (
                         <button
                           type="button"
@@ -1512,13 +1540,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     : 'Landlord PAN Card'}{' '}
                   <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <SmartPanInput
                   required
-                  maxLength={10}
                   value={landlordPan}
-                  onChange={(e) => setLandlordPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                  onValueChange={setLandlordPan}
                   placeholder={showExample ? "ABCDE1234F" : ""}
+                  ariaLabel="Landlord PAN Card"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1615,12 +1642,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                         <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                           PAN Card Number
                         </label>
-                        <input
-                          type="text"
-                          maxLength={10}
+                        <SmartPanInput
                           value={co.pan}
-                          onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                          onValueChange={(val) => updateCoOwner(co.id, 'pan', val)}
                           placeholder={showExample ? "ABCDE1234F" : ""}
+                          ariaLabel="Co-Owner PAN Card Number"
+                          showHint={false}
                           className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-slate-900"
                         />
                       </div>
@@ -1772,16 +1799,16 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all">
+                    <InAppMediaUploadButton
+                      title="Upload Board Resolution / Authorization Letter"
+                      onFileSelected={(file) =>
+                        handleRealFileObject(file, 'Corporate Board Resolution', setBoardResolutionFile)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all"
+                    >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>{boardResolutionFile ? 'Change File' : 'Upload File'}</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        onChange={(e) => handleRealFileSelect(e, 'Corporate Board Resolution', setBoardResolutionFile)}
-                        className="sr-only"
-                      />
-                    </label>
+                    </InAppMediaUploadButton>
                     {boardResolutionFile && (
                       <button
                         type="button"
@@ -1911,13 +1938,12 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         {granteeLabels.panLabel} <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
+                      <SmartPanInput
                         required
-                        maxLength={10}
                         value={granteePan}
-                        onChange={(e) => setGranteePan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                        onValueChange={setGranteePan}
                         placeholder={showExample ? "ABCDE1234F" : ""}
+                        ariaLabel={granteeLabels.panLabel}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
@@ -2071,16 +2097,16 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all">
+                      <InAppMediaUploadButton
+                        title="Upload Applicant Signing Authority Proof"
+                        onFileSelected={(file) =>
+                          handleRealFileObject(file, 'Applicant Signing Authority Proof', setSigningAuthorityFile)
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all"
+                      >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>{signingAuthorityFile ? 'Change File' : 'Upload File'}</span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          onChange={(e) => handleRealFileSelect(e, 'Applicant Signing Authority Proof', setSigningAuthorityFile)}
-                          className="sr-only"
-                        />
-                      </label>
+                      </InAppMediaUploadButton>
                       {signingAuthorityFile && (
                         <button
                           type="button"
@@ -2235,20 +2261,24 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    utilityDocFile
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                  }`}>
+                  <InAppMediaUploadButton
+                    title={`Upload ${ownershipDocType || 'Supporting Utility Document'}`}
+                    onFileSelected={(file) =>
+                      handleRealFileObject(
+                        file,
+                        ownershipDocType || 'Supporting Utility Document',
+                        setUtilityDocFile
+                      )
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                      utilityDocFile
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+                    }`}
+                  >
                     <UploadCloud className="w-3.5 h-3.5" />
                     <span>{utilityDocFile ? 'Change File' : 'Upload Document'}</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleRealFileSelect(e, ownershipDocType || 'Supporting Utility Document', setUtilityDocFile)}
-                      className="sr-only"
-                    />
-                  </label>
+                  </InAppMediaUploadButton>
                   {utilityDocFile && (
                     <button
                       type="button"
@@ -2443,6 +2473,8 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               pricing={pricing}
               selectedPlan={selectedPlan}
               onSelectPlan={setSelectedPlan}
+              aadhaarLast4={selfSignAadhaarLast4}
+              onAadhaarLast4Change={setSelfSignAadhaarLast4}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
               witnessSection={

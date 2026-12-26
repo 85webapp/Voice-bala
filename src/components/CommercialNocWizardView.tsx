@@ -87,6 +87,9 @@ import {
   TOPIC_DIVIDER_CLASS,
   optionCardClass
 } from './OptionControl';
+import { InAppMediaUploadButton } from './InAppMediaUpload';
+import { SmartPanInput } from './SmartIdentityInputs';
+import { clearValidationHighlights } from '../utils/validationHighlight';
 
 interface CommercialNocWizardViewProps {
   document: LegalDocument;
@@ -172,10 +175,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
     return activeStampValue < recommendedStamp;
   }, [activeStampValue, recommendedStamp]);
 
-  const handlePhysicalStampSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const handlePhysicalStampFile = async (file: File) => {
     const payload = await readFileAsUploadPayload(file, 'Pre-Purchased Physical Stamp Paper');
     if (payload) {
       setPhysicalStampFile(payload);
@@ -246,10 +246,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [authorizationDocFile, setAuthorizationDocFile] = useState<UploadedDocumentPayload | null>(null);
   const authorizationDocUploaded = Boolean(authorizationDocFile);
 
-  const handleAuthFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const handleAuthFile = async (file: File) => {
     const payload = await readFileAsUploadPayload(file, 'Authorization Letter / Board Resolution');
     if (payload) {
       setAuthorizationDocFile(payload);
@@ -360,6 +357,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
   // Plan selection & optional witness sign
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
+  const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState<string>('');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
   const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
   const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
@@ -631,6 +629,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    clearValidationHighlights();
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (withWitnessSign) {
@@ -669,6 +668,11 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
       }
     }
 
+    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
+      showToast('Please enter the last 4 digits of your Aadhaar card.', 'warning');
+      return;
+    }
+
     if (selectedPlan === 'online_plus_physical') {
       if (!shippingAddress.trim() || shippingPincode.replace(/\D/g, '').length !== 6) {
         showToast('Please provide complete physical shipping address and 6-digit pincode.', 'warning');
@@ -688,6 +692,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
     }
 
     setConsentError(null);
+    stopServiceVoice();
     setIsSubmitting(true);
 
     try {
@@ -1100,6 +1105,22 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
+            fieldEntry(
+              'Aadhaar Having Status',
+              selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+                ? 'Yes'
+                : 'No',
+              false
+            ),
+            ...(selectedPlan === 'self_sign'
+              ? [
+                  fieldEntry(
+                    'Masked Aadhaar (Last 4 Digits)',
+                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
+                    false
+                  )
+                ]
+              : []),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
@@ -1128,6 +1149,10 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         clientName: landlordName || 'Applicant',
         clientPhone: landlordMobile || '',
         clientEmail: landlordEmail || '',
+        aadhaarHavingStatus:
+          selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
+            ? 'Yes'
+            : 'No',
         sections,
         uploadedDocuments,
         isUnilateral: false,
@@ -1473,20 +1498,18 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        physicalStampUploaded
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}>
+                      <InAppMediaUploadButton
+                        title="Upload Pre-Purchased Physical Stamp Paper"
+                        onFileSelected={handlePhysicalStampFile}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          physicalStampUploaded
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                            : 'bg-blue-600 text-white hover:bg-blue-700'
+                        }`}
+                      >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>{physicalStampFile ? `✓ ${physicalStampFile.fileName}` : 'Upload Stamp File'}</span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          className="hidden"
-                          onChange={handlePhysicalStampSelect}
-                        />
-                      </label>
+                      </InAppMediaUploadButton>
                       {physicalStampFile && (
                         <button
                           type="button"
@@ -1892,13 +1915,12 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                     : 'Landlord PAN Card'}{' '}
                   <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <SmartPanInput
                   required
-                  maxLength={10}
                   value={landlordPan}
-                  onChange={(e) => setLandlordPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                  onValueChange={setLandlordPan}
                   placeholder={showExample ? "AABCB1234D" : ""}
+                  ariaLabel="Landlord PAN Card"
                   className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1970,12 +1992,12 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                       <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
                         Co-Owner PAN <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        maxLength={10}
+                      <SmartPanInput
                         value={co.pan}
-                        onChange={(e) => updateCoOwner(co.id, 'pan', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                        onValueChange={(val) => updateCoOwner(co.id, 'pan', val)}
                         placeholder={showExample ? "PAN *" : ""}
+                        ariaLabel="Co-Owner PAN"
+                        showHint={false}
                         className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-slate-900"
                       />
                     </div>
@@ -2116,13 +2138,12 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         {granteeLabels.panLabel} <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
+                      <SmartPanInput
                         required
-                        maxLength={10}
                         value={granteePan}
-                        onChange={(e) => setGranteePan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                        onValueChange={setGranteePan}
                         placeholder={showExample ? "ABCDE1234F" : ""}
+                        ariaLabel={granteeLabels.panLabel}
                         className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                       />
                     </div>
@@ -2324,16 +2345,14 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all">
+                        <InAppMediaUploadButton
+                          title="Upload Authorization Letter / Board Resolution"
+                          onFileSelected={handleAuthFile}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all"
+                        >
                           <UploadCloud className="w-3.5 h-3.5" />
                           <span>{authorizationDocFile ? 'Change File' : 'Upload File'}</span>
-                          <input
-                            type="file"
-                            accept="image/*,.pdf"
-                            onChange={handleAuthFileSelect}
-                            className="sr-only"
-                          />
-                        </label>
+                        </InAppMediaUploadButton>
                         {authorizationDocFile && (
                           <button
                             type="button"
@@ -2753,6 +2772,8 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               pricing={pricing}
               selectedPlan={selectedPlan}
               onSelectPlan={setSelectedPlan}
+              aadhaarLast4={selfSignAadhaarLast4}
+              onAadhaarLast4Change={setSelfSignAadhaarLast4}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
               witnessSection={

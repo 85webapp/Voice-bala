@@ -4,7 +4,7 @@ interface IconProps {
   className?: string;
 }
 
-/** Combined Phone + Laptop + Bike icon for Phone, Laptop and Vehicle Deals */
+/** Combined Phone + Laptop + Tablet/Gadget icon for Old Phones, Laptops & Gadgets Deals */
 export const PhoneLaptopBikeIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -17,16 +17,14 @@ export const PhoneLaptopBikeIcon: React.FC<IconProps> = ({ className = 'w-5 h-5'
     aria-hidden="true"
   >
     {/* Phone on left */}
-    <rect x="1.75" y="4.5" width="5.2" height="9" rx="1" />
-    <line x1="4.35" y1="11.8" x2="4.35" y2="11.81" />
+    <rect x="2" y="4.5" width="5.5" height="9.5" rx="1" />
+    <line x1="4.75" y1="12" x2="4.75" y2="12.01" />
     {/* Laptop on right */}
-    <rect x="13" y="4" width="9" height="6" rx="0.9" />
-    <path d="M11.8 10h10.5l-.8 1.8H12.6z" />
-    {/* Motorcycle silhouette centered below */}
-    <circle cx="7.2" cy="18.2" r="2.2" />
-    <circle cx="16.8" cy="18.2" r="2.2" />
-    <path d="M7.2 18.2l3.2-3.7h3.4l2.2 3.7" />
-    <path d="M13 14.5l1.2-1.8h2" />
+    <rect x="11.5" y="4" width="10.5" height="6.8" rx="1" />
+    <path d="M10.2 10.8h13l-1 2.2H11.2z" />
+    {/* Smartwatch / Audio Gadget centered below */}
+    <rect x="8.5" y="15.5" width="7" height="5" rx="1.2" />
+    <circle cx="12" cy="18" r="1" />
   </svg>
 );
 

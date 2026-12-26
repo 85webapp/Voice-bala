@@ -19,6 +19,7 @@ import {
   DossierSection
 } from '../services/encryptionService';
 import { showToast } from '../services/toastService';
+import { stopServiceVoice } from '../services/googleVoiceGuidance';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
 import { WhiteSelect } from './WhiteSelect';
@@ -69,6 +70,7 @@ export const DocumentOrderModal: React.FC<DocumentOrderModalProps> = ({
       return;
     }
 
+    stopServiceVoice();
     setIsSubmitting(true);
 
     try {
