@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { UploadCloud, FileCheck2, Sparkles, Loader2, RotateCcw, AlertCircle } from 'lucide-react';
+import { Sparkles, Loader2, RotateCcw, AlertCircle } from 'lucide-react';
 import { TopicHeader } from './TopicHeader';
 import { WhiteSelect } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { SmartDatePicker } from './DateOfBirthPicker';
 import { INDIAN_28_STATES, INDIAN_8_UTS } from './AddressFieldGroup';
-import { InAppMediaUploadButton } from './InAppMediaUpload';
 import {
   SmartPanInput,
   MaskedAadhaarLast4Input,
@@ -20,10 +19,6 @@ import {
 } from './OptionControl';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { isValidDdMmYyyyDate } from './DobCorrectionAffidavitPage4';
-import {
-  readFileAsUploadPayload,
-  UploadedDocumentPayload
-} from '../services/encryptionService';
 
 export const LOSS_DOCUMENT_TYPE_OPTIONS = [
   'Aadhaar Card',
@@ -262,8 +257,6 @@ export function validateLossOfDocumentPage4(details: LossOfDocumentDetails): str
 interface LossOfDocumentAffidavitPage4Props {
   value: LossOfDocumentDetails;
   onChange: (next: LossOfDocumentDetails) => void;
-  lostDocFile?: UploadedDocumentPayload | null;
-  onLostDocFileChange?: (file: UploadedDocumentPayload | null) => void;
   onVerificationStateManualEdit?: () => void;
   onVerificationCityManualEdit?: () => void;
 }
@@ -271,13 +264,10 @@ interface LossOfDocumentAffidavitPage4Props {
 export const LossOfDocumentAffidavitPage4: React.FC<LossOfDocumentAffidavitPage4Props> = ({
   value,
   onChange,
-  lostDocFile = null,
-  onLostDocFileChange,
   onVerificationStateManualEdit,
   onVerificationCityManualEdit
 }) => {
   const { getPlaceholder } = useExampleDetails();
-  const [isReadingFile, setIsReadingFile] = useState(false);
 
   // AI Story Reorganization state
   const [isReorganizing, setIsReorganizing] = useState(false);
@@ -338,20 +328,6 @@ export const LossOfDocumentAffidavitPage4: React.FC<LossOfDocumentAffidavitPage4
     commitChange({ ...value, documents: nextDocs });
   };
 
-  const handleLostDocFile = async (file: File) => {
-    setIsReadingFile(true);
-    try {
-      const label = value.lostDocumentName.trim()
-        ? `Lost Document Copy (${value.lostDocumentName.trim()})`
-        : 'Lost Document Optional Photo/File';
-      const payload = await readFileAsUploadPayload(file, label);
-      if (payload) {
-        onLostDocFileChange?.(payload);
-      }
-    } finally {
-      setIsReadingFile(false);
-    }
-  };
 
   const update = <K extends keyof LossOfDocumentDetails>(
     key: K,
@@ -595,58 +571,6 @@ export const LossOfDocumentAffidavitPage4: React.FC<LossOfDocumentAffidavitPage4
               </div>
             );
           })}
-        </div>
-
-        {/* Optional Lost Document Photo / File Upload (In-App Camera & Gallery Sheet) */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="block text-xs font-bold text-slate-800">
-              {lostDocFile ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                  <FileCheck2 className="w-4 h-4 shrink-0" />
-                  <span className="truncate">
-                    {lostDocFile.fileName} ({Math.max(1, Math.round(lostDocFile.sizeBytes / 1024))} KB)
-                  </span>
-                </span>
-              ) : (
-                <>
-                  Upload Lost Document Photo / Copy{' '}
-                  <span className="text-slate-400 font-normal">(Optional)</span>
-                </>
-              )}
-            </span>
-            <span className="block text-[11px] text-slate-500 mt-0.5">
-              Optional photocopy, scan, or screenshot — all formats supported
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <InAppMediaUploadButton
-              title="Upload Lost Document Copy"
-              helperText="Use camera or pick any file format (image, PDF, DOC, etc.)"
-              disabled={isReadingFile}
-              onFileSelected={handleLostDocFile}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                lostDocFile
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-              }`}
-            >
-              <UploadCloud className="w-3.5 h-3.5" />
-              <span>
-                {isReadingFile ? 'Reading...' : lostDocFile ? 'Change File' : 'Upload File'}
-              </span>
-            </InAppMediaUploadButton>
-            {lostDocFile && (
-              <button
-                type="button"
-                onClick={() => onLostDocFileChange?.(null)}
-                className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-rose-600 text-xs font-semibold cursor-pointer"
-              >
-                Remove
-              </button>
-            )}
-          </div>
         </div>
       </div>
 

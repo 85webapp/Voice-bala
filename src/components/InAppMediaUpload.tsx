@@ -13,6 +13,8 @@ export interface InAppMediaUploadButtonProps {
   imagesOnly?: boolean;
   /** Optional subtitle inside the bottom sheet */
   helperText?: string;
+  /** When true, strictly accepts only JPEG, PNG, and WebP photos across Camera, Photos, and Files */
+  strictImageTypes?: boolean;
   ariaLabel?: string;
 }
 
@@ -23,6 +25,7 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
   children,
   title = 'Upload Photo or File',
   imagesOnly = false,
+  strictImageTypes = false,
   helperText,
   ariaLabel
 }) => {
@@ -85,7 +88,9 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
 
   const subtitle =
     helperText ||
-    (imagesOnly
+    (strictImageTypes
+      ? 'Choose Camera, Photos, or Files (JPEG, PNG, WebP only).'
+      : imagesOnly
       ? 'Take a photo or choose an image from your device.'
       : 'Choose Camera, Photos / Videos, or Files from your device.');
 
@@ -163,7 +168,7 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
                     <ImageIcon className="w-5 h-5" />
                   </span>
                   <span className="text-xs font-bold text-slate-900 leading-tight">
-                    {imagesOnly ? 'Photos' : 'Photos / Videos'}
+                    {imagesOnly || strictImageTypes ? 'Photos' : 'Photos / Videos'}
                   </span>
                 </button>
 
@@ -185,7 +190,9 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
 
               {!imagesOnly && (
                 <p className="text-[11px] text-center text-slate-400 font-medium mt-3.5">
-                  All formats accepted — JPG, PNG, PDF, DOC, videos &amp; more.
+                  {strictImageTypes
+                    ? 'Only JPEG, PNG, and WebP images are accepted.'
+                    : 'All formats accepted — JPG, PNG, PDF, DOC, videos & more.'}
                 </p>
               )}
 
@@ -218,7 +225,7 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
       <input
         ref={cameraInputRef}
         type="file"
-        accept="image/*"
+        accept={strictImageTypes ? 'image/jpeg,image/png,image/webp' : 'image/*'}
         capture="environment"
         onChange={handleFilePicked}
         className="hidden"
@@ -228,7 +235,13 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
       <input
         ref={mediaInputRef}
         type="file"
-        accept={imagesOnly ? 'image/*' : 'image/*,video/*'}
+        accept={
+          strictImageTypes
+            ? 'image/jpeg,image/png,image/webp'
+            : imagesOnly
+            ? 'image/*'
+            : 'image/*,video/*'
+        }
         onChange={handleFilePicked}
         className="hidden"
         tabIndex={-1}
@@ -238,6 +251,7 @@ export const InAppMediaUploadButton: React.FC<InAppMediaUploadButtonProps> = ({
         <input
           ref={filesInputRef}
           type="file"
+          accept={strictImageTypes ? 'image/jpeg,image/png,image/webp' : undefined}
           onChange={handleFilePicked}
           className="hidden"
           tabIndex={-1}

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import CryptoJS from 'crypto-js';
+import { linkPhotoWithSiteTwo } from './signedPhotoUpload.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -812,6 +813,142 @@ export async function processWebsiteBRelay(
         ...incoming.registration_data,
         consentProof: existingConsentProof
       };
+    }
+  }
+
+  // Enrich reference-only photoAnnexureLog & Section 3 (no image binaries, no base64, no secrets)
+  const rawPhotoAnnexure =
+    incoming.photoAnnexureLog && typeof incoming.photoAnnexureLog === 'object'
+      ? incoming.photoAnnexureLog
+      : canonicalLegalData.photoAnnexureLog && typeof canonicalLegalData.photoAnnexureLog === 'object'
+      ? canonicalLegalData.photoAnnexureLog
+      : null;
+
+  if (rawPhotoAnnexure && Array.isArray(rawPhotoAnnexure.photos) && rawPhotoAnnexure.photos.length > 0) {
+    const resolvedOrderId = cleanText(
+      incoming.orderId ||
+        rawPhotoAnnexure.orderId ||
+        canonicalLegalData.submissionOverview?.orderId,
+      120
+    );
+    const safePhotos = await Promise.all(
+      rawPhotoAnnexure.photos
+        .filter((p: any) => p && typeof p === 'object')
+        .map(async (p: any) => {
+          const publicId = cleanText(p.public_id || p.publicId || p.assetRef, 260);
+          const resourceType = cleanText(p.resource_type || 'image', 24) || 'image';
+          const deliveryType = cleanText(p.type || 'authenticated', 32) || 'authenticated';
+          const bytes = Number.isFinite(Number(p.bytes ?? p.sizeBytes))
+            ? Number(p.bytes ?? p.sizeBytes)
+            : 0;
+          const format = cleanText(p.format, 16);
+          const uploadedAt = cleanText(p.uploaded_at || p.uploadedAtISO, 60);
+          const slotLabel = cleanText(p.slotLabel, 120) || 'Device Photo';
+          const sha256 = cleanText(p.sha256, 80);
+
+          let linked = Boolean(p.linked);
+          if (!linked && resolvedOrderId && publicId) {
+            const linkResult = await linkPhotoWithSiteTwo({
+              orderId: resolvedOrderId,
+              public_id: publicId,
+              resource_type: resourceType,
+              type: deliveryType,
+              bytes,
+              format,
+              uploaded_at: uploadedAt || new Date().toISOString(),
+              slotLabel,
+              sessionId: cleanText(rawPhotoAnnexure.sessionId, 120),
+              deviceCategory: cleanText(rawPhotoAnnexure.deviceCategory, 120),
+              sha256
+            });
+            linked = linkResult.linked;
+          }
+
+          return {
+            slotLabel,
+            isCustom: Boolean(p.isCustom),
+            publicId,
+            public_id: publicId,
+            assetRef: cleanText(p.assetRef || publicId, 260),
+            resource_type: resourceType,
+            type: deliveryType,
+            fileName: cleanText(p.fileName, 120),
+            mimeType: cleanText(p.mimeType, 40),
+            format,
+            bytes,
+            sizeBytes: bytes,
+            sha256,
+            uploaded_at: uploadedAt,
+            uploadedAtISO: uploadedAt,
+            linked
+          };
+        })
+    );
+
+    const sanitizedAnnexureLog = {
+      orderId: resolvedOrderId,
+      sessionId: cleanText(rawPhotoAnnexure.sessionId, 120),
+      deviceCategory: cleanText(rawPhotoAnnexure.deviceCategory, 120),
+      partyName: cleanText(rawPhotoAnnexure.partyName, 160),
+      wantsPhotoAnnexure: 'yes' as const,
+      hindiDeclarationText: cleanText(rawPhotoAnnexure.hindiDeclarationText, 1000),
+      declarations: Array.isArray(rawPhotoAnnexure.declarations)
+        ? rawPhotoAnnexure.declarations.map((d: any) => ({
+            id: cleanText(d?.id, 80),
+            statement: cleanText(d?.statement, 1000),
+            status: d?.status === 'Accepted' ? 'Accepted' : 'Not Accepted'
+          }))
+        : [],
+      photoCount: safePhotos.length,
+      photos: safePhotos,
+      clientTimestamp: cleanText(rawPhotoAnnexure.clientTimestamp, 60),
+      serverTimestampUTC: freshMeta?.serverTimestampUTC || cleanText(rawPhotoAnnexure.serverTimestampUTC, 60),
+      serverTimestampIST: freshMeta?.serverTimestampIST || cleanText(rawPhotoAnnexure.serverTimestampIST, 80),
+      ipAddress: freshMeta?.ipAddress || cleanText(rawPhotoAnnexure.ipAddress, 120) || 'unknown',
+      userAgent: cleanText(rawPhotoAnnexure.userAgent, 300)
+    };
+
+    canonicalLegalData.photoAnnexureLog = sanitizedAnnexureLog;
+    incoming.photoAnnexureLog = sanitizedAnnexureLog;
+
+    if (Array.isArray(canonicalLegalData.documentSections)) {
+      canonicalLegalData.documentSections = canonicalLegalData.documentSections.map((sec: any) => {
+        if (!sec || typeof sec !== 'object') return sec;
+        const isAnnexure =
+          sec.sectionNumber === 3 ||
+          sec.sectionName === 'Annexure Photo Evidence Log' ||
+          sec.sectionTitle === 'Annexure Photo Evidence Log';
+        if (!isAnnexure || !Array.isArray(sec.fields)) return sec;
+        return {
+          ...sec,
+          fields: sec.fields.map((f: any) => {
+            if (!f || typeof f !== 'object') return f;
+            const lbl = String(f.rawLabel || f.label || '');
+            if (lbl === 'Order ID') {
+              return { ...f, value: resolvedOrderId, displayValue: resolvedOrderId, filled: Boolean(resolvedOrderId) };
+            }
+            if (lbl === 'Server Timestamp (UTC)') {
+              return { ...f, value: sanitizedAnnexureLog.serverTimestampUTC, displayValue: sanitizedAnnexureLog.serverTimestampUTC || 'Not Recorded', filled: Boolean(sanitizedAnnexureLog.serverTimestampUTC) };
+            }
+            if (lbl === 'Server Timestamp (IST)') {
+              return { ...f, value: sanitizedAnnexureLog.serverTimestampIST, displayValue: sanitizedAnnexureLog.serverTimestampIST || 'Not Recorded', filled: Boolean(sanitizedAnnexureLog.serverTimestampIST) };
+            }
+            if (lbl === 'Client IP Address') {
+              return { ...f, value: sanitizedAnnexureLog.ipAddress, displayValue: sanitizedAnnexureLog.ipAddress, filled: Boolean(sanitizedAnnexureLog.ipAddress) };
+            }
+            return f;
+          })
+        };
+      });
+    }
+
+    // Store metadata-only audit log entry (never stores photo bytes, base64, signatures, or tokens)
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const auditPath = path.join(DATA_DIR, 'photo-annexure-audit.jsonl');
+      fs.appendFileSync(auditPath, `${JSON.stringify(sanitizedAnnexureLog)}\n`, 'utf8');
+    } catch {
+      // Non-fatal on read-only serverless filesystems
     }
   }
 

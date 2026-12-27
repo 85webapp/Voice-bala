@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, FileCheck2, Plus, UploadCloud, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { TopicHeader } from './TopicHeader';
 import { WhiteSelect } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { INDIAN_28_STATES, INDIAN_8_UTS } from './AddressFieldGroup';
-import { InAppMediaUploadButton } from './InAppMediaUpload';
 import {
   MaskedAadhaarLast4Input,
   SmartPanInput,
@@ -19,10 +18,6 @@ import {
   SUBQUESTION_DIVIDER_CLASS
 } from './OptionControl';
 import { useExampleDetails } from '../hooks/useExampleDetails';
-import {
-  readFileAsUploadPayload,
-  UploadedDocumentPayload
-} from '../services/encryptionService';
 
 export const NAME_CHANGE_REASON_OPTIONS = [
   'Personal Preference / Spelling Correction',
@@ -305,8 +300,7 @@ export function hasNameChangeAadhaarDigits(details: NameChangeDetails): boolean 
 }
 
 export function validateNameChangePage4(
-  details: NameChangeDetails,
-  proofFile?: UploadedDocumentPayload | null
+  details: NameChangeDetails
 ): string | null {
   if (!details.newFirstName.trim()) {
     return 'Please enter First Name under New Name Being Adopted.';
@@ -349,17 +343,8 @@ export function validateNameChangePage4(
     return 'Please enter ID / Document Number under Existing ID and Record Details.';
   }
 
-  if (!details.showProofDetails && !details.showProofUpload) {
-    return 'Please select Document Details or Upload Document under Existing ID and Record Details.';
-  }
-  if (details.showProofDetails) {
-    const cleaned = details.proofDetails.replace(/^[•\-\s]+/gm, '').trim();
-    if (!cleaned) {
-      return 'Please enter your details inside the Document Details box.';
-    }
-  }
-  if (details.showProofUpload && !proofFile) {
-    return 'Please choose and upload a file under Upload Document.';
+  if (!details.proofDetails.replace(/^[•\-\s]+/gm, '').trim()) {
+    return 'Please enter your details inside the Document Details box under Existing ID and Record Details.';
   }
   if (!details.wrongFirstName.trim()) {
     return 'Please enter First Name under Wrong / Defective Name.';
@@ -414,8 +399,6 @@ export function validateNameChangePage4(
 interface NameChangeAffidavitPage4Props {
   value: NameChangeDetails;
   onChange: (next: NameChangeDetails) => void;
-  proofFile?: UploadedDocumentPayload | null;
-  onProofFileChange?: (file: UploadedDocumentPayload | null) => void;
   onVerificationStateManualEdit?: () => void;
   onVerificationCityManualEdit?: () => void;
 }
@@ -423,13 +406,10 @@ interface NameChangeAffidavitPage4Props {
 export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> = ({
   value,
   onChange,
-  proofFile = null,
-  onProofFileChange,
   onVerificationStateManualEdit,
   onVerificationCityManualEdit
 }) => {
   const { getPlaceholder } = useExampleDetails();
-  const [isReadingProofFile, setIsReadingProofFile] = useState(false);
   const [customDocInput, setCustomDocInput] = useState('');
   const [isMultiSelectOpen, setIsMultiSelectOpen] = useState(false);
   const multiSelectRef = useRef<HTMLDivElement | null>(null);
@@ -576,24 +556,6 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
     });
   };
 
-  const handleProofFileObject = async (file: File) => {
-    setIsReadingProofFile(true);
-    try {
-      const resolvedName =
-        value.proofDocumentType === CUSTOM_DOCUMENT_OPTION
-          ? value.proofDocumentName.trim()
-          : value.proofDocumentType || value.proofDocumentName.trim();
-      const label = resolvedName
-        ? `Existing Name Proof (${resolvedName})`
-        : 'Existing Name Proof Document';
-      const payload = await readFileAsUploadPayload(file, label);
-      if (payload) {
-        onProofFileChange?.(payload);
-      }
-    } finally {
-      setIsReadingProofFile(false);
-    }
-  };
 
   const section3EffectiveType =
     value.proofDocumentType === CUSTOM_DOCUMENT_OPTION
@@ -827,129 +789,31 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
 
         {/* Two Proof Options: Document Details | Upload Document */}
         <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700">
-              Provide Supporting Details or Document <span className="text-red-500 font-bold">*</span>
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Select either or both
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className={optionCardClass(value.showProofDetails, '', true)}>
-              <input
-                type="checkbox"
-                checked={value.showProofDetails}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  onChange({
-                    ...value,
-                    showProofDetails: checked,
-                    proofDetails: checked && !value.proofDetails ? '• ' : value.proofDetails
-                  });
-                }}
-                className="sr-only"
-              />
-              <CircleIndicator checked={value.showProofDetails} />
-              <span>Document Details</span>
-            </label>
-
-            <label className={optionCardClass(value.showProofUpload, '', true)}>
-              <input
-                type="checkbox"
-                checked={value.showProofUpload}
-                onChange={(e) => update('showProofUpload', e.target.checked)}
-                className="sr-only"
-              />
-              <CircleIndicator checked={value.showProofUpload} />
-              <span>Upload Document</span>
-            </label>
-          </div>
-
-          {value.showProofDetails && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 animate-fadeIn">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <label className="block text-xs font-bold text-slate-800">
-                  Document Details <span className="text-red-500 font-bold">*</span>
-                </label>
-                <span className="text-[11px] text-blue-700 font-semibold">
-                  Press Enter for next bullet point (•)
-                </span>
-              </div>
-              <AutoExpandTextarea
-                minRows={3}
-                value={value.proofDetails}
-                onFocus={() => {
-                  if (!value.proofDetails.trim()) {
-                    update('proofDetails', '• ');
-                  }
-                }}
-                onChange={(e) => handleDetailsChange(e.target.value)}
-                onKeyDown={handleDetailsKeyDown}
-                placeholder={getPlaceholder(
-                  "• 10th Roll Number: 1234567\n• Father's Name: Ramesh Kumar\n• Board / Issuing Authority: CBSE (2018)"
-                )}
-                className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="block text-xs font-bold text-slate-800">
+                Supporting Document Details <span className="text-red-500 font-bold">*</span>
+              </label>
+              <span className="text-[11px] text-blue-700 font-semibold">
+                Press Enter for next bullet point (•)
+              </span>
             </div>
-          )}
-
-          {value.showProofUpload && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn">
-              <div className="min-w-0">
-                <span className="block text-xs font-bold text-slate-800">
-                  {proofFile ? (
-                    <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                      <FileCheck2 className="w-4 h-4 shrink-0" />
-                      <span className="truncate">
-                        {proofFile.fileName} ({Math.max(1, Math.round(proofFile.sizeBytes / 1024))} KB)
-                      </span>
-                    </span>
-                  ) : (
-                    <>
-                      Upload Proof Document <span className="text-red-500 font-bold">*</span>
-                    </>
-                  )}
-                </span>
-                <span className="block text-[11px] text-slate-500 mt-0.5">
-                  Attach photo, video, or PDF copy (Max 1.8 MB — forwarded securely with your form)
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <InAppMediaUploadButton
-                  title="Upload Proof Document"
-                  helperText="Choose Camera, Photos / Videos, or Files."
-                  disabled={isReadingProofFile}
-                  onFileSelected={handleProofFileObject}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    proofFile
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                  }`}
-                >
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  <span>
-                    {isReadingProofFile
-                      ? 'Reading...'
-                      : proofFile
-                      ? 'Change File'
-                      : 'Choose File'}
-                  </span>
-                </InAppMediaUploadButton>
-                {proofFile && (
-                  <button
-                    type="button"
-                    onClick={() => onProofFileChange?.(null)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-rose-600 text-xs font-semibold cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+            <AutoExpandTextarea
+              minRows={3}
+              value={value.proofDetails}
+              onFocus={() => {
+                if (!value.proofDetails.trim()) {
+                  update('proofDetails', '• ');
+                }
+              }}
+              onChange={(e) => handleDetailsChange(e.target.value)}
+              onKeyDown={handleDetailsKeyDown}
+              placeholder={getPlaceholder(
+                "• 10th Roll Number: 1234567\n• Father's Name: Ramesh Kumar\n• Board / Issuing Authority: CBSE (2018)"
+              )}
+              className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
         </div>
 
         <div>

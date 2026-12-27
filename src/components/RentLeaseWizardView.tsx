@@ -75,8 +75,7 @@ import {
   fieldEntry,
   checkboxEntry,
   buildAddressAnnotatedFields,
-  readFileAsUploadPayload,
-  UploadedDocumentPayload,
+
   fetchConsentNoticeVersion,
   getDefaultNoticeVersion,
   buildConsentProof
@@ -95,7 +94,7 @@ import { QuickCallbackRequestPanel } from './QuickCallbackRequestPanel';
 import { useBackDepth, useBackStep } from '../utils/backNavigation';
 import { TopicHeader } from './TopicHeader';
 import { SignatoryAuthoritySection, getSignatoryAuthorityCopy } from './SignatoryAuthoritySection';
-import { InAppMediaUploadButton } from './InAppMediaUpload';
+
 import { SmartPanInput, formatPanValue } from './SmartIdentityInputs';
 import { clearValidationHighlights } from '../utils/validationHighlight';
 
@@ -166,21 +165,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
     docCategory === 'commercial' ? 'commercial' : 'residential'
   );
   const [mixedUseArea, setMixedUseArea] = useState('');
-  const [stampProcurementMode, setStampProcurementMode] = useState<'estamp' | 'physical_upload'>('estamp');
-  const [physicalStampFile, setPhysicalStampFile] = useState<UploadedDocumentPayload | null>(null);
-  const physicalStampUploaded = Boolean(physicalStampFile);
-
-  const handleRealFileObject = async (
-    file: File,
-    fieldLabel: string,
-    setter: React.Dispatch<React.SetStateAction<UploadedDocumentPayload | null>>
-  ) => {
-    const payload = await readFileAsUploadPayload(file, fieldLabel);
-    if (payload) {
-      setter(payload);
-      showToast(`${payload.fileName} attached successfully.`, 'success', 3000);
-    }
-  };
+  const stampProcurementMode = 'estamp' as const;
 
   const [stampValue, setStampValue] = useState<number>(100);
   const [customStampValue, setCustomStampValue] = useState('');
@@ -246,13 +231,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [poaName, setPoaName] = useState('');
   const [poaAddress, setPoaAddress] = useState('');
   const [poaAddressDetails, setPoaAddressDetails] = useState<AddressData | null>(null);
-  const [poaFile, setPoaFile] = useState<UploadedDocumentPayload | null>(null);
-  const poaFileUploaded = Boolean(poaFile);
-
-  // Property Proof
   const [ownershipProofType, setOwnershipProofType] = useState<string>('Electricity Bill');
-  const [propertyDocFile, setPropertyDocFile] = useState<UploadedDocumentPayload | null>(null);
-  const propertyDocUploaded = Boolean(propertyDocFile);
 
   const addCoOwner = () => {
     setCoOwners((prev) => [
@@ -324,8 +303,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
   const [commercialRepDesignation, setCommercialRepDesignation] = useState('Authorized Signatory');
   const [commercialRepCustomDesignation, setCommercialRepCustomDesignation] = useState('');
   const [commercialAuthDate, setCommercialAuthDate] = useState('');
-  const [authDocFile, setAuthDocFile] = useState<UploadedDocumentPayload | null>(null);
-  const authDocUploaded = Boolean(authDocFile);
+
   const [commercialGstin, setCommercialGstin] = useState('');
   const [commercialEntityAuthConfirmed, setCommercialEntityAuthConfirmed] = useState(false);
   const [showCommercialEntityAuthError, setShowCommercialEntityAuthError] = useState(false);
@@ -558,10 +536,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         showToast('Please specify the dedicated commercial area for mixed-use tenancy.', 'warning');
         return;
       }
-      if (stampProcurementMode === 'physical_upload' && !physicalStampUploaded) {
-        showToast('Please attach or upload your pre-purchased physical stamp paper document.', 'warning');
-        return;
-      }
+
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -832,12 +807,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         }
       );
 
-      const uploadedDocuments: UploadedDocumentPayload[] = [
-        physicalStampFile,
-        poaFile,
-        propertyDocFile,
-        authDocFile
-      ].filter((doc): doc is UploadedDocumentPayload => Boolean(doc));
+
 
       const submissionOverview = buildSubmissionOverview({
         showStatus: 'Form',
@@ -884,24 +854,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               tenancyPurpose === 'commercial' ? 'Purely Commercial' : 'Purely Residential',
               false
             ),
-            fieldEntry(
-              'Stamp Paper Procurement Mode',
-              stampProcurementMode === 'physical_upload'
-                ? 'Physical Stamp Paper (User Upload)'
-                : 'E-Stamp Paper / Digital Stamp',
-              false
-            ),
-            ...(stampProcurementMode === 'physical_upload'
-              ? [
-                  fieldEntry(
-                    'Upload Pre-Purchased Physical Stamp Paper',
-                    physicalStampFile
-                      ? `${physicalStampFile.fileName} (${Math.max(1, Math.round(physicalStampFile.sizeBytes / 1024))} KB)`
-                      : '',
-                    false
-                  )
-                ]
-              : []),
+            fieldEntry('Stamp Paper Procurement Mode', 'E-Stamp Paper / Digital Stamp', false),
             fieldEntry('Stamp Paper Value Selection', `₹${pricing.stampValue}`, false),
             fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedMinStamp}`, false),
             fieldEntry(
@@ -993,26 +946,10 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             ...(hasPoa
               ? [
                   fieldEntry('First Party POA Holder Full Name', poaName, false),
-                  ...buildAddressAnnotatedFields('First Party POA Holder', poaAddress, poaAddressDetails, false),
-                  fieldEntry(
-                    'First Party Certified POA Document',
-                    poaFile ? `${poaFile.fileName} (${Math.max(1, Math.round(poaFile.sizeBytes / 1024))} KB)` : '',
-                    true
-                  )
+                  ...buildAddressAnnotatedFields('First Party POA Holder', poaAddress, poaAddressDetails, false)
                 ]
               : []),
-            fieldEntry('First Party Proof of Property Ownership Type', ownershipProofType, true),
-            ...(ownershipProofType !== 'None'
-              ? [
-                  fieldEntry(
-                    'First Party Property Ownership Document',
-                    propertyDocFile
-                      ? `${propertyDocFile.fileName} (${Math.max(1, Math.round(propertyDocFile.sizeBytes / 1024))} KB)`
-                      : '',
-                    true
-                  )
-                ]
-              : [])
+            fieldEntry('First Party Proof of Property Ownership Type', ownershipProofType, true)
           ]
         },
         {
@@ -1094,13 +1031,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                   ),
                   fieldEntry('Second Party Authorized Mobile Number', commercialMobile, false),
                   fieldEntry('Second Party Board Resolution / Auth Letter Date', commercialAuthDate, !isCommAuthDateReq),
-                  fieldEntry(
-                    commercialEntityType === 'Partnership Firm'
-                      ? 'Second Party Partnership Authorization Letter'
-                      : 'Second Party Board Resolution Copy',
-                    authDocFile ? `${authDocFile.fileName} (${Math.max(1, Math.round(authDocFile.sizeBytes / 1024))} KB)` : '',
-                    true
-                  ),
                   checkboxEntry(
                     'Second Party Authorization Confirmation',
                     commercialEntityAuthConfirmed,
@@ -1346,7 +1276,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
             ? 'Yes'
             : 'No',
         sections,
-        uploadedDocuments,
+
         isUnilateral: false,
         consentProof,
         timestamp: now.toISOString()
@@ -1664,77 +1594,15 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 Stamp Paper Procurement Mode <span className="text-red-500 font-bold">*</span>
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className={optionCardClass(stampProcurementMode === 'estamp', 'p-3')}>
-                  <input
-                    type="radio"
-                    name="procurementMode"
-                    checked={stampProcurementMode === 'estamp'}
-                    onChange={() => setStampProcurementMode('estamp')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={stampProcurementMode === 'estamp'} />
+              <div className="grid grid-cols-1 gap-3">
+                <div className={optionCardClass(true, 'p-3 cursor-default')}>
+                  <CircleIndicator checked={true} />
                   <div>
                     <span className="text-xs font-bold text-black block">E-Stamp Paper / Digital Stamp</span>
                     <span className="text-[11px] font-normal text-slate-500">System generated official state e-stamp</span>
                   </div>
-                </label>
-
-                <label className={optionCardClass(stampProcurementMode === 'physical_upload', 'p-3')}>
-                  <input
-                    type="radio"
-                    name="procurementMode"
-                    checked={stampProcurementMode === 'physical_upload'}
-                    onChange={() => setStampProcurementMode('physical_upload')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={stampProcurementMode === 'physical_upload'} />
-                  <div>
-                    <span className="text-xs font-bold text-black block">Physical Stamp Paper (User Upload)</span>
-                    <span className="text-[11px] font-normal text-slate-500">Upload your own pre-purchased physical stamp</span>
-                  </div>
-                </label>
-              </div>
-
-              {/* Physical Stamp Upload Option Opens Directly if selected */}
-              {stampProcurementMode === 'physical_upload' && (
-                <div className="mt-3 p-4 bg-blue-50/70 border border-blue-300 rounded-xl space-y-3 animate-fadeIn">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 block">
-                        Upload Pre-Purchased Physical Stamp Paper <span className="text-red-500 font-bold">*</span>
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Attach scanned front page of physical non-judicial stamp paper (PDF/JPG/PNG)
-                      </span>
-                    </div>
-
-                    <InAppMediaUploadButton
-                      title="Upload Pre-Purchased Physical Stamp Paper"
-                      onFileSelected={(file) =>
-                        handleRealFileObject(file, 'Pre-Purchased Physical Stamp Paper', setPhysicalStampFile)
-                      }
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        physicalStampUploaded
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
-                      }`}
-                    >
-                      <UploadCloud className="w-3.5 h-3.5" />
-                      <span>{physicalStampFile ? `✓ ${physicalStampFile.fileName}` : 'Upload Stamp File'}</span>
-                    </InAppMediaUploadButton>
-                    {physicalStampFile && (
-                      <button
-                        type="button"
-                        onClick={() => setPhysicalStampFile(null)}
-                        className="ml-2 text-xs text-rose-600 font-bold hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Stamp Paper Value Selection */}
@@ -2295,34 +2163,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-white border border-blue-200 rounded-lg gap-2 flex-wrap">
-                    <span className="text-xs text-slate-700">Certified POA Document:</span>
-                    <div className="flex items-center gap-2">
-                      <InAppMediaUploadButton
-                        title="Upload Certified POA Document"
-                        onFileSelected={(file) =>
-                          handleRealFileObject(file, 'Certified Power of Attorney (POA) Document', setPoaFile)
-                        }
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          poaFileUploaded
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                            : 'bg-blue-600 text-white hover:bg-blue-700'
-                        }`}
-                      >
-                        <UploadCloud className="w-3.5 h-3.5" />
-                        <span>{poaFile ? `✓ ${poaFile.fileName}` : 'Upload Certified POA'}</span>
-                      </InAppMediaUploadButton>
-                      {poaFile && (
-                        <button
-                          type="button"
-                          onClick={() => setPoaFile(null)}
-                          className="text-xs text-rose-600 font-bold hover:underline cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
@@ -2350,38 +2190,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     ]}
                   />
                 </div>
-
-                {ownershipProofType !== 'None' && (
-                  <div className="flex items-center gap-2">
-                    <InAppMediaUploadButton
-                      title="Upload Property Ownership Document"
-                      onFileSelected={(file) =>
-                        handleRealFileObject(
-                          file,
-                          `Property Ownership Document (${ownershipProofType})`,
-                          setPropertyDocFile
-                        )
-                      }
-                      className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        propertyDocUploaded
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 border border-slate-300'
-                      }`}
-                    >
-                      <UploadCloud className="w-3.5 h-3.5" />
-                      <span>{propertyDocFile ? `✓ ${propertyDocFile.fileName}` : 'Upload Property Document'}</span>
-                    </InAppMediaUploadButton>
-                    {propertyDocFile && (
-                      <button
-                        type="button"
-                        onClick={() => setPropertyDocFile(null)}
-                        className="text-xs text-rose-600 font-bold hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -2930,54 +2738,6 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between p-2.5 bg-white border border-slate-200 rounded-lg gap-2 flex-wrap">
-                        <span className="text-xs text-slate-700">
-                          {commercialEntityType === 'Partnership Firm'
-                            ? 'Partnership Authorization Letter:'
-                            : 'Board Resolution Copy:'}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <InAppMediaUploadButton
-                            title={
-                              commercialEntityType === 'Partnership Firm'
-                                ? 'Upload Partnership Authorization Letter'
-                                : 'Upload Board Resolution Copy'
-                            }
-                            onFileSelected={(file) =>
-                              handleRealFileObject(
-                                file,
-                                commercialEntityType === 'Partnership Firm'
-                                  ? 'Partnership Authorization Letter'
-                                  : 'Board Resolution Copy',
-                                setAuthDocFile
-                              )
-                            }
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              authDocUploaded
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                                : 'bg-blue-600 text-white hover:bg-blue-700'
-                            }`}
-                          >
-                            <UploadCloud className="w-3.5 h-3.5" />
-                            <span>
-                              {authDocFile
-                                ? `✓ ${authDocFile.fileName}`
-                                : commercialEntityType === 'Partnership Firm'
-                                ? 'Upload Partner Authorization'
-                                : 'Upload Board Resolution Copy'}
-                            </span>
-                          </InAppMediaUploadButton>
-                          {authDocFile && (
-                            <button
-                              type="button"
-                              onClick={() => setAuthDocFile(null)}
-                              className="text-xs text-rose-600 font-bold hover:underline cursor-pointer"
-                            >
-                              Remove
-                            </button>
-                          )}
-                        </div>
-                      </div>
                     </div>
                   </>
                 )}

@@ -1,9 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { X, Plus, Camera, Search, Check } from 'lucide-react';
+import { X, Search, Check, User } from 'lucide-react';
 import { UserGender, UserProfile } from '../types';
 import { STATE_CITIES_MAP, INDIAN_STATES_LIST } from '../data/indianCities';
 import { WhiteSelect } from './WhiteSelect';
-import { InAppMediaUploadButton } from './InAppMediaUpload';
 
 interface ProfileModalProps {
   profile: UserProfile;
@@ -62,16 +61,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setCitySearch('');
   };
 
-  const handleLogoFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData((prev) => ({
-        ...prev,
-        avatarUrl: reader.result as string
-      }));
-    };
-    reader.readAsDataURL(file);
-  };
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,36 +136,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           )}
 
-          {/* Profile Picture / Add Logo Area with Plus Icon */}
+          {/* Profile Avatar Display (Upload disabled) */}
           <div className="flex flex-col items-center justify-center py-2">
-            <div className="relative group">
-              <div className="w-20 h-20 rounded-full bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
-                {formData.avatarUrl ? (
-                  <img
-                    src={formData.avatarUrl}
-                    alt="User Logo"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <Camera className="w-7 h-7 text-slate-400" />
-                )}
-              </div>
-
-              {/* Add Logo Plus Button */}
-              <InAppMediaUploadButton
-                title="Upload Profile Logo"
-                imagesOnly
-                helperText="Select or capture a profile photo / logo"
-                ariaLabel="Upload Profile Logo"
-                onFileSelected={handleLogoFile}
-                className="absolute bottom-0 right-0 w-7 h-7 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-              </InAppMediaUploadButton>
+            <div className="w-20 h-20 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden">
+              {formData.avatarUrl ? (
+                <img
+                  src={formData.avatarUrl}
+                  alt="User Avatar"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <User className="w-8 h-8 text-slate-400" />
+              )}
             </div>
-            <span className="text-xs font-semibold text-slate-600 mt-2">
-              {formData.avatarUrl ? 'Change Logo' : 'Add Logo'}
-            </span>
           </div>
 
           {/* Full Name - Completely Empty Box */}

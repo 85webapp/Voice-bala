@@ -53,9 +53,13 @@ import {
   buildAddressAnnotatedFields,
   fetchConsentNoticeVersion,
   getDefaultNoticeVersion,
-  buildConsentProof,
-  UploadedDocumentPayload
+  buildConsentProof
 } from '../services/encryptionService';
+import {
+  buildPhotoAnnexureLog,
+  buildHindiAnnexureDeclaration,
+  ANNEXURE_EXTRA_CHECKBOXES
+} from './UsedElectronicsPhotoAnnexure';
 import { showToast } from '../services/toastService';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
@@ -631,7 +635,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [nameChangeDetails, setNameChangeDetails] = useState<NameChangeDetails>(
     DEFAULT_NAME_CHANGE_DETAILS
   );
-  const [nameChangeProofFile, setNameChangeProofFile] = useState<UploadedDocumentPayload | null>(null);
   const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState('');
   const [addressProofDetails, setAddressProofDetails] = useState<AddressProofDetails>(
     DEFAULT_ADDRESS_PROOF_DETAILS
@@ -642,7 +645,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [lossOfDocumentDetails, setLossOfDocumentDetails] = useState<LossOfDocumentDetails>(
     DEFAULT_LOSS_OF_DOCUMENT_DETAILS
   );
-  const [lostDocumentProofFile, setLostDocumentProofFile] = useState<UploadedDocumentPayload | null>(null);
   const [antiRaggingRoleDetails, setAntiRaggingRoleDetails] = useState<AntiRaggingRoleDetails>(
     DEFAULT_ANTI_RAGGING_ROLE_DETAILS
   );
@@ -1249,7 +1251,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           return false;
         }
       } else if (isNameChangeForm) {
-        const err = validateNameChangePage4(nameChangeDetails, nameChangeProofFile);
+        const err = validateNameChangePage4(nameChangeDetails);
         if (err) {
           showToast(err, 'warning');
           return false;
@@ -2889,7 +2891,49 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     usedElectronicsDetails.confirmPlatformNeutrality,
                     false,
                     `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.platformNeutrality}`
-                  )
+                  ),
+                  fieldEntry(
+                    'Device Photo Annexure Requested',
+                    usedElectronicsDetails.photoAnnexure.wantsPhotoAnnexure === 'yes'
+                      ? 'Yes'
+                      : 'No',
+                    false
+                  ),
+                  ...(usedElectronicsDetails.photoAnnexure.wantsPhotoAnnexure === 'yes' &&
+                  usedElectronicsDetails.photoAnnexure.photos.length > 0
+                    ? [
+                        fieldEntry(
+                          'Annexure Photos Count',
+                          String(usedElectronicsDetails.photoAnnexure.photos.length),
+                          false
+                        ),
+                        ...usedElectronicsDetails.photoAnnexure.photos.map((p, idx) =>
+                          fieldEntry(
+                            `Annexure Photo ${idx + 1} (${p.slotLabel})`,
+                            `Ref: ${p.publicId} | ${p.mimeType} | ${Math.max(1, Math.round(p.sizeBytes / 1024))} KB | SHA-256: ${p.sha256 || 'N/A'}`,
+                            true
+                          )
+                        ),
+                        checkboxEntry(
+                          'Annexure Hindi Declaration Confirmation',
+                          usedElectronicsDetails.photoAnnexure.confirmExactDeclaration,
+                          false,
+                          buildHindiAnnexureDeclaration(firstPartyName || firstPartySignatory || 'Applicant')
+                        ),
+                        checkboxEntry(
+                          'Annexure Genuine Session Confirmation',
+                          usedElectronicsDetails.photoAnnexure.confirmGenuineCurrentSession,
+                          false,
+                          ANNEXURE_EXTRA_CHECKBOXES.genuineSession
+                        ),
+                        checkboxEntry(
+                          'Annexure Audit Metadata Consent',
+                          usedElectronicsDetails.photoAnnexure.confirmAuditMetadataLog,
+                          false,
+                          ANNEXURE_EXTRA_CHECKBOXES.auditConsent
+                        )
+                      ]
+                    : [])
                 ];
               })()
             : isNameChangeForm
@@ -2926,33 +2970,11 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                   ) || nameChangeDetails.existingIdTypeAndNumber,
                   false
                 ),
-                checkboxEntry(
-                  'Supporting Proof — Document Details Selected',
-                  nameChangeDetails.showProofDetails,
-                  true,
-                  'Confirmed: Supporting document details added below'
+                fieldEntry(
+                  'Supporting Document Details (Point-by-Point)',
+                  nameChangeDetails.proofDetails,
+                  false
                 ),
-                ...(nameChangeDetails.showProofDetails
-                  ? [fieldEntry('Document Details (Point-by-Point)', nameChangeDetails.proofDetails, false)]
-                  : []),
-                checkboxEntry(
-                  'Supporting Proof — Upload Document Selected',
-                  nameChangeDetails.showProofUpload,
-                  true,
-                  'Confirmed: Supporting proof document upload selected'
-                ),
-                ...(nameChangeDetails.showProofUpload && nameChangeProofFile
-                  ? [
-                      fieldEntry(
-                        'Uploaded Proof Document',
-                        `${nameChangeProofFile.fileName} (${Math.max(
-                          1,
-                          Math.round(nameChangeProofFile.sizeBytes / 1024)
-                        )} KB)`,
-                        false
-                      )
-                    ]
-                  : []),
                 fieldEntry('Where Name Will Be Updated', nameChangeDetails.whereNameWillBeUpdated, true),
                 fieldEntry('Wrong / Defective First Name', nameChangeDetails.wrongFirstName, false),
                 fieldEntry('Wrong / Defective Middle Name', nameChangeDetails.wrongMiddleName, true),
@@ -3236,18 +3258,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       fieldEntry('Lost Document Number', lossOfDocumentDetails.lostDocumentNumber, false),
                       fieldEntry('Lost Document Details', lossOfDocumentDetails.lostDocumentDetails, false)
                     ]),
-                ...(lostDocumentProofFile
-                  ? [
-                      fieldEntry(
-                        'Uploaded Lost Document Copy (Optional)',
-                        `${lostDocumentProofFile.fileName} (${Math.max(
-                          1,
-                          Math.round(lostDocumentProofFile.sizeBytes / 1024)
-                        )} KB)`,
-                        true
-                      )
-                    ]
-                  : []),
                 fieldEntry('Date of Loss', lossOfDocumentDetails.dateOfLoss, false),
                 fieldEntry('Lost Document Place', lossOfDocumentDetails.lostPlace, false),
                 fieldEntry('How the Document Was Lost', lossOfDocumentDetails.howLostDescription, false),
@@ -3893,19 +3903,20 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             ? 'Yes'
             : 'No',
         sections,
-        uploadedDocuments: [
-          ...(isNameChangeForm && nameChangeDetails.showProofUpload && nameChangeProofFile
-            ? [nameChangeProofFile]
-            : []),
-          ...(isLossOfDocumentForm && lostDocumentProofFile ? [lostDocumentProofFile] : [])
-        ],
-        ...(isNameChangeForm &&
-        nameChangeDetails.showProofUpload &&
-        nameChangeProofFile?.mimeType?.startsWith('image/')
-          ? { photoUrl: nameChangeProofFile.dataUrl }
-          : isLossOfDocumentForm && lostDocumentProofFile?.mimeType?.startsWith('image/')
-          ? { photoUrl: lostDocumentProofFile.dataUrl }
-          : {}),
+        uploadedDocuments: [],
+        photoAnnexureLog: isUsedElectronicsForm
+          ? buildPhotoAnnexureLog({
+              state: usedElectronicsDetails.photoAnnexure,
+              orderId: newOrderId,
+              deviceCategory: getEffectiveGadgetName(usedElectronicsDetails),
+              partyName: firstPartyName || firstPartySignatory || 'Applicant',
+              serverMeta: {
+                serverTimestampUTC: cachedConfig.serverTimestampUTC,
+                serverTimestampIST: cachedConfig.serverTimestampIST,
+                ipAddress: cachedConfig.ipAddress
+              }
+            })
+          : null,
         isUnilateral,
         consentProof,
         timestamp: now.toISOString()
@@ -5095,6 +5106,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <UsedElectronicsSalesPage4
                 value={usedElectronicsDetails}
                 onChange={setUsedElectronicsDetails}
+                partyName={firstPartyName || firstPartySignatory}
                 onHandoverCityManualEdit={() => setVerificationCityTouched(true)}
                 renderSignatorySection={(topicNumber) => (
                   <SignatoryAuthoritySection
@@ -5113,8 +5125,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <NameChangeAffidavitPage4
                 value={nameChangeDetails}
                 onChange={setNameChangeDetails}
-                proofFile={nameChangeProofFile}
-                onProofFileChange={setNameChangeProofFile}
                 onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
                 onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
               />
@@ -5137,8 +5147,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <LossOfDocumentAffidavitPage4
                 value={lossOfDocumentDetails}
                 onChange={setLossOfDocumentDetails}
-                lostDocFile={lostDocumentProofFile}
-                onLostDocFileChange={setLostDocumentProofFile}
                 onVerificationStateManualEdit={() => setVerificationStateTouched(true)}
                 onVerificationCityManualEdit={() => setVerificationCityTouched(true)}
               />

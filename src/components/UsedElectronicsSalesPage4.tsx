@@ -9,6 +9,12 @@ import {
   TOPIC_DIVIDER_CLASS
 } from './OptionControl';
 import { useExampleDetails } from '../hooks/useExampleDetails';
+import {
+  UsedElectronicsPhotoAnnexure,
+  DevicePhotoAnnexureState,
+  createDefaultDevicePhotoAnnexure,
+  validateDevicePhotoAnnexure
+} from './UsedElectronicsPhotoAnnexure';
 
 export const USED_ELECTRONICS_GADGET_CATEGORIES = [
   'Mobile Phone',
@@ -476,6 +482,9 @@ export interface UsedElectronicsSalesDetails {
   testingWarrantyUnit: UsedElectronicsWarrantyUnit;
   responsibilityAfterHandoverConfirmed: boolean;
 
+  // Optional Device Photo Annexure (signed upload flow)
+  photoAnnexure: DevicePhotoAnnexureState;
+
   // 4 Direct Checkboxes
   confirmOwnershipNonStolen: boolean;
   confirmBuyerInspection: boolean;
@@ -529,6 +538,8 @@ export function createDefaultUsedElectronicsSalesDetails(): UsedElectronicsSales
     testingWarrantyCount: 7,
     testingWarrantyUnit: 'Days',
     responsibilityAfterHandoverConfirmed: true,
+
+    photoAnnexure: createDefaultDevicePhotoAnnexure(),
 
     confirmOwnershipNonStolen: false,
     confirmBuyerInspection: false,
@@ -855,6 +866,10 @@ export function validateUsedElectronicsPage4(
   if (!d.warrantyPolicy) {
     return 'Please select the Warranty and Return Policy.';
   }
+  const annexureErr = validateDevicePhotoAnnexure(d.photoAnnexure);
+  if (annexureErr) {
+    return annexureErr;
+  }
   if (!options?.skipDeclarations) {
     return validateUsedElectronicsDeclarations(d);
   }
@@ -884,6 +899,7 @@ interface UsedElectronicsSalesPage4Props {
   value: UsedElectronicsSalesDetails;
   onChange: (next: UsedElectronicsSalesDetails) => void;
   onHandoverCityManualEdit?: () => void;
+  partyName?: string;
   renderSignatorySection?: (topicNumber: number) => React.ReactNode;
 }
 
@@ -891,6 +907,7 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
   value,
   onChange,
   onHandoverCityManualEdit,
+  partyName = '',
   renderSignatorySection
 }) => {
   const { getPlaceholder } = useExampleDetails();
@@ -1898,6 +1915,16 @@ export const UsedElectronicsSalesPage4: React.FC<UsedElectronicsSalesPage4Props>
             {USED_ELECTRONICS_RESPONSIBILITY_FIXED_LABEL}
           </span>
         </div>
+      </div>
+
+      {/* Optional Device Photo Annexure (Signed Upload Flow) */}
+      <div className={TOPIC_DIVIDER_CLASS}>
+        <UsedElectronicsPhotoAnnexure
+          gadgetCategory={value.gadgetCategory}
+          partyName={partyName}
+          value={value.photoAnnexure}
+          onChange={(next) => update('photoAnnexure', next)}
+        />
       </div>
 
       {/* Signatory / Confirmation Section */}

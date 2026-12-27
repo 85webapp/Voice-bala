@@ -61,8 +61,7 @@ import {
   fieldEntry,
   checkboxEntry,
   buildAddressAnnotatedFields,
-  readFileAsUploadPayload,
-  UploadedDocumentPayload,
+
   fetchConsentNoticeVersion,
   getDefaultNoticeVersion,
   buildConsentProof
@@ -87,7 +86,7 @@ import {
   TOPIC_DIVIDER_CLASS,
   optionCardClass
 } from './OptionControl';
-import { InAppMediaUploadButton } from './InAppMediaUpload';
+
 import { SmartPanInput } from './SmartIdentityInputs';
 import { clearValidationHighlights } from '../utils/validationHighlight';
 
@@ -153,9 +152,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [propertyClassification, setPropertyClassification] = useState<string>('Commercial Building');
 
   // Stamp Paper Procurement Mode & Denomination
-  const [stampProcurementMode, setStampProcurementMode] = useState<'estamp' | 'physical_upload'>('estamp');
-  const [physicalStampFile, setPhysicalStampFile] = useState<UploadedDocumentPayload | null>(null);
-  const physicalStampUploaded = Boolean(physicalStampFile);
+  const stampProcurementMode = 'estamp' as const;
 
   // Recommended minimum state stamp duty
   const recommendedStamp = useMemo(() => {
@@ -175,13 +172,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
     return activeStampValue < recommendedStamp;
   }, [activeStampValue, recommendedStamp]);
 
-  const handlePhysicalStampFile = async (file: File) => {
-    const payload = await readFileAsUploadPayload(file, 'Pre-Purchased Physical Stamp Paper');
-    if (payload) {
-      setPhysicalStampFile(payload);
-      showToast(`${payload.fileName} attached successfully.`, 'success', 3000);
-    }
-  };
+
 
   // --- PAGE 2: THE GRANTOR (LANDLORD'S STANDING) ---
   const [landlordOwnershipType, setLandlordOwnershipType] = useState<string>('Sole Individual');
@@ -243,16 +234,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
   const [granteeDesignation, setGranteeDesignation] = useState<string>('Proprietor');
   const [granteeEntityAuthConfirmed, setGranteeEntityAuthConfirmed] = useState(false);
   const [showGranteeEntityAuthError, setShowGranteeEntityAuthError] = useState(false);
-  const [authorizationDocFile, setAuthorizationDocFile] = useState<UploadedDocumentPayload | null>(null);
-  const authorizationDocUploaded = Boolean(authorizationDocFile);
 
-  const handleAuthFile = async (file: File) => {
-    const payload = await readFileAsUploadPayload(file, 'Authorization Letter / Board Resolution');
-    if (payload) {
-      setAuthorizationDocFile(payload);
-      showToast(`${payload.fileName} attached successfully.`, 'success', 3000);
-    }
-  };
 
   // Handle Dynamic Constitution to Signatory Designation Mapping
   const handleConstitutionChange = (newConstitution: string) => {
@@ -410,10 +392,6 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
     if (currentPage === '1') {
       if (!isPurposeValid) {
         showToast('Please select at least one Purpose of NOC.', 'warning');
-        return;
-      }
-      if (stampProcurementMode === 'physical_upload' && !physicalStampUploaded) {
-        showToast('Please upload your pre-purchased Physical Stamp Paper before proceeding.', 'warning');
         return;
       }
     }
@@ -725,10 +703,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
         date: now
       });
 
-      const uploadedDocuments: UploadedDocumentPayload[] = [
-        physicalStampFile,
-        authorizationDocFile
-      ].filter((item): item is UploadedDocumentPayload => Boolean(item));
+
 
       const isCorpLandlord = landlordOwnershipType !== 'Sole Individual' && landlordOwnershipType !== 'Joint Owners';
       const isLandlordSoleProp = landlordOwnershipType === 'Sole Proprietorship Firm';
@@ -786,24 +761,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
               'Confirmed: Selected Central/State Statutory (FSSAI, MSME, Pollution, Fire)'
             ),
             fieldEntry('Property Classification', propertyClassification, false),
-            fieldEntry(
-              'Stamp Paper Procurement Mode',
-              stampProcurementMode === 'estamp'
-                ? 'E-Stamp Paper / Digital Stamp'
-                : 'Physical Stamp Paper (User Upload)',
-              false
-            ),
-            ...(stampProcurementMode === 'physical_upload'
-              ? [
-                  fieldEntry(
-                    'Upload Pre-Purchased Physical Stamp Paper',
-                    physicalStampFile
-                      ? `${physicalStampFile.fileName} (${Math.max(1, Math.round(physicalStampFile.sizeBytes / 1024))} KB)`
-                      : '',
-                    false
-                  )
-                ]
-              : []),
+            fieldEntry('Stamp Paper Procurement Mode', 'E-Stamp Paper / Digital Stamp', false),
             fieldEntry('Stamp Paper Value Selection', `₹${pricing.stampValue}`, false),
             fieldEntry('Recommended Minimum State Stamp Duty', `₹${recommendedStamp}`, false),
             fieldEntry(
@@ -944,13 +902,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                   )
                 ]
               : []),
-            fieldEntry(
-              'Second Party Authorization Letter / Board Resolution',
-              authorizationDocFile
-                ? `${authorizationDocFile.fileName} (${Math.max(1, Math.round(authorizationDocFile.sizeBytes / 1024))} KB)`
-                : '',
-              true
-            ),
+
             checkboxEntry(
               'Second Party Authorization Confirmation',
               granteeEntityAuthConfirmed,
@@ -1154,7 +1106,7 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
             ? 'Yes'
             : 'No',
         sections,
-        uploadedDocuments,
+
         isUnilateral: false,
         consentProof,
         timestamp: now.toISOString()
@@ -1453,76 +1405,15 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                 Stamp Paper Procurement Mode <span className="text-red-500 font-bold">*</span>
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className={optionCardClass(stampProcurementMode === 'estamp')}>
-                  <input
-                    type="radio"
-                    name="procurementMode"
-                    checked={stampProcurementMode === 'estamp'}
-                    onChange={() => setStampProcurementMode('estamp')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={stampProcurementMode === 'estamp'} />
+              <div className="grid grid-cols-1 gap-3">
+                <div className={optionCardClass(true, 'cursor-default')}>
+                  <CircleIndicator checked={true} />
                   <div>
                     <span className="text-xs font-bold text-black block">E-Stamp Paper / Digital Stamp</span>
                     <span className="text-[11px] text-slate-500">System generated official state e-stamp</span>
                   </div>
-                </label>
-
-                <label className={optionCardClass(stampProcurementMode === 'physical_upload')}>
-                  <input
-                    type="radio"
-                    name="procurementMode"
-                    checked={stampProcurementMode === 'physical_upload'}
-                    onChange={() => setStampProcurementMode('physical_upload')}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={stampProcurementMode === 'physical_upload'} />
-                  <div>
-                    <span className="text-xs font-bold text-black block">Physical Stamp Paper (User Upload)</span>
-                    <span className="text-[11px] text-slate-500">Upload your own pre-purchased physical stamp</span>
-                  </div>
-                </label>
-              </div>
-
-              {stampProcurementMode === 'physical_upload' && (
-                <div className="mt-3 p-4 bg-blue-50/70 border border-blue-300 rounded-xl space-y-3 animate-fadeIn">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 block">
-                        Upload Pre-Purchased Physical Stamp Paper <span className="text-red-500 font-bold">*</span>
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Attach scanned front page of physical non-judicial stamp paper (PDF/JPG/PNG)
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <InAppMediaUploadButton
-                        title="Upload Pre-Purchased Physical Stamp Paper"
-                        onFileSelected={handlePhysicalStampFile}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          physicalStampUploaded
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                            : 'bg-blue-600 text-white hover:bg-blue-700'
-                        }`}
-                      >
-                        <UploadCloud className="w-3.5 h-3.5" />
-                        <span>{physicalStampFile ? `✓ ${physicalStampFile.fileName}` : 'Upload Stamp File'}</span>
-                      </InAppMediaUploadButton>
-                      {physicalStampFile && (
-                        <button
-                          type="button"
-                          onClick={() => setPhysicalStampFile(null)}
-                          className="text-xs text-rose-600 font-bold hover:underline cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Stamp Paper Value Selection */}
@@ -2333,37 +2224,6 @@ export const CommercialNocWizardView: React.FC<CommercialNocWizardViewProps> = (
                       </div>
                     )}
 
-                    <div className="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-800">
-                          Authorization Letter / Board Resolution <span className="text-slate-400 font-normal">(Optional)</span>
-                        </label>
-                        <span className="text-[11px] text-slate-500 block">
-                          {authorizationDocFile
-                            ? `Attached: ${authorizationDocFile.fileName} (${Math.max(1, Math.round(authorizationDocFile.sizeBytes / 1024))} KB)`
-                            : 'Attach signed authorization letter or board resolution (PDF/JPG/PNG)'}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <InAppMediaUploadButton
-                          title="Upload Authorization Letter / Board Resolution"
-                          onFileSelected={handleAuthFile}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-all"
-                        >
-                          <UploadCloud className="w-3.5 h-3.5" />
-                          <span>{authorizationDocFile ? 'Change File' : 'Upload File'}</span>
-                        </InAppMediaUploadButton>
-                        {authorizationDocFile && (
-                          <button
-                            type="button"
-                            onClick={() => setAuthorizationDocFile(null)}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-rose-600 text-xs font-semibold cursor-pointer"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
 
                   {/* Mandatory Bottom Entity Authorization Confirmation Checkbox */}

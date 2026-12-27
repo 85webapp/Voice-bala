@@ -697,6 +697,119 @@ export function buildProofOfDocumentSection(
   };
 }
 
+export interface PhotoAnnexureLogSection {
+  sectionNumber: 3;
+  sectionName: 'Annexure Photo Evidence Log';
+  pageNumber: 'Annexure Log';
+  sectionTitle: 'Annexure Photo Evidence Log';
+  fields: AnnotatedField[];
+}
+
+function sanitizePhotoAnnexureLogForPayload(
+  rawLog: any,
+  fallbackOrderId: string
+): Record<string, any> | null {
+  if (!rawLog || typeof rawLog !== 'object') return null;
+  const rawPhotos = Array.isArray(rawLog.photos) ? rawLog.photos : [];
+  if (rawPhotos.length === 0) return null;
+
+  const photos = rawPhotos
+    .filter((p: any) => p && typeof p === 'object')
+    .map((p: any) => {
+      const publicId = String(p.public_id || p.publicId || p.assetRef || '');
+      const bytes = Number.isFinite(Number(p.bytes ?? p.sizeBytes))
+        ? Number(p.bytes ?? p.sizeBytes)
+        : 0;
+      const uploadedAt = String(p.uploaded_at || p.uploadedAtISO || '');
+      return {
+        slotLabel: String(p.slotLabel || 'Device Photo'),
+        isCustom: Boolean(p.isCustom),
+        publicId,
+        public_id: publicId,
+        assetRef: String(p.assetRef || publicId),
+        resource_type: String(p.resource_type || 'image'),
+        type: String(p.type || 'authenticated'),
+        fileName: String(p.fileName || ''),
+        mimeType: String(p.mimeType || ''),
+        format: String(p.format || ''),
+        bytes,
+        sizeBytes: bytes,
+        sha256: String(p.sha256 || ''),
+        uploaded_at: uploadedAt,
+        uploadedAtISO: uploadedAt,
+        linked: Boolean(p.linked)
+      };
+    });
+
+  const declarations = Array.isArray(rawLog.declarations)
+    ? rawLog.declarations.map((d: any) => ({
+        id: String(d?.id || ''),
+        statement: String(d?.statement || ''),
+        status: d?.status === 'Accepted' ? 'Accepted' : 'Not Accepted'
+      }))
+    : [];
+
+  return {
+    orderId: String(rawLog.orderId || fallbackOrderId),
+    sessionId: String(rawLog.sessionId || ''),
+    deviceCategory: String(rawLog.deviceCategory || 'Electronics Gadget'),
+    partyName: String(rawLog.partyName || 'Applicant'),
+    wantsPhotoAnnexure: 'yes',
+    hindiDeclarationText: String(rawLog.hindiDeclarationText || ''),
+    declarations,
+    photoCount: photos.length,
+    photos,
+    clientTimestamp: String(rawLog.clientTimestamp || new Date().toISOString()),
+    serverTimestampUTC: String(rawLog.serverTimestampUTC || ''),
+    serverTimestampIST: String(rawLog.serverTimestampIST || ''),
+    ipAddress: String(rawLog.ipAddress || ''),
+    userAgent: String(rawLog.userAgent || '')
+  };
+}
+
+function buildPhotoAnnexureSection(
+  log: Record<string, any>
+): PhotoAnnexureLogSection {
+  const photos = Array.isArray(log.photos) ? log.photos : [];
+  const declarations = Array.isArray(log.declarations) ? log.declarations : [];
+
+  const fields: AnnotatedField[] = [
+    fieldEntry('Order ID', String(log.orderId || ''), false),
+    fieldEntry('Annexure Session ID', String(log.sessionId || ''), false),
+    fieldEntry('Device Category', String(log.deviceCategory || ''), false),
+    fieldEntry('Applicant / Party Name', String(log.partyName || ''), false),
+    fieldEntry('Total Attached Photos', String(photos.length), false),
+    ...photos.map((p: any, idx: number) =>
+      fieldEntry(
+        `Photo ${idx + 1} — ${p.slotLabel || 'Device Photo'}`,
+        `AssetRef: ${p.assetRef || p.publicId || 'N/A'} | PublicID: ${p.publicId || 'N/A'} | Type: ${p.mimeType || 'N/A'} | Size: ${Math.max(1, Math.round((Number(p.sizeBytes) || 0) / 1024))} KB | SHA-256: ${p.sha256 || 'N/A'} | Uploaded: ${p.uploadedAtISO || 'N/A'}`,
+        true
+      )
+    ),
+    ...declarations.map((d: any) =>
+      checkboxEntry(
+        String(d.statement || d.id || 'Annexure Confirmation'),
+        d.status === 'Accepted',
+        false,
+        'Accepted'
+      )
+    ),
+    fieldEntry('Client Timestamp (ISO)', String(log.clientTimestamp || ''), false),
+    fieldEntry('Server Timestamp (UTC)', String(log.serverTimestampUTC || ''), true),
+    fieldEntry('Server Timestamp (IST)', String(log.serverTimestampIST || ''), true),
+    fieldEntry('Client IP Address', String(log.ipAddress || ''), true),
+    fieldEntry('User Agent', String(log.userAgent || ''), true)
+  ];
+
+  return {
+    sectionNumber: 3,
+    sectionName: 'Annexure Photo Evidence Log',
+    pageNumber: 'Annexure Log',
+    sectionTitle: 'Annexure Photo Evidence Log',
+    fields
+  };
+}
+
 /**
  * Builds the canonical, zero-duplication payload sent from Website 1 to Website 2:
  * - Lean top-level routing/indexing fields
@@ -856,22 +969,26 @@ export function buildWebsiteBPayload(
 
   const consentProof: ConsentProofPayload | null = rawData.consentProof || null;
   const proofSection = buildProofOfDocumentSection(consentProof, orderId, formName);
+  const photoAnnexureLog = sanitizePhotoAnnexureLogForPayload(rawData.photoAnnexureLog, orderId);
+  const annexureSection = photoAnnexureLog ? buildPhotoAnnexureSection(photoAnnexureLog) : null;
 
-  const documentSections = [
+  const documentSections: Array<Record<string, any>> = [
     {
       sectionNumber: 1,
       sectionName: 'Main Document',
       steps: mainDocumentSteps,
       ...(uploadedDocuments.length > 0 ? { uploadedDocuments } : {})
     },
-    proofSection
+    proofSection,
+    ...(annexureSection ? [annexureSection] : [])
   ];
 
   const normalizedLegalData: Record<string, any> = {
     showStatus,
     submissionOverview,
     documentSections,
-    ...(consentProof ? { consentProof } : {})
+    ...(consentProof ? { consentProof } : {}),
+    ...(photoAnnexureLog ? { photoAnnexureLog } : {})
   };
 
   return {
@@ -892,6 +1009,7 @@ export function buildWebsiteBPayload(
     submissionOverview,
     legalData: normalizedLegalData,
     ...(consentProof ? { consentProof } : {}),
+    ...(photoAnnexureLog ? { photoAnnexureLog } : {}),
     source: 'Website A'
   };
 }
