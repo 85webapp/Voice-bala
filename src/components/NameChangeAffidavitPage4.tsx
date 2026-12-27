@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
-import { UploadCloud, FileCheck2, Plus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, FileCheck2, Plus, UploadCloud, X } from 'lucide-react';
 import { TopicHeader } from './TopicHeader';
 import { WhiteSelect } from './WhiteSelect';
 import { AutoExpandTextarea } from './AutoExpandTextarea';
 import { INDIAN_28_STATES, INDIAN_8_UTS } from './AddressFieldGroup';
 import { InAppMediaUploadButton } from './InAppMediaUpload';
+import {
+  MaskedAadhaarLast4Input,
+  SmartPanInput,
+  formatMaskedAadhaar,
+  isValidPanFormat,
+  normalizeAadhaarLast4
+} from './SmartIdentityInputs';
 import {
   CircleIndicator,
   optionCardClass,
@@ -34,22 +41,26 @@ export const NAME_CHANGE_NEWSPAPER_OPTIONS = [
   'No, I had declared only affidavit for now.'
 ] as const;
 
+// Priority order requested (top to bottom)
 export const DOCUMENTS_TO_CORRECT_OPTIONS = [
-  'Aadhaar Card',
   'PAN Card',
+  'Aadhaar Card',
   'Voter ID',
-  'Driving License',
   'Passport',
-  'Visa',
-  'Bank Passbook',
+  'Marksheet',
+  'Ration Card',
+  'Driving License',
+  'Utility Bill',
+  'Birth Certificate',
+  'Death Certificate',
+  'Loan Document',
   'Debit Card',
   'Credit Card',
-  'Loan Document',
-  'Marksheet',
-  'Birth Certificate',
-  'Ration Card',
-  'Utility Bill'
+  'Bank Passbook',
+  'Visa'
 ] as const;
+
+export const CUSTOM_DOCUMENT_OPTION = '__CUSTOM_DOCUMENT__' as const;
 
 export const NAME_CHANGE_DECLARATION_POINTS = {
   goodFaith:
@@ -62,6 +73,12 @@ export const NAME_CHANGE_DECLARATION_POINTS = {
     'I declare that the above information is true and correct to my personal knowledge and belief, nothing material has been concealed therefrom, and I sign and agree to these terms.'
 } as const;
 
+export interface DocumentCorrectionEntry {
+  number: string;
+  expiry?: string;
+  extra?: string;
+}
+
 export interface NameChangeDetails {
   newFirstName: string;
   newMiddleName: string;
@@ -69,7 +86,9 @@ export interface NameChangeDetails {
   reasonForChange: '' | (typeof NAME_CHANGE_REASON_OPTIONS)[number];
   reasonOtherDetail: string;
   proofDocumentName: string;
+  proofDocumentType: string;
   existingIdTypeAndNumber: string;
+  existingCardExpiry: string;
   showProofDetails: boolean;
   proofDetails: string;
   showProofUpload: boolean;
@@ -79,6 +98,7 @@ export interface NameChangeDetails {
   wrongLastName: string;
   documentsToCorrect: string[];
   customDocumentsToCorrect: string[];
+  documentCorrectionDetails: Record<string, DocumentCorrectionEntry>;
   purposeOfAffidavit: '' | (typeof NAME_CHANGE_PURPOSE_OPTIONS)[number];
   purposeSpecificDetail: string;
   newspaperNoticeChoice: '' | (typeof NAME_CHANGE_NEWSPAPER_OPTIONS)[number];
@@ -98,7 +118,9 @@ export const DEFAULT_NAME_CHANGE_DETAILS: NameChangeDetails = {
   reasonForChange: '',
   reasonOtherDetail: '',
   proofDocumentName: '',
+  proofDocumentType: '',
   existingIdTypeAndNumber: '',
+  existingCardExpiry: '',
   showProofDetails: false,
   proofDetails: '',
   showProofUpload: false,
@@ -108,6 +130,7 @@ export const DEFAULT_NAME_CHANGE_DETAILS: NameChangeDetails = {
   wrongLastName: '',
   documentsToCorrect: [],
   customDocumentsToCorrect: [],
+  documentCorrectionDetails: {},
   purposeOfAffidavit: '',
   purposeSpecificDetail: '',
   newspaperNoticeChoice: '',
@@ -140,6 +163,147 @@ export function formatWrongFullName(details: NameChangeDetails): string {
     .join(' ');
 }
 
+function isCardDoc(docType: string): boolean {
+  return docType === 'Debit Card' || docType === 'Credit Card';
+}
+
+function formatCardNumberDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 19);
+  return digits.replace(/(.{4})/g, '$1 ').trim();
+}
+
+function formatCardExpiryInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
+function isValidExpiry(exp: string): boolean {
+  const match = (exp || '').trim().match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+  return Boolean(match);
+}
+
+function getDocNumberMeta(docType: string): {
+  label: string;
+  placeholder: string;
+  uppercase?: boolean;
+  extraLabel?: string;
+  extraPlaceholder?: string;
+} {
+  switch (docType) {
+    case 'Aadhaar Card':
+      return { label: 'Aadhaar Number (Last 4 Digits)', placeholder: '1234' };
+    case 'PAN Card':
+      return { label: 'PAN Card Number', placeholder: 'ABCDE1234F', uppercase: true };
+    case 'Voter ID':
+      return { label: 'Voter ID / EPIC Number', placeholder: 'e.g. ABC1234567', uppercase: true };
+    case 'Passport':
+      return { label: 'Passport Number', placeholder: 'e.g. Z1234567', uppercase: true };
+    case 'Marksheet':
+      return {
+        label: 'Roll No. / Certificate Number',
+        placeholder: 'e.g. 1234567',
+        extraLabel: 'Board / Exam / Year (Optional)',
+        extraPlaceholder: 'e.g. 10th CBSE (2018)'
+      };
+    case 'Ration Card':
+      return { label: 'Ration Card Number', placeholder: 'e.g. 091234567890', uppercase: true };
+    case 'Driving License':
+      return { label: 'Driving License Number', placeholder: 'e.g. UP14 20200012345', uppercase: true };
+    case 'Utility Bill':
+      return {
+        label: 'Consumer / Account Number',
+        placeholder: 'e.g. 9876543210',
+        extraLabel: 'Provider / Bill Type (Optional)',
+        extraPlaceholder: 'e.g. Electricity / Water / Gas'
+      };
+    case 'Birth Certificate':
+      return {
+        label: 'Registration / Certificate Number',
+        placeholder: 'e.g. B-2001-091234',
+        uppercase: true
+      };
+    case 'Death Certificate':
+      return {
+        label: 'Registration / Certificate Number',
+        placeholder: 'e.g. D-2023-091234',
+        uppercase: true
+      };
+    case 'Loan Document':
+      return {
+        label: 'Loan Account Number',
+        placeholder: 'e.g. LN1234567890',
+        extraLabel: 'Bank / Lender Name (Optional)',
+        extraPlaceholder: 'e.g. SBI / HDFC Bank'
+      };
+    case 'Debit Card':
+    case 'Credit Card':
+      return { label: 'Card Number', placeholder: '1234 5678 9012 3456' };
+    case 'Bank Passbook':
+      return {
+        label: 'Bank Account Number',
+        placeholder: 'e.g. 123456789012',
+        extraLabel: 'Bank Name / Branch (Optional)',
+        extraPlaceholder: 'e.g. SBI, Noida Sector 62'
+      };
+    case 'Visa':
+      return { label: 'Visa Number', placeholder: 'e.g. V12345678', uppercase: true };
+    default:
+      return {
+        label: 'ID / Document Number',
+        placeholder: 'Enter document number or reference'
+      };
+  }
+}
+
+export function formatDocumentEntryValue(
+  docType: string,
+  entry?: DocumentCorrectionEntry | null
+): string {
+  if (!entry) return '';
+  if (docType === 'Aadhaar Card') {
+    const last4 = normalizeAadhaarLast4(entry.number || '');
+    return last4 ? formatMaskedAadhaar(last4) : '';
+  }
+  if (isCardDoc(docType)) {
+    const card = formatCardNumberDisplay(entry.number || '');
+    const exp = (entry.expiry || '').trim();
+    if (!card && !exp) return '';
+    return [card, exp ? `Exp: ${exp}` : ''].filter(Boolean).join(' | ');
+  }
+  const parts = [(entry.number || '').trim()];
+  if (entry.extra?.trim()) {
+    parts.push(`(${entry.extra.trim()})`);
+  }
+  return parts.filter(Boolean).join(' ');
+}
+
+export function formatDocumentsToCorrectSummary(details: NameChangeDetails): string {
+  return details.documentsToCorrect
+    .map((docName) => {
+      const formatted = formatDocumentEntryValue(
+        docName,
+        details.documentCorrectionDetails?.[docName]
+      );
+      return formatted ? `${docName}: ${formatted}` : docName;
+    })
+    .join('; ');
+}
+
+export function hasNameChangeAadhaarDigits(details: NameChangeDetails): boolean {
+  if (
+    details.proofDocumentType === 'Aadhaar Card' &&
+    normalizeAadhaarLast4(details.existingIdTypeAndNumber).length === 4
+  ) {
+    return true;
+  }
+  return details.documentsToCorrect.some((docName) => {
+    if (docName !== 'Aadhaar Card') return false;
+    const entry = details.documentCorrectionDetails?.[docName];
+    return normalizeAadhaarLast4(entry?.number || '').length === 4;
+  });
+}
+
 export function validateNameChangePage4(
   details: NameChangeDetails,
   proofFile?: UploadedDocumentPayload | null
@@ -150,12 +314,41 @@ export function validateNameChangePage4(
   if (!details.reasonForChange) {
     return 'Please select a Reason for Name Change.';
   }
-  if (!details.proofDocumentName.trim()) {
-    return 'Please enter Document Name under Existing ID and Record Details.';
+  if (!details.proofDocumentType) {
+    return 'Please select Document Name under Existing ID and Record Details.';
   }
-  if (!details.existingIdTypeAndNumber.trim()) {
-    return 'Please enter ID / Document Type and Number under Existing ID and Record Details.';
+  if (
+    details.proofDocumentType === CUSTOM_DOCUMENT_OPTION &&
+    !details.proofDocumentName.trim()
+  ) {
+    return 'Please enter Custom Document Name under Existing ID and Record Details.';
   }
+
+  const sec3Type =
+    details.proofDocumentType === CUSTOM_DOCUMENT_OPTION
+      ? details.proofDocumentName.trim()
+      : details.proofDocumentType;
+
+  if (sec3Type === 'Aadhaar Card') {
+    if (normalizeAadhaarLast4(details.existingIdTypeAndNumber).length !== 4) {
+      return 'Please enter the last 4 digits of your Aadhaar Card under Existing ID and Record Details.';
+    }
+  } else if (sec3Type === 'PAN Card') {
+    if (!isValidPanFormat(details.existingIdTypeAndNumber)) {
+      return 'Please enter a valid 10-character PAN Card Number under Existing ID and Record Details.';
+    }
+  } else if (isCardDoc(sec3Type)) {
+    const digits = details.existingIdTypeAndNumber.replace(/\D/g, '');
+    if (digits.length < 12) {
+      return `Please enter a valid ${sec3Type} number under Existing ID and Record Details.`;
+    }
+    if (!isValidExpiry(details.existingCardExpiry)) {
+      return `Please enter a valid expiry date (MM/YY) for your ${sec3Type}.`;
+    }
+  } else if (!details.existingIdTypeAndNumber.trim()) {
+    return 'Please enter ID / Document Number under Existing ID and Record Details.';
+  }
+
   if (!details.showProofDetails && !details.showProofUpload) {
     return 'Please select Document Details or Upload Document under Existing ID and Record Details.';
   }
@@ -171,6 +364,30 @@ export function validateNameChangePage4(
   if (!details.wrongFirstName.trim()) {
     return 'Please enter First Name under Wrong / Defective Name.';
   }
+
+  // Validate per-document details for every selected document in Section 5
+  for (const docName of details.documentsToCorrect) {
+    const entry = details.documentCorrectionDetails?.[docName] || { number: '' };
+    if (docName === 'Aadhaar Card') {
+      if (normalizeAadhaarLast4(entry.number).length !== 4) {
+        return 'Please enter the last 4 digits of Aadhaar Card under Document(s) to Correct.';
+      }
+    } else if (docName === 'PAN Card') {
+      if (!isValidPanFormat(entry.number)) {
+        return 'Please enter a valid 10-character PAN Card Number under Document(s) to Correct.';
+      }
+    } else if (isCardDoc(docName)) {
+      if (entry.number.replace(/\D/g, '').length < 12) {
+        return `Please enter a valid ${docName} number under Document(s) to Correct.`;
+      }
+      if (!isValidExpiry(entry.expiry || '')) {
+        return `Please enter a valid expiry date (MM/YY) for ${docName} under Document(s) to Correct.`;
+      }
+    } else if (!entry.number.trim()) {
+      return `Please enter details / number for ${docName} under Document(s) to Correct.`;
+    }
+  }
+
   if (!details.purposeOfAffidavit) {
     return 'Please select an option under Purpose of Affidavit.';
   }
@@ -214,6 +431,26 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
   const { getPlaceholder } = useExampleDetails();
   const [isReadingProofFile, setIsReadingProofFile] = useState(false);
   const [customDocInput, setCustomDocInput] = useState('');
+  const [isMultiSelectOpen, setIsMultiSelectOpen] = useState(false);
+  const multiSelectRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isMultiSelectOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (multiSelectRef.current && !multiSelectRef.current.contains(e.target as Node)) {
+        setIsMultiSelectOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMultiSelectOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMultiSelectOpen]);
 
   const update = <K extends keyof NameChangeDetails>(
     key: K,
@@ -222,12 +459,55 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
     onChange({ ...value, [key]: val });
   };
 
+  const handleSection3DocTypeChange = (selected: string) => {
+    if (selected === CUSTOM_DOCUMENT_OPTION) {
+      onChange({
+        ...value,
+        proofDocumentType: CUSTOM_DOCUMENT_OPTION,
+        proofDocumentName: '',
+        existingIdTypeAndNumber: '',
+        existingCardExpiry: ''
+      });
+    } else {
+      onChange({
+        ...value,
+        proofDocumentType: selected,
+        proofDocumentName: selected,
+        existingIdTypeAndNumber: '',
+        existingCardExpiry: ''
+      });
+    }
+  };
+
   const toggleDocumentToCorrect = (docName: string) => {
     const exists = value.documentsToCorrect.includes(docName);
-    const next = exists
+    const nextDocs = exists
       ? value.documentsToCorrect.filter((d) => d !== docName)
       : [...value.documentsToCorrect, docName];
-    update('documentsToCorrect', next);
+
+    const nextDetails = { ...(value.documentCorrectionDetails || {}) };
+    if (!exists && !nextDetails[docName]) {
+      nextDetails[docName] = { number: '', expiry: '', extra: '' };
+    }
+    onChange({
+      ...value,
+      documentsToCorrect: nextDocs,
+      documentCorrectionDetails: nextDetails
+    });
+  };
+
+  const updateDocumentEntry = (
+    docName: string,
+    patch: Partial<DocumentCorrectionEntry>
+  ) => {
+    const current = value.documentCorrectionDetails?.[docName] || { number: '', expiry: '', extra: '' };
+    onChange({
+      ...value,
+      documentCorrectionDetails: {
+        ...(value.documentCorrectionDetails || {}),
+        [docName]: { ...current, ...patch }
+      }
+    });
   };
 
   const handleAddCustomDocument = () => {
@@ -240,7 +520,18 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
     const matchExisting = allKnown.find((d) => d.toLowerCase() === cleaned.toLowerCase());
     if (matchExisting) {
       if (!value.documentsToCorrect.includes(matchExisting)) {
-        update('documentsToCorrect', [...value.documentsToCorrect, matchExisting]);
+        onChange({
+          ...value,
+          documentsToCorrect: [...value.documentsToCorrect, matchExisting],
+          documentCorrectionDetails: {
+            ...(value.documentCorrectionDetails || {}),
+            [matchExisting]: value.documentCorrectionDetails?.[matchExisting] || {
+              number: '',
+              expiry: '',
+              extra: ''
+            }
+          }
+        });
       }
       setCustomDocInput('');
       return;
@@ -248,7 +539,11 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
     onChange({
       ...value,
       customDocumentsToCorrect: [...value.customDocumentsToCorrect, cleaned],
-      documentsToCorrect: [...value.documentsToCorrect, cleaned]
+      documentsToCorrect: [...value.documentsToCorrect, cleaned],
+      documentCorrectionDetails: {
+        ...(value.documentCorrectionDetails || {}),
+        [cleaned]: { number: '', expiry: '', extra: '' }
+      }
     });
     setCustomDocInput('');
   };
@@ -284,8 +579,12 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
   const handleProofFileObject = async (file: File) => {
     setIsReadingProofFile(true);
     try {
-      const label = value.proofDocumentName.trim()
-        ? `Existing Name Proof (${value.proofDocumentName.trim()})`
+      const resolvedName =
+        value.proofDocumentType === CUSTOM_DOCUMENT_OPTION
+          ? value.proofDocumentName.trim()
+          : value.proofDocumentType || value.proofDocumentName.trim();
+      const label = resolvedName
+        ? `Existing Name Proof (${resolvedName})`
         : 'Existing Name Proof Document';
       const payload = await readFileAsUploadPayload(file, label);
       if (payload) {
@@ -295,6 +594,22 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
       setIsReadingProofFile(false);
     }
   };
+
+  const section3EffectiveType =
+    value.proofDocumentType === CUSTOM_DOCUMENT_OPTION
+      ? value.proofDocumentName.trim()
+      : value.proofDocumentType;
+  const section3Meta = getDocNumberMeta(section3EffectiveType);
+
+  const section3Options = [
+    ...DOCUMENTS_TO_CORRECT_OPTIONS.map((doc) => ({ value: doc, label: doc })),
+    { value: CUSTOM_DOCUMENT_OPTION, label: '+ Add Custom Document' }
+  ];
+
+  const allMultiSelectDocs = [
+    ...DOCUMENTS_TO_CORRECT_OPTIONS,
+    ...value.customDocumentsToCorrect
+  ];
 
   return (
     <div className="space-y-6">
@@ -403,31 +718,110 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
           required
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Document Name <span className="text-red-500 font-bold">*</span>
             </label>
-            <input
-              type="text"
-              value={value.proofDocumentName}
-              onChange={(e) => update('proofDocumentName', e.target.value)}
-              placeholder={getPlaceholder('e.g. 10th Marksheet, Passport, PAN Card, Voter ID')}
-              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            <WhiteSelect
+              variant="compact"
+              value={value.proofDocumentType}
+              onChange={handleSection3DocTypeChange}
+              options={section3Options}
+              placeholder="Select document..."
+              aria-label="Document Name"
             />
+            {value.proofDocumentType === CUSTOM_DOCUMENT_OPTION && (
+              <input
+                type="text"
+                value={value.proofDocumentName}
+                onChange={(e) => update('proofDocumentName', e.target.value)}
+                placeholder="Enter custom document name"
+                className="mt-2 w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              ID / Document Type and Number <span className="text-red-500 font-bold">*</span>
-            </label>
-            <input
-              type="text"
-              value={value.existingIdTypeAndNumber}
-              onChange={(e) => update('existingIdTypeAndNumber', e.target.value)}
-              placeholder={getPlaceholder('e.g. Roll No. 1234567 / Passport No. Z1234567')}
-              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
+            {section3EffectiveType === 'Aadhaar Card' ? (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Aadhaar Number (Last 4 Digits) <span className="text-red-500 font-bold">*</span>
+                </label>
+                <MaskedAadhaarLast4Input
+                  value={value.existingIdTypeAndNumber}
+                  onValueChange={(last4) => update('existingIdTypeAndNumber', last4)}
+                  accentColor="blue"
+                  ariaLabel="Last 4 digits of existing Aadhaar card"
+                />
+              </div>
+            ) : section3EffectiveType === 'PAN Card' ? (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  PAN Card Number <span className="text-red-500 font-bold">*</span>
+                </label>
+                <SmartPanInput
+                  value={value.existingIdTypeAndNumber}
+                  onValueChange={(formatted) => update('existingIdTypeAndNumber', formatted)}
+                  placeholder={getPlaceholder('ABCDE1234F')}
+                  ariaLabel="Existing PAN Card Number"
+                />
+              </div>
+            ) : isCardDoc(section3EffectiveType) ? (
+              <div className="grid grid-cols-[1fr_96px] gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {section3EffectiveType} Number <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={value.existingIdTypeAndNumber}
+                    onChange={(e) =>
+                      update('existingIdTypeAndNumber', formatCardNumberDisplay(e.target.value))
+                    }
+                    placeholder="1234 5678 9012 3456"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Expiry <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={5}
+                    value={value.existingCardExpiry}
+                    onChange={(e) =>
+                      update('existingCardExpiry', formatCardExpiryInput(e.target.value))
+                    }
+                    placeholder="MM/YY"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-mono text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {section3Meta.label} <span className="text-red-500 font-bold">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={value.existingIdTypeAndNumber}
+                  onChange={(e) =>
+                    update(
+                      'existingIdTypeAndNumber',
+                      section3Meta.uppercase ? e.target.value.toUpperCase() : e.target.value
+                    )
+                  }
+                  placeholder={getPlaceholder(section3Meta.placeholder)}
+                  className={`w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                    section3Meta.uppercase ? 'font-mono uppercase' : ''
+                  }`}
+                />
+              </div>
+            )}
           </div>
         </div>
 
@@ -519,14 +913,14 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
                   )}
                 </span>
                 <span className="block text-[11px] text-slate-500 mt-0.5">
-                  Attach photo or PDF copy (Max 1.8 MB — forwarded securely with your form)
+                  Attach photo, video, or PDF copy (Max 1.8 MB — forwarded securely with your form)
                 </span>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <InAppMediaUploadButton
                   title="Upload Proof Document"
-                  helperText="Use camera or pick any file format (image, PDF, DOC, etc.)"
+                  helperText="Choose Camera, Photos / Videos, or Files."
                   disabled={isReadingProofFile}
                   onFileSelected={handleProofFileObject}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer ${
@@ -573,8 +967,8 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         </div>
       </div>
 
-      {/* 4. Wrong / Defective Name & Documents to Correct */}
-      <div className={`${TOPIC_DIVIDER_CLASS} space-y-4`}>
+      {/* 4. Wrong / Defective Name Details (Standalone Section) */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
           number={4}
           title="Wrong / Defective Name Details"
@@ -622,68 +1016,251 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
             />
           </div>
         </div>
+      </div>
 
-        <div className={`${SUBQUESTION_DIVIDER_CLASS} pt-3 space-y-2.5`}>
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <label className="block text-xs font-bold text-slate-800">
-              Document(s) to Correct <span className="text-slate-400 font-normal">(Select all that apply)</span>
-            </label>
-            {value.documentsToCorrect.length > 0 && (
-              <span className="text-[11px] font-bold text-blue-700">
-                {value.documentsToCorrect.length} selected
-              </span>
-            )}
-          </div>
+      {/* 5. Document(s) to Correct (Separate Section with Multi-Select Dropdown + Per-Document Details) */}
+      <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
+        <TopicHeader
+          number={5}
+          title="Document(s) to Correct"
+          question="Select all documents where the wrong name needs to be corrected and enter each document's details."
+        />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {[...DOCUMENTS_TO_CORRECT_OPTIONS, ...value.customDocumentsToCorrect].map((docName) => {
-              const isSelected = value.documentsToCorrect.includes(docName);
+        {/* Multi-Select Dropdown */}
+        <div ref={multiSelectRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setIsMultiSelectOpen((prev) => !prev)}
+            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
+            aria-expanded={isMultiSelectOpen}
+            aria-haspopup="listbox"
+          >
+            <span className={value.documentsToCorrect.length > 0 ? 'text-slate-900 font-semibold truncate' : 'text-slate-500 truncate'}>
+              {value.documentsToCorrect.length === 0
+                ? 'Select document(s) to correct...'
+                : `${value.documentsToCorrect.length} selected: ${value.documentsToCorrect.join(', ')}`}
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                isMultiSelectOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {isMultiSelectOpen && (
+            <div
+              role="listbox"
+              aria-multiselectable="true"
+              className="absolute z-40 mt-1.5 w-full bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-fadeIn"
+            >
+              <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                {allMultiSelectDocs.map((docName) => {
+                  const isSelected = value.documentsToCorrect.includes(docName);
+                  return (
+                    <button
+                      key={docName}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => toggleDocumentToCorrect(docName)}
+                      className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-blue-50 text-blue-900 font-bold'
+                          : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </span>
+                        <span className="truncate">{docName}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Add Custom Document inside Dropdown */}
+              <div className="p-2.5 bg-slate-50 border-t border-slate-200 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={customDocInput}
+                  onChange={(e) => setCustomDocInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomDocument();
+                    }
+                  }}
+                  placeholder="Add other document name..."
+                  className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomDocument}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Dedicated Per-Document Detail Cards */}
+        {value.documentsToCorrect.length > 0 && (
+          <div className="space-y-3 pt-1">
+            {value.documentsToCorrect.map((docName) => {
+              const entry = value.documentCorrectionDetails?.[docName] || {
+                number: '',
+                expiry: '',
+                extra: ''
+              };
+              const meta = getDocNumberMeta(docName);
+
               return (
-                <label key={docName} className={optionCardClass(isSelected, '', true)}>
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => toggleDocumentToCorrect(docName)}
-                    className="sr-only"
-                  />
-                  <CircleIndicator checked={isSelected} />
-                  <span>{docName}</span>
-                </label>
+                <div
+                  key={docName}
+                  className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 animate-fadeIn"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-extrabold text-slate-900">
+                      {docName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleDocumentToCorrect(docName)}
+                      aria-label={`Remove ${docName}`}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {docName === 'Aadhaar Card' ? (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {meta.label} <span className="text-red-500 font-bold">*</span>
+                      </label>
+                      <MaskedAadhaarLast4Input
+                        value={entry.number}
+                        onValueChange={(last4) =>
+                          updateDocumentEntry(docName, { number: last4 })
+                        }
+                        accentColor="blue"
+                        ariaLabel={`Last 4 digits of ${docName}`}
+                      />
+                    </div>
+                  ) : docName === 'PAN Card' ? (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {meta.label} <span className="text-red-500 font-bold">*</span>
+                      </label>
+                      <SmartPanInput
+                        value={entry.number}
+                        onValueChange={(formatted) =>
+                          updateDocumentEntry(docName, { number: formatted })
+                        }
+                        placeholder={getPlaceholder('ABCDE1234F')}
+                        ariaLabel={`${docName} number`}
+                      />
+                    </div>
+                  ) : isCardDoc(docName) ? (
+                    <div className="grid grid-cols-[1fr_104px] gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          {docName} Number <span className="text-red-500 font-bold">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={entry.number}
+                          onChange={(e) =>
+                            updateDocumentEntry(docName, {
+                              number: formatCardNumberDisplay(e.target.value)
+                            })
+                          }
+                          placeholder="1234 5678 9012 3456"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Expiry <span className="text-red-500 font-bold">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={entry.expiry || ''}
+                          onChange={(e) =>
+                            updateDocumentEntry(docName, {
+                              expiry: formatCardExpiryInput(e.target.value)
+                            })
+                          }
+                          placeholder="MM/YY"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-mono text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={meta.extraLabel ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : ''}>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          {meta.label} <span className="text-red-500 font-bold">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={entry.number}
+                          onChange={(e) =>
+                            updateDocumentEntry(docName, {
+                              number: meta.uppercase
+                                ? e.target.value.toUpperCase()
+                                : e.target.value
+                            })
+                          }
+                          placeholder={getPlaceholder(meta.placeholder)}
+                          className={`w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                            meta.uppercase ? 'font-mono uppercase' : ''
+                          }`}
+                        />
+                      </div>
+                      {meta.extraLabel && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            {meta.extraLabel}
+                          </label>
+                          <input
+                            type="text"
+                            value={entry.extra || ''}
+                            onChange={(e) =>
+                              updateDocumentEntry(docName, { extra: e.target.value })
+                            }
+                            placeholder={getPlaceholder(meta.extraPlaceholder || '')}
+                            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
-
-          {/* Add Custom Document Input */}
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="text"
-              value={customDocInput}
-              onChange={(e) => setCustomDocInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddCustomDocument();
-                }
-              }}
-              placeholder="Add other document name (e.g. Service Book)"
-              className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
-            <button
-              type="button"
-              onClick={handleAddCustomDocument}
-              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add</span>
-            </button>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* 5. Purpose of Affidavit */}
+      {/* 6. Purpose of Affidavit */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={5}
+          number={6}
           title="Purpose of Affidavit"
           question="For what purpose or authority will this name change affidavit be used?"
           required
@@ -725,10 +1302,10 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         )}
       </div>
 
-      {/* 6. Newspaper or Official Notice (Placed ABOVE the 4 mandatory checkboxes) */}
+      {/* 7. Newspaper or Official Notice */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <TopicHeader
-          number={6}
+          number={7}
           title="Newspaper or Official Notice"
           question="Will you publish this name change in a newspaper or official government notice if required?"
           required
@@ -755,7 +1332,7 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
 
         {value.newspaperNoticeChoice ===
           'Yes, I will publish it in a newspaper or official notice if required.' && (
-          <div className={`${SUBQUESTION_DIVIDER_CLASS} pt-3 animate-fadeIn`}>
+          <div className={`${SUBQUESTION_DIVIDER_CLASS} animate-fadeIn`}>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Newspaper/Notice Detail{' '}
               <span className="text-slate-400 font-normal">(Optional)</span>
@@ -771,7 +1348,7 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         )}
       </div>
 
-      {/* 6. 4 Direct-Text Declaration Checkboxes */}
+      {/* 4 Direct-Text Declaration Checkboxes */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-2.5`}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
@@ -831,10 +1408,10 @@ export const NameChangeAffidavitPage4: React.FC<NameChangeAffidavitPage4Props> =
         </div>
       </div>
 
-      {/* 7. Verification Place (Placed BELOW the 4 checkboxes) */}
+      {/* 8. Verification Place */}
       <div className={`${TOPIC_DIVIDER_CLASS} space-y-3`}>
         <TopicHeader
-          number={7}
+          number={8}
           title="Verification Place"
           question="In which city or place is the affidavit being verified or executed?"
           required

@@ -73,6 +73,179 @@ interface AddressFieldGroupProps {
   className?: string;
 }
 
+const ALL_STATES_AND_UTS = [...INDIAN_28_STATES, ...INDIAN_8_UTS];
+
+// Cache exact 7-field breakdown keyed by `${variant}|${fullAddressString}` so
+// navigating Next -> Previous always restores every individual field verbatim
+// across ALL forms, even when a parent only stores the composite string.
+const addressDetailsCache = new Map<string, AddressData>();
+
+function hasAnyAddressValue(d?: Partial<AddressData> | null): boolean {
+  if (!d) return false;
+  return Boolean(
+    d.pincode?.trim() ||
+      d.city?.trim() ||
+      d.areaOrSociety?.trim() ||
+      d.landmark?.trim() ||
+      d.flatBuilding?.trim() ||
+      d.areaStreet?.trim()
+  );
+}
+
+function parseCompositeAddress(
+  raw: string,
+  variant: 'standard' | 'property',
+  fallbackState: string
+): AddressData {
+  const empty: AddressData = {
+    country: 'India',
+    state: fallbackState || 'Uttar Pradesh',
+    pincode: '',
+    city: '',
+    areaOrSociety: '',
+    landmark: '',
+    flatBuilding: '',
+    areaStreet: '',
+    fullAddressString: raw || ''
+  };
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return empty;
+
+  // Check exact cache first
+  const cached = addressDetailsCache.get(`${variant}|${trimmed}`);
+  if (cached && hasAnyAddressValue(cached)) {
+    return { ...cached };
+  }
+
+  // Fallback parser matching our exact output format:
+  // property: [flatBuilding, streetRoad, areaOrSociety, city, state, PIN: XXXXXX]
+  // standard: [flatBuilding, streetRoad, areaOrSociety, Near landmark, city, state, PIN: XXXXXX]
+  const segments = trimmed.split(/\s*,\s*/).filter(Boolean);
+  if (segments.length <= 1) {
+    return { ...empty, flatBuilding: trimmed };
+  }
+
+  let pincode = '';
+  let state = fallbackState || 'Uttar Pradesh';
+  let city = '';
+  let landmark = '';
+
+  const tail = [...segments];
+
+  // Trailing PIN
+  const pinMatch = tail[tail.length - 1]?.match(/^PIN:\s*(\d{1,6})$/i);
+  if (pinMatch) {
+    pincode = pinMatch[1];
+    tail.pop();
+  }
+
+  // Trailing State / UT
+  if (tail.length > 0) {
+    const candidateState = tail[tail.length - 1];
+    const matchedState = ALL_STATES_AND_UTS.find(
+      (s) => s.toLowerCase() === candidateState.toLowerCase()
+    );
+    if (matchedState) {
+      state = matchedState;
+      tail.pop();
+    }
+  }
+
+  // Trailing City
+  if (tail.length > 0 && (pincode || ALL_STATES_AND_UTS.some((s) => s.toLowerCase() === state.toLowerCase()))) {
+    city = tail.pop() || '';
+  }
+
+  // Landmark for standard variant (`Near ...`)
+  if (variant === 'standard' && tail.length > 0) {
+    const lastPart = tail[tail.length - 1];
+    if (/^Near\s+/i.test(lastPart)) {
+      landmark = lastPart.replace(/^Near\s+/i, '').trim();
+      tail.pop();
+    }
+  }
+
+  let flatBuilding = '';
+  let areaStreet = '';
+  let areaOrSociety = '';
+
+  if (tail.length >= 3) {
+    areaOrSociety = tail.pop() || '';
+    areaStreet = tail.pop() || '';
+    flatBuilding = tail.join(', ');
+  } else if (tail.length === 2) {
+    flatBuilding = tail[0];
+    areaStreet = tail[1];
+  } else if (tail.length === 1) {
+    flatBuilding = tail[0];
+  }
+
+  return {
+    country: 'India',
+    state,
+    pincode,
+    city,
+    areaOrSociety,
+    landmark,
+    flatBuilding,
+    areaStreet,
+    fullAddressString: trimmed
+  };
+}
+
+function resolveInitialAddress(
+  value: string,
+  externalDetails: AddressData | null | undefined,
+  variant: 'standard' | 'property',
+  defaultState: string
+): AddressData {
+  if (externalDetails && hasAnyAddressValue(externalDetails)) {
+    return {
+      country: externalDetails.country || 'India',
+      state: externalDetails.state || defaultState || 'Uttar Pradesh',
+      pincode: externalDetails.pincode || '',
+      city: externalDetails.city || '',
+      areaOrSociety: externalDetails.areaOrSociety || '',
+      landmark: externalDetails.landmark || '',
+      flatBuilding: externalDetails.flatBuilding || '',
+      areaStreet: externalDetails.areaStreet || '',
+      fullAddressString: externalDetails.fullAddressString || value || ''
+    };
+  }
+  return parseCompositeAddress(value, variant, defaultState);
+}
+
+function isSameFields(
+  a: {
+    state: string;
+    pincode: string;
+    city: string;
+    areaOrSociety: string;
+    landmark: string;
+    flatBuilding: string;
+    areaStreet: string;
+  },
+  b: {
+    state: string;
+    pincode: string;
+    city: string;
+    areaOrSociety: string;
+    landmark: string;
+    flatBuilding: string;
+    areaStreet: string;
+  }
+): boolean {
+  return (
+    a.state === b.state &&
+    a.pincode === b.pincode &&
+    a.city === b.city &&
+    a.areaOrSociety === b.areaOrSociety &&
+    a.landmark === b.landmark &&
+    a.flatBuilding === b.flatBuilding &&
+    a.areaStreet === b.areaStreet
+  );
+}
+
 export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
   label = 'Complete Address',
   variant = 'standard',
@@ -85,39 +258,83 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
   className = ''
 }) => {
   const { getPlaceholder } = useExampleDetails();
-  const [state, setState] = useState<string>(defaultState || 'Uttar Pradesh');
-  const [pincode, setPincode] = useState<string>('');
-  const [city, setCity] = useState<string>('');
-  const [areaOrSociety, setAreaOrSociety] = useState<string>('');
-  const [landmark, setLandmark] = useState<string>('');
-  const [flatBuilding, setFlatBuilding] = useState<string>('');
-  const [streetRoad, setStreetRoad] = useState<string>('');
+  const initialDataRef = useRef<AddressData | null>(null);
+  if (initialDataRef.current === null) {
+    initialDataRef.current = resolveInitialAddress(value, externalDetails, variant, defaultState);
+  }
+
+  const [state, setState] = useState<string>(initialDataRef.current.state || defaultState || 'Uttar Pradesh');
+  const [pincode, setPincode] = useState<string>(initialDataRef.current.pincode);
+  const [city, setCity] = useState<string>(initialDataRef.current.city);
+  const [areaOrSociety, setAreaOrSociety] = useState<string>(initialDataRef.current.areaOrSociety);
+  const [landmark, setLandmark] = useState<string>(initialDataRef.current.landmark);
+  const [flatBuilding, setFlatBuilding] = useState<string>(initialDataRef.current.flatBuilding);
+  const [streetRoad, setStreetRoad] = useState<string>(initialDataRef.current.areaStreet);
   const [isLookingUpPin, setIsLookingUpPin] = useState<boolean>(false);
 
   const onChangeRef = useRef(onChangeAddress);
   onChangeRef.current = onChangeAddress;
-  const latestPinRef = useRef<string>('');
-  const initializedFromValueRef = useRef<boolean>(false);
+  const latestPinRef = useRef<string>(initialDataRef.current.pincode);
+  const lastEmittedRef = useRef<string>(initialDataRef.current.fullAddressString || value || '');
+  const hasMountedEmitRef = useRef<boolean>(false);
 
-  // Sync all 7 fields when externalDetails is provided (e.g. "Same residential address of use")
+  // Keep local state synced when externalDetails explicitly changes (e.g. "Same residential address")
   useEffect(() => {
     if (!externalDetails) return;
-    setState(externalDetails.state || defaultState || 'Uttar Pradesh');
-    setPincode(externalDetails.pincode || '');
-    setCity(externalDetails.city || '');
-    setAreaOrSociety(externalDetails.areaOrSociety || '');
-    setLandmark(externalDetails.landmark || '');
-    setFlatBuilding(externalDetails.flatBuilding || '');
-    setStreetRoad(externalDetails.areaStreet || '');
-  }, [externalDetails, defaultState]);
+    const next = {
+      state: externalDetails.state || defaultState || 'Uttar Pradesh',
+      pincode: externalDetails.pincode || '',
+      city: externalDetails.city || '',
+      areaOrSociety: externalDetails.areaOrSociety || '',
+      landmark: externalDetails.landmark || '',
+      flatBuilding: externalDetails.flatBuilding || '',
+      areaStreet: externalDetails.areaStreet || ''
+    };
+    const current = {
+      state,
+      pincode,
+      city,
+      areaOrSociety,
+      landmark,
+      flatBuilding,
+      areaStreet: streetRoad
+    };
+    if (isSameFields(current, next)) return;
+    // Ignore empty externalDetails reset when we already hydrated a real composite value
+    if (!hasAnyAddressValue(next) && hasAnyAddressValue(current)) return;
+    setState(next.state);
+    setPincode(next.pincode);
+    setCity(next.city);
+    setAreaOrSociety(next.areaOrSociety);
+    setLandmark(next.landmark);
+    setFlatBuilding(next.flatBuilding);
+    setStreetRoad(next.areaStreet);
+  }, [externalDetails, defaultState]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Hydrate initial composite value only once if non-empty
+  // If parent populates `value` asynchronously after mount (and differs from what we last emitted), hydrate it safely
   useEffect(() => {
-    if (!initializedFromValueRef.current && value && !flatBuilding && !streetRoad && !city && !pincode) {
-      initializedFromValueRef.current = true;
-      setFlatBuilding(value);
-    }
-  }, [value]);
+    const trimmed = (value || '').trim();
+    if (!trimmed) return;
+    if (trimmed === lastEmittedRef.current.trim()) return;
+    const hasLocal =
+      pincode.trim().length > 0 ||
+      city.trim().length > 0 ||
+      areaOrSociety.trim().length > 0 ||
+      landmark.trim().length > 0 ||
+      flatBuilding.trim().length > 0 ||
+      streetRoad.trim().length > 0;
+    if (hasLocal) return;
+
+    const parsed = parseCompositeAddress(trimmed, variant, defaultState);
+    setState(parsed.state || defaultState || 'Uttar Pradesh');
+    setPincode(parsed.pincode);
+    setCity(parsed.city);
+    setAreaOrSociety(parsed.areaOrSociety);
+    setLandmark(parsed.landmark);
+    setFlatBuilding(parsed.flatBuilding);
+    setStreetRoad(parsed.areaStreet);
+    lastEmittedRef.current = trimmed;
+  }, [value, variant, defaultState, pincode, city, areaOrSociety, landmark, flatBuilding, streetRoad]);
 
   const handlePincodeChange = async (rawPin: string) => {
     const cleanPin = rawPin.replace(/\D/g, '').slice(0, 6);
@@ -160,7 +377,14 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
       flatBuilding.trim().length > 0 ||
       streetRoad.trim().length > 0;
 
+    if (!hasMountedEmitRef.current) {
+      hasMountedEmitRef.current = true;
+      // Avoid overwriting parent state with empty values on mount if parent already has data
+      if (!hasMeaningfulInput) return;
+    }
+
     if (!hasMeaningfulInput) {
+      lastEmittedRef.current = '';
       onChangeRef.current('', {
         country: 'India',
         state,
@@ -196,7 +420,7 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
           ];
 
     const fullStr = parts.filter(Boolean).join(', ');
-    onChangeRef.current(fullStr, {
+    const payload: AddressData = {
       country: 'India',
       state,
       pincode,
@@ -206,7 +430,12 @@ export const AddressFieldGroup: React.FC<AddressFieldGroupProps> = ({
       flatBuilding,
       areaStreet: streetRoad,
       fullAddressString: fullStr
-    });
+    };
+
+    // Save exact 7 fields in session cache for perfect restoration across remounts
+    addressDetailsCache.set(`${variant}|${fullStr}`, { ...payload });
+    lastEmittedRef.current = fullStr;
+    onChangeRef.current(fullStr, payload);
   }, [variant, state, pincode, city, areaOrSociety, landmark, flatBuilding, streetRoad]);
 
   return (

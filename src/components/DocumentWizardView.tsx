@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -175,6 +175,10 @@ import {
   validateNameChangePage4,
   formatAdoptedFullName,
   formatWrongFullName,
+  formatDocumentEntryValue,
+  formatDocumentsToCorrectSummary,
+  hasNameChangeAadhaarDigits,
+  CUSTOM_DOCUMENT_OPTION,
   NAME_CHANGE_DECLARATION_POINTS
 } from './NameChangeAffidavitPage4';
 import { FieldAudioSpeakerButton } from './FieldAudioSpeakerButton';
@@ -677,10 +681,13 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [verificationStateTouched, setVerificationStateTouched] = useState(false);
   const [verificationCityTouched, setVerificationCityTouched] = useState(false);
 
-  // Reset manual Verification Place touched flags when switching document type
+  const hasAutoPlayedPresentNameRef = useRef(false);
+
+  // Reset manual Verification Place touched flags and one-time audio flag when switching document type
   useEffect(() => {
     setVerificationStateTouched(false);
     setVerificationCityTouched(false);
+    hasAutoPlayedPresentNameRef.current = false;
   }, [selectedDocTitle]);
 
   // Auto-sync Verification Place State & City from Permanent Registered Address until manually edited
@@ -2899,8 +2906,26 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     : nameChangeDetails.reasonForChange,
                   false
                 ),
-                fieldEntry('Proof Document Name', nameChangeDetails.proofDocumentName, false),
-                fieldEntry('ID / Document Type and Number', nameChangeDetails.existingIdTypeAndNumber, false),
+                fieldEntry(
+                  'Proof Document Name',
+                  nameChangeDetails.proofDocumentType === CUSTOM_DOCUMENT_OPTION
+                    ? nameChangeDetails.proofDocumentName
+                    : nameChangeDetails.proofDocumentType || nameChangeDetails.proofDocumentName,
+                  false
+                ),
+                fieldEntry(
+                  'ID / Document Type and Number',
+                  formatDocumentEntryValue(
+                    nameChangeDetails.proofDocumentType === CUSTOM_DOCUMENT_OPTION
+                      ? nameChangeDetails.proofDocumentName
+                      : nameChangeDetails.proofDocumentType || nameChangeDetails.proofDocumentName,
+                    {
+                      number: nameChangeDetails.existingIdTypeAndNumber,
+                      expiry: nameChangeDetails.existingCardExpiry
+                    }
+                  ) || nameChangeDetails.existingIdTypeAndNumber,
+                  false
+                ),
                 checkboxEntry(
                   'Supporting Proof — Document Details Selected',
                   nameChangeDetails.showProofDetails,
@@ -2935,7 +2960,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 fieldEntry('Wrong / Defective Full Name', formatWrongFullName(nameChangeDetails), false),
                 fieldEntry(
                   'Document(s) to Correct',
-                  nameChangeDetails.documentsToCorrect.join(', '),
+                  formatDocumentsToCorrectSummary(nameChangeDetails),
                   true
                 ),
                 fieldEntry(
@@ -3812,6 +3837,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
             fieldEntry(
               'Aadhaar Having Status',
               (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
+                (isNameChangeForm && hasNameChangeAadhaarDigits(nameChangeDetails)) ||
                 (isLossOfDocumentForm &&
                   lossOfDocumentDetails.documents.some(
                     (d) =>
@@ -3857,6 +3883,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         clientEmail: firstPartyEmail || '',
         aadhaarHavingStatus:
           (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
+          (isNameChangeForm && hasNameChangeAadhaarDigits(nameChangeDetails)) ||
           (isLossOfDocumentForm &&
             lossOfDocumentDetails.documents.some(
               (d) =>
@@ -4465,7 +4492,12 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                       <span className="text-red-500 font-bold">*</span>
                     </label>
                     {isNameChangeForm && (
-                      <FieldAudioSpeakerButton autoPlay={currentPage === 2 && isNameChangeForm} />
+                      <FieldAudioSpeakerButton
+                        autoPlay={currentPage === 2 && isNameChangeForm && !hasAutoPlayedPresentNameRef.current}
+                        onAutoPlayHandled={() => {
+                          hasAutoPlayedPresentNameRef.current = true;
+                        }}
+                      />
                     )}
                   </div>
                   <input

@@ -10,13 +10,18 @@ export const NAME_CHANGE_PRESENT_NAME_AUDIO = {
 interface FieldAudioSpeakerButtonProps {
   autoPlay?: boolean;
   label?: string;
+  onAutoPlayHandled?: () => void;
 }
 
 export const FieldAudioSpeakerButton: React.FC<FieldAudioSpeakerButtonProps> = ({
   autoPlay = false,
-  label = 'Play guidance for Present Name / Full Legal Name'
+  label = 'Play guidance for Present Name / Full Legal Name',
+  onAutoPlayHandled
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const onAutoPlayHandledRef = useRef(onAutoPlayHandled);
+  onAutoPlayHandledRef.current = onAutoPlayHandled;
+  const hasAutoTriggeredRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
   const stopAudio = useCallback(() => {
@@ -60,7 +65,9 @@ export const FieldAudioSpeakerButton: React.FC<FieldAudioSpeakerButtonProps> = (
   }, []);
 
   useEffect(() => {
-    if (autoPlay) {
+    if (autoPlay && !hasAutoTriggeredRef.current) {
+      hasAutoTriggeredRef.current = true;
+      onAutoPlayHandledRef.current?.();
       playAudio();
     }
     const handleGlobalStop = () => stopAudio();
@@ -72,6 +79,7 @@ export const FieldAudioSpeakerButton: React.FC<FieldAudioSpeakerButtonProps> = (
   }, [autoPlay, playAudio, stopAudio]);
 
   const handleToggle = () => {
+    onAutoPlayHandledRef.current?.();
     if (isPlaying) {
       stopAudio();
     } else {
