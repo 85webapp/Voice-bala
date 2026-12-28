@@ -56,10 +56,10 @@ import {
   buildConsentProof
 } from '../services/encryptionService';
 import {
-  buildPhotoAnnexureLog,
-  buildHindiAnnexureDeclaration,
-  ANNEXURE_EXTRA_CHECKBOXES
-} from './UsedElectronicsPhotoAnnexure';
+  cleanAadhaar4,
+  validateOptionalWitnessAadhaar,
+  buildLabeledAadhaarFields
+} from '../utils/aadhaarSummary';
 import { showToast } from '../services/toastService';
 import { AnimatedConfirmationBadge } from './AnimatedConfirmationBadge';
 import { OrderSubmissionCelebrationOverlay } from './OrderSubmissionCelebrationOverlay';
@@ -181,7 +181,6 @@ import {
   formatWrongFullName,
   formatDocumentEntryValue,
   formatDocumentsToCorrectSummary,
-  hasNameChangeAadhaarDigits,
   CUSTOM_DOCUMENT_OPTION,
   NAME_CHANGE_DECLARATION_POINTS
 } from './NameChangeAffidavitPage4';
@@ -636,6 +635,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
     DEFAULT_NAME_CHANGE_DETAILS
   );
   const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState('');
+  const [selfSignSecondPartyAadhaarLast4, setSelfSignSecondPartyAadhaarLast4] = useState('');
   const [addressProofDetails, setAddressProofDetails] = useState<AddressProofDetails>(
     DEFAULT_ADDRESS_PROOF_DETAILS
   );
@@ -907,6 +907,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [w1Above18, setW1Above18] = useState(false);
   const [w1Address, setW1Address] = useState('');
   const [w1Mobile, setW1Mobile] = useState('');
+  const [w1AadhaarLast4, setW1AadhaarLast4] = useState('');
 
   // Witness 2
   const [w2Name, setW2Name] = useState('');
@@ -916,6 +917,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const [w2Above18, setW2Above18] = useState(false);
   const [w2Address, setW2Address] = useState('');
   const [w2Mobile, setW2Mobile] = useState('');
+  const [w2AadhaarLast4, setW2AadhaarLast4] = useState('');
 
   // Plan selection & optional witness state
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
@@ -1014,6 +1016,43 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
   const shouldCollectWitnesses =
     (pricing.rule.witnessOptionEnabled && withWitnessSign) ||
     (isProprietorshipForm && proprietorshipHasWitness === 'Yes');
+
+  const resolvedFirstPartyAadhaarName =
+    (firstPartyEntityType === 'Company'
+      ? firstPartySignatory || firstPartyName
+      : firstPartyName || firstPartySignatory) || '';
+  const resolvedSecondPartyAadhaarName =
+    (secondPartyEntityType === 'Company'
+      ? secondPartySignatory || secondPartyName
+      : secondPartyName || secondPartySignatory) || '';
+
+  const midFormFirstPartyAadhaarLast4 = useMemo(() => {
+    if (isNameChangeForm) {
+      if (nameChangeDetails.proofDocumentType === 'Aadhaar Card') {
+        const direct = cleanAadhaar4(nameChangeDetails.existingIdTypeAndNumber);
+        if (direct.length === 4) return direct;
+      }
+      if (nameChangeDetails.documentsToCorrect.includes('Aadhaar Card')) {
+        const corr = cleanAadhaar4(
+          nameChangeDetails.documentCorrectionDetails?.['Aadhaar Card']?.number || ''
+        );
+        if (corr.length === 4) return corr;
+      }
+    }
+    if (isLossOfDocumentForm) {
+      const matched = lossOfDocumentDetails.documents.find(
+        (d) => d.documentType === 'Aadhaar Card' && cleanAadhaar4(d.documentNumber).length === 4
+      );
+      if (matched) return cleanAadhaar4(matched.documentNumber);
+    }
+    return '';
+  }, [isNameChangeForm, isLossOfDocumentForm, nameChangeDetails, lossOfDocumentDetails]);
+
+  useEffect(() => {
+    if (midFormFirstPartyAadhaarLast4.length === 4 && cleanAadhaar4(selfSignAadhaarLast4).length === 0) {
+      setSelfSignAadhaarLast4(midFormFirstPartyAadhaarLast4);
+    }
+  }, [midFormFirstPartyAadhaarLast4, selfSignAadhaarLast4]);
 
   // Handle Page navigation with validation
   const validatePage = (pageNumber: number): boolean => {
@@ -1497,11 +1536,42 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         showToast('Please confirm that Witness 2 is above 18+.', 'warning');
         return;
       }
+      if (selectedPlan === 'self_sign') {
+        const w1AadhaarErr = validateOptionalWitnessAadhaar(
+          w1AadhaarLast4,
+          w1Name.trim() ? `Witness 1 (${w1Name.trim()})` : 'Witness 1'
+        );
+        if (w1AadhaarErr) {
+          showToast(w1AadhaarErr, 'warning');
+          return;
+        }
+        const w2AadhaarErr = validateOptionalWitnessAadhaar(
+          w2AadhaarLast4,
+          w2Name.trim() ? `Witness 2 (${w2Name.trim()})` : 'Witness 2'
+        );
+        if (w2AadhaarErr) {
+          showToast(w2AadhaarErr, 'warning');
+          return;
+        }
+      }
     }
 
-    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
-      showToast('Please enter the last 4 digits of your Aadhaar card for Draft + Stamp Only (Self-Sign).', 'warning');
-      return;
+    if (selectedPlan === 'self_sign') {
+      const effectiveFirst4 = cleanAadhaar4(selfSignAadhaarLast4) || midFormFirstPartyAadhaarLast4;
+      if (effectiveFirst4.length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of First Party${resolvedFirstPartyAadhaarName ? ` (${resolvedFirstPartyAadhaarName})` : ''} Aadhaar card for Draft + Stamp Only (Self-Sign).`,
+          'warning'
+        );
+        return;
+      }
+      if (!isUnilateral && cleanAadhaar4(selfSignSecondPartyAadhaarLast4).length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of Second Party${resolvedSecondPartyAadhaarName ? ` (${resolvedSecondPartyAadhaarName})` : ''} Aadhaar card for Draft + Stamp Only (Self-Sign).`,
+          'warning'
+        );
+        return;
+      }
     }
 
     if (selectedPlan === 'online_plus_physical') {
@@ -2891,49 +2961,7 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     usedElectronicsDetails.confirmPlatformNeutrality,
                     false,
                     `Agreed & Confirmed: ${USED_ELECTRONICS_DECLARATION_CHECKBOXES.platformNeutrality}`
-                  ),
-                  fieldEntry(
-                    'Device Photo Annexure Requested',
-                    usedElectronicsDetails.photoAnnexure.wantsPhotoAnnexure === 'yes'
-                      ? 'Yes'
-                      : 'No',
-                    false
-                  ),
-                  ...(usedElectronicsDetails.photoAnnexure.wantsPhotoAnnexure === 'yes' &&
-                  usedElectronicsDetails.photoAnnexure.photos.length > 0
-                    ? [
-                        fieldEntry(
-                          'Annexure Photos Count',
-                          String(usedElectronicsDetails.photoAnnexure.photos.length),
-                          false
-                        ),
-                        ...usedElectronicsDetails.photoAnnexure.photos.map((p, idx) =>
-                          fieldEntry(
-                            `Annexure Photo ${idx + 1} (${p.slotLabel})`,
-                            `Ref: ${p.publicId} | ${p.mimeType} | ${Math.max(1, Math.round(p.sizeBytes / 1024))} KB | SHA-256: ${p.sha256 || 'N/A'}`,
-                            true
-                          )
-                        ),
-                        checkboxEntry(
-                          'Annexure Hindi Declaration Confirmation',
-                          usedElectronicsDetails.photoAnnexure.confirmExactDeclaration,
-                          false,
-                          buildHindiAnnexureDeclaration(firstPartyName || firstPartySignatory || 'Applicant')
-                        ),
-                        checkboxEntry(
-                          'Annexure Genuine Session Confirmation',
-                          usedElectronicsDetails.photoAnnexure.confirmGenuineCurrentSession,
-                          false,
-                          ANNEXURE_EXTRA_CHECKBOXES.genuineSession
-                        ),
-                        checkboxEntry(
-                          'Annexure Audit Metadata Consent',
-                          usedElectronicsDetails.photoAnnexure.confirmAuditMetadataLog,
-                          false,
-                          ANNEXURE_EXTRA_CHECKBOXES.auditConsent
-                        )
-                      ]
-                    : [])
+                  )
                 ];
               })()
             : isNameChangeForm
@@ -3844,29 +3872,30 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
-            fieldEntry(
-              'Aadhaar Having Status',
-              (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
-                (isNameChangeForm && hasNameChangeAadhaarDigits(nameChangeDetails)) ||
-                (isLossOfDocumentForm &&
-                  lossOfDocumentDetails.documents.some(
-                    (d) =>
-                      d.documentType === 'Aadhaar Card' &&
-                      d.documentNumber.replace(/\D/g, '').length === 4
-                  ))
-                ? 'Yes'
-                : 'No',
-              false
-            ),
-            ...(selectedPlan === 'self_sign'
-              ? [
-                  fieldEntry(
-                    'Masked Aadhaar (Last 4 Digits)',
-                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
-                    false
-                  )
-                ]
-              : []),
+            ...(() => {
+              const aadhaarSummary = buildLabeledAadhaarFields({
+                isSelfSign: selectedPlan === 'self_sign',
+                withWitnessSign: shouldCollectWitnesses,
+                isBilateral: !isUnilateral,
+                firstPartyName: resolvedFirstPartyAadhaarName,
+                firstPartyLast4: selfSignAadhaarLast4,
+                midFormFirstPartyLast4: midFormFirstPartyAadhaarLast4,
+                secondPartyName: resolvedSecondPartyAadhaarName,
+                secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+                witness1Name: w1Name,
+                witness1Last4: w1AadhaarLast4,
+                witness2Name: w2Name,
+                witness2Last4: w2AadhaarLast4
+              });
+              return [
+                fieldEntry(
+                  'Aadhaar Having Status',
+                  aadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
+                  false
+                ),
+                ...aadhaarSummary.fields
+              ];
+            })(),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   fieldEntry('Shipping Recipient Name', shippingRecipientName, false),
@@ -3878,6 +3907,21 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
           ]
         }
       ];
+
+      const finalAadhaarSummary = buildLabeledAadhaarFields({
+        isSelfSign: selectedPlan === 'self_sign',
+        withWitnessSign: shouldCollectWitnesses,
+        isBilateral: !isUnilateral,
+        firstPartyName: resolvedFirstPartyAadhaarName,
+        firstPartyLast4: selfSignAadhaarLast4,
+        midFormFirstPartyLast4: midFormFirstPartyAadhaarLast4,
+        secondPartyName: resolvedSecondPartyAadhaarName,
+        secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+        witness1Name: w1Name,
+        witness1Last4: w1AadhaarLast4,
+        witness2Name: w2Name,
+        witness2Last4: w2AadhaarLast4
+      });
 
       // 1. Gather clean canonical details for client-side encryption (zero redundant duplicates)
       const sensitiveData = {
@@ -3891,32 +3935,8 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
         clientName: firstPartyName || firstPartySignatory || 'Applicant',
         clientPhone: firstPartyMobile || '',
         clientEmail: firstPartyEmail || '',
-        aadhaarHavingStatus:
-          (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4) ||
-          (isNameChangeForm && hasNameChangeAadhaarDigits(nameChangeDetails)) ||
-          (isLossOfDocumentForm &&
-            lossOfDocumentDetails.documents.some(
-              (d) =>
-                d.documentType === 'Aadhaar Card' &&
-                d.documentNumber.replace(/\D/g, '').length === 4
-            ))
-            ? 'Yes'
-            : 'No',
+        aadhaarHavingStatus: finalAadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
         sections,
-        uploadedDocuments: [],
-        photoAnnexureLog: isUsedElectronicsForm
-          ? buildPhotoAnnexureLog({
-              state: usedElectronicsDetails.photoAnnexure,
-              orderId: newOrderId,
-              deviceCategory: getEffectiveGadgetName(usedElectronicsDetails),
-              partyName: firstPartyName || firstPartySignatory || 'Applicant',
-              serverMeta: {
-                serverTimestampUTC: cachedConfig.serverTimestampUTC,
-                serverTimestampIST: cachedConfig.serverTimestampIST,
-                ipAddress: cachedConfig.ipAddress
-              }
-            })
-          : null,
         isUnilateral,
         consentProof,
         timestamp: now.toISOString()
@@ -5106,7 +5126,6 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               <UsedElectronicsSalesPage4
                 value={usedElectronicsDetails}
                 onChange={setUsedElectronicsDetails}
-                partyName={firstPartyName || firstPartySignatory}
                 onHandoverCityManualEdit={() => setVerificationCityTouched(true)}
                 renderSignatorySection={(topicNumber) => (
                   <SignatoryAuthoritySection
@@ -5487,6 +5506,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         onMobileChange={setW1Mobile}
                         address={w1Address}
                         onAddressChange={setW1Address}
+                        showAadhaarLast4={selectedPlan === 'self_sign'}
+                        aadhaarLast4={w1AadhaarLast4}
+                        onAadhaarLast4Change={setW1AadhaarLast4}
                       />
                       <WitnessDetailsCard
                         witnessNumber={2}
@@ -5504,6 +5526,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                         onMobileChange={setW2Mobile}
                         address={w2Address}
                         onAddressChange={setW2Address}
+                        showAadhaarLast4={selectedPlan === 'self_sign'}
+                        aadhaarLast4={w2AadhaarLast4}
+                        onAadhaarLast4Change={setW2AadhaarLast4}
                       />
                     </div>
                   )}
@@ -5521,6 +5546,17 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
               onToggleWitnessSign={setWithWitnessSign}
               aadhaarLast4={selfSignAadhaarLast4}
               onAadhaarLast4Change={setSelfSignAadhaarLast4}
+              showSecondPartyAadhaar={!isUnilateral}
+              firstPartyLabelName={resolvedFirstPartyAadhaarName}
+              secondPartyLabelName={resolvedSecondPartyAadhaarName}
+              secondPartyAadhaarLast4={selfSignSecondPartyAadhaarLast4}
+              onSecondPartyAadhaarLast4Change={setSelfSignSecondPartyAadhaarLast4}
+              firstPartyAadhaarSourceHint={
+                midFormFirstPartyAadhaarLast4.length === 4 &&
+                cleanAadhaar4(selfSignAadhaarLast4) === midFormFirstPartyAadhaarLast4
+                  ? 'Auto-filled from the Aadhaar number you already entered in your form details.'
+                  : undefined
+              }
               witnessSection={
                 <div className="space-y-4">
                   <WitnessDetailsCard
@@ -5540,6 +5576,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     address={w1Address}
                     onAddressChange={setW1Address}
                     highlightOptionalWord={isUsedElectronicsForm}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w1AadhaarLast4}
+                    onAadhaarLast4Change={setW1AadhaarLast4}
                   />
 
                   <WitnessDetailsCard
@@ -5559,6 +5598,9 @@ export const DocumentWizardView: React.FC<DocumentWizardViewProps> = ({
                     address={w2Address}
                     onAddressChange={setW2Address}
                     highlightOptionalWord={isUsedElectronicsForm}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w2AadhaarLast4}
+                    onAadhaarLast4Change={setW2AadhaarLast4}
                   />
                 </div>
               }

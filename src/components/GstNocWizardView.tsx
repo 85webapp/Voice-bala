@@ -41,6 +41,11 @@ import {
 import { SmartPanInput } from './SmartIdentityInputs';
 import { clearValidationHighlights } from '../utils/validationHighlight';
 import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import {
+  cleanAadhaar4,
+  validateOptionalWitnessAadhaar,
+  buildLabeledAadhaarFields
+} from '../utils/aadhaarSummary';
 import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   AgreementValiditySection,
@@ -271,6 +276,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
   // --- PAGE 5: PLAN SELECTION, OPTIONAL WITNESSES & SUMMARY ---
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState<string>('');
+  const [selfSignSecondPartyAadhaarLast4, setSelfSignSecondPartyAadhaarLast4] = useState<string>('');
+  const [w1AadhaarLast4, setW1AadhaarLast4] = useState<string>('');
+  const [w2AadhaarLast4, setW2AadhaarLast4] = useState<string>('');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
 
   const [witness1Name, setWitness1Name] = useState('');
@@ -576,11 +584,44 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         showToast('Please confirm that Witness 2 is above 18+.', 'warning');
         return;
       }
+      if (selectedPlan === 'self_sign') {
+        const w1Err = validateOptionalWitnessAadhaar(
+          w1AadhaarLast4,
+          witness1Name.trim() ? `Witness 1 (${witness1Name.trim()})` : 'Witness 1'
+        );
+        if (w1Err) {
+          showToast(w1Err, 'warning');
+          return;
+        }
+        const w2Err = validateOptionalWitnessAadhaar(
+          w2AadhaarLast4,
+          witness2Name.trim() ? `Witness 2 (${witness2Name.trim()})` : 'Witness 2'
+        );
+        if (w2Err) {
+          showToast(w2Err, 'warning');
+          return;
+        }
+      }
     }
 
-    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
-      showToast('Please enter the last 4 digits of your Aadhaar card.', 'warning');
-      return;
+    const firstPartyAadhaarDisplayName = landlordName || corpCompanyName;
+    const secondPartyAadhaarDisplayName = applicantName || legalBusinessName || proposedTradeName;
+
+    if (selectedPlan === 'self_sign') {
+      if (cleanAadhaar4(selfSignAadhaarLast4).length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of First Party${firstPartyAadhaarDisplayName.trim() ? ` (${firstPartyAadhaarDisplayName.trim()})` : ''} Aadhaar card.`,
+          'warning'
+        );
+        return;
+      }
+      if (cleanAadhaar4(selfSignSecondPartyAadhaarLast4).length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of Second Party${secondPartyAadhaarDisplayName.trim() ? ` (${secondPartyAadhaarDisplayName.trim()})` : ''} Aadhaar card.`,
+          'warning'
+        );
+        return;
+      }
     }
 
     if (selectedPlan === 'online_plus_physical') {
@@ -908,22 +949,29 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
-            fieldEntry(
-              'Aadhaar Having Status',
-              selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
-                ? 'Yes'
-                : 'No',
-              false
-            ),
-            ...(selectedPlan === 'self_sign'
-              ? [
-                  fieldEntry(
-                    'Masked Aadhaar (Last 4 Digits)',
-                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
-                    false
-                  )
-                ]
-              : []),
+            ...(() => {
+              const aadhaarSummary = buildLabeledAadhaarFields({
+                isSelfSign: selectedPlan === 'self_sign',
+                withWitnessSign,
+                isBilateral: true,
+                firstPartyName: landlordName || corpCompanyName,
+                firstPartyLast4: selfSignAadhaarLast4,
+                secondPartyName: applicantName || legalBusinessName || proposedTradeName,
+                secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+                witness1Name,
+                witness1Last4: w1AadhaarLast4,
+                witness2Name,
+                witness2Last4: w2AadhaarLast4
+              });
+              return [
+                fieldEntry(
+                  'Aadhaar Having Status',
+                  aadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
+                  false
+                ),
+                ...aadhaarSummary.fields
+              ];
+            })(),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
@@ -940,6 +988,20 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         }
       ];
 
+      const finalAadhaarSummary = buildLabeledAadhaarFields({
+        isSelfSign: selectedPlan === 'self_sign',
+        withWitnessSign,
+        isBilateral: true,
+        firstPartyName: landlordName || corpCompanyName,
+        firstPartyLast4: selfSignAadhaarLast4,
+        secondPartyName: applicantName || legalBusinessName || proposedTradeName,
+        secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+        witness1Name,
+        witness1Last4: w1AadhaarLast4,
+        witness2Name,
+        witness2Last4: w2AadhaarLast4
+      });
+
       // 1. Gather clean sensitive data for zero-database encryption (zero redundant duplicates)
       const sensitiveData = {
         showStatus: 'Form' as const,
@@ -952,10 +1014,7 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
         clientName: applicantName || landlordName || 'Applicant',
         clientPhone: landlordMobile || '',
         clientEmail: landlordEmail || '',
-        aadhaarHavingStatus:
-          selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
-            ? 'Yes'
-            : 'No',
+        aadhaarHavingStatus: finalAadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
         sections,
 
         isUnilateral: false,
@@ -2235,6 +2294,11 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
               onSelectPlan={setSelectedPlan}
               aadhaarLast4={selfSignAadhaarLast4}
               onAadhaarLast4Change={setSelfSignAadhaarLast4}
+              showSecondPartyAadhaar={true}
+              firstPartyLabelName={landlordName || corpCompanyName}
+              secondPartyLabelName={applicantName || legalBusinessName || proposedTradeName}
+              secondPartyAadhaarLast4={selfSignSecondPartyAadhaarLast4}
+              onSecondPartyAadhaarLast4Change={setSelfSignSecondPartyAadhaarLast4}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
               witnessSection={
@@ -2256,6 +2320,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     address={witness1Address}
                     onAddressChange={setWitness1Address}
                     onAddressDetailsChange={setWitness1AddressDetails}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w1AadhaarLast4}
+                    onAadhaarLast4Change={setW1AadhaarLast4}
                   />
 
                   <WitnessDetailsCard
@@ -2275,6 +2342,9 @@ export const GstNocWizardView: React.FC<GstNocWizardViewProps> = ({
                     address={witness2Address}
                     onAddressChange={setWitness2Address}
                     onAddressDetailsChange={setWitness2AddressDetails}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w2AadhaarLast4}
+                    onAadhaarLast4Change={setW2AadhaarLast4}
                   />
                 </div>
               }

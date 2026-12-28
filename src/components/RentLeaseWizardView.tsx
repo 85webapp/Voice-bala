@@ -43,6 +43,11 @@ import {
   CheckoutBillBreakdown
 } from './CheckoutPlansSection';
 import { UpJurisdictionExecutionSection } from './UpJurisdictionExecutionSection';
+import {
+  cleanAadhaar4,
+  validateOptionalWitnessAadhaar,
+  buildLabeledAadhaarFields
+} from '../utils/aadhaarSummary';
 import { LuckyDiscountPercent } from './TryYourLuckModal';
 import {
   COMPANY_SUBTYPE_OPTIONS,
@@ -466,6 +471,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
 
   const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('online_esign');
   const [selfSignAadhaarLast4, setSelfSignAadhaarLast4] = useState<string>('');
+  const [selfSignSecondPartyAadhaarLast4, setSelfSignSecondPartyAadhaarLast4] = useState<string>('');
+  const [w1AadhaarLast4, setW1AadhaarLast4] = useState<string>('');
+  const [w2AadhaarLast4, setW2AadhaarLast4] = useState<string>('');
   const [withWitnessSign, setWithWitnessSign] = useState<boolean>(false);
   const [luckyDiscountPercent, setLuckyDiscountPercent] = useState<LuckyDiscountPercent | null>(null);
   const [upCourtJurisdiction, setUpCourtJurisdiction] = useState('');
@@ -753,11 +761,46 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         showToast('Please confirm that Witness 2 is above 18+.', 'warning');
         return;
       }
+      if (selectedPlan === 'self_sign') {
+        const w1Err = validateOptionalWitnessAadhaar(
+          w1AadhaarLast4,
+          w1Name.trim() ? `Witness 1 (${w1Name.trim()})` : 'Witness 1'
+        );
+        if (w1Err) {
+          showToast(w1Err, 'warning');
+          return;
+        }
+        const w2Err = validateOptionalWitnessAadhaar(
+          w2AadhaarLast4,
+          w2Name.trim() ? `Witness 2 (${w2Name.trim()})` : 'Witness 2'
+        );
+        if (w2Err) {
+          showToast(w2Err, 'warning');
+          return;
+        }
+      }
     }
 
-    if (selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length !== 4) {
-      showToast('Please enter the last 4 digits of your Aadhaar card.', 'warning');
-      return;
+    const firstPartyAadhaarDisplayName =
+      landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
+        ? authSignatoryName || landlordName
+        : landlordName;
+
+    if (selectedPlan === 'self_sign') {
+      if (cleanAadhaar4(selfSignAadhaarLast4).length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of First Party${firstPartyAadhaarDisplayName.trim() ? ` (${firstPartyAadhaarDisplayName.trim()})` : ''} Aadhaar card.`,
+          'warning'
+        );
+        return;
+      }
+      if (cleanAadhaar4(selfSignSecondPartyAadhaarLast4).length !== 4) {
+        showToast(
+          `Please enter the last 4 digits of Second Party${tenantName.trim() ? ` (${tenantName.trim()})` : ''} Aadhaar card.`,
+          'warning'
+        );
+        return;
+      }
     }
 
     if (selectedPlan === 'online_plus_physical') {
@@ -1227,22 +1270,32 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                 ]
               : []),
             fieldEntry('Selected Plan', getPlanDisplayLabel(selectedPlan), false),
-            fieldEntry(
-              'Aadhaar Having Status',
-              selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
-                ? 'Yes'
-                : 'No',
-              false
-            ),
-            ...(selectedPlan === 'self_sign'
-              ? [
-                  fieldEntry(
-                    'Masked Aadhaar (Last 4 Digits)',
-                    `XXXX XXXX - ${selfSignAadhaarLast4}`,
-                    false
-                  )
-                ]
-              : []),
+            ...(() => {
+              const aadhaarSummary = buildLabeledAadhaarFields({
+                isSelfSign: selectedPlan === 'self_sign',
+                withWitnessSign,
+                isBilateral: true,
+                firstPartyName:
+                  landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
+                    ? authSignatoryName || landlordName
+                    : landlordName,
+                firstPartyLast4: selfSignAadhaarLast4,
+                secondPartyName: tenantName,
+                secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+                witness1Name: w1Name,
+                witness1Last4: w1AadhaarLast4,
+                witness2Name: w2Name,
+                witness2Last4: w2AadhaarLast4
+              });
+              return [
+                fieldEntry(
+                  'Aadhaar Having Status',
+                  aadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
+                  false
+                ),
+                ...aadhaarSummary.fields
+              ];
+            })(),
             ...(selectedPlan === 'online_plus_physical'
               ? [
                   ...buildAddressAnnotatedFields(
@@ -1259,6 +1312,23 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         }
       ];
 
+      const finalAadhaarSummary = buildLabeledAadhaarFields({
+        isSelfSign: selectedPlan === 'self_sign',
+        withWitnessSign,
+        isBilateral: true,
+        firstPartyName:
+          landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
+            ? authSignatoryName || landlordName
+            : landlordName,
+        firstPartyLast4: selfSignAadhaarLast4,
+        secondPartyName: tenantName,
+        secondPartyLast4: selfSignSecondPartyAadhaarLast4,
+        witness1Name: w1Name,
+        witness1Last4: w1AadhaarLast4,
+        witness2Name: w2Name,
+        witness2Last4: w2AadhaarLast4
+      });
+
       // 1. Gather clean sensitive data for client-side encryption (zero redundant duplicates)
       const sensitiveData = {
         showStatus: 'Form' as const,
@@ -1271,10 +1341,7 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
         clientName: landlordName || 'Applicant',
         clientPhone: landlordMobile || '',
         clientEmail: landlordEmail || '',
-        aadhaarHavingStatus:
-          selectedPlan === 'self_sign' && selfSignAadhaarLast4.replace(/\D/g, '').length === 4
-            ? 'Yes'
-            : 'No',
+        aadhaarHavingStatus: finalAadhaarSummary.hasAnyAadhaar ? 'Yes' : 'No',
         sections,
 
         isUnilateral: false,
@@ -3576,6 +3643,15 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
               onSelectPlan={setSelectedPlan}
               aadhaarLast4={selfSignAadhaarLast4}
               onAadhaarLast4Change={setSelfSignAadhaarLast4}
+              showSecondPartyAadhaar={true}
+              firstPartyLabelName={
+                landlordEntityType !== 'Individual' && landlordEntityType !== 'Joint Owners'
+                  ? authSignatoryName || landlordName
+                  : landlordName
+              }
+              secondPartyLabelName={tenantName}
+              secondPartyAadhaarLast4={selfSignSecondPartyAadhaarLast4}
+              onSecondPartyAadhaarLast4Change={setSelfSignSecondPartyAadhaarLast4}
               withWitnessSign={withWitnessSign}
               onToggleWitnessSign={setWithWitnessSign}
               witnessSection={
@@ -3597,6 +3673,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     address={w1Address}
                     onAddressChange={setW1Address}
                     onAddressDetailsChange={setW1AddressDetails}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w1AadhaarLast4}
+                    onAadhaarLast4Change={setW1AadhaarLast4}
                   />
 
                   <WitnessDetailsCard
@@ -3616,6 +3695,9 @@ export const RentLeaseWizardView: React.FC<RentLeaseWizardViewProps> = ({
                     address={w2Address}
                     onAddressChange={setW2Address}
                     onAddressDetailsChange={setW2AddressDetails}
+                    showAadhaarLast4={selectedPlan === 'self_sign'}
+                    aadhaarLast4={w2AadhaarLast4}
+                    onAadhaarLast4Change={setW2AadhaarLast4}
                   />
                 </div>
               }

@@ -13,12 +13,6 @@ import {
   processOrdersMetadata,
   processOrdersOpsRequest
 } from './lib/consentOrderServer.ts';
-import {
-  handlePhotoUploadConfig,
-  handleSignedPhotoUpload,
-  handlePhotoLink,
-  handlePhotoSignedUrl
-} from './lib/signedPhotoUpload.ts';
 
 dotenv.config();
 
@@ -34,15 +28,8 @@ const port = Number.isFinite(cliPort) && cliPort > 0
     ? Number(process.env.PORT || 3000)
     : 3000;
 
-app.get('/api/photos/config', handlePhotoUploadConfig);
-app.post('/api/photos/signed-upload', handleSignedPhotoUpload);
-
 app.use('/api/website-b/relay', express.json({ limit: '10mb' }));
 app.use(express.json({ limit: '32kb' }));
-
-app.post('/api/photos/link', handlePhotoLink);
-app.get('/api/photos/signed-url', handlePhotoSignedUrl);
-app.post('/api/photos/signed-url', handlePhotoSignedUrl);
 
 // Initialize Google GenAI
 const apiKey = process.env.GEMINI_API_KEY || '';

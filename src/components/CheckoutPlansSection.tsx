@@ -21,6 +21,12 @@ interface CheckoutPlansSectionProps {
   onToggleWitnessSign: (enabled: boolean) => void;
   aadhaarLast4?: string;
   onAadhaarLast4Change?: (digits: string) => void;
+  showSecondPartyAadhaar?: boolean;
+  firstPartyLabelName?: string;
+  secondPartyLabelName?: string;
+  secondPartyAadhaarLast4?: string;
+  onSecondPartyAadhaarLast4Change?: (digits: string) => void;
+  firstPartyAadhaarSourceHint?: string;
   witnessSection?: React.ReactNode;
   shippingSection?: React.ReactNode;
   standaloneCards?: boolean;
@@ -34,11 +40,18 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
   onToggleWitnessSign,
   aadhaarLast4: controlledAadhaarLast4,
   onAadhaarLast4Change,
+  showSecondPartyAadhaar = false,
+  firstPartyLabelName,
+  secondPartyLabelName,
+  secondPartyAadhaarLast4: controlledSecondAadhaarLast4,
+  onSecondPartyAadhaarLast4Change,
+  firstPartyAadhaarSourceHint,
   witnessSection,
   shippingSection,
   standaloneCards = false
 }) => {
   const [internalAadhaarLast4, setInternalAadhaarLast4] = useState('');
+  const [internalSecondAadhaarLast4, setInternalSecondAadhaarLast4] = useState('');
   const aadhaarLast4 =
     controlledAadhaarLast4 !== undefined ? controlledAadhaarLast4 : internalAadhaarLast4;
   const setAadhaarLast4 = (raw: string) => {
@@ -49,8 +62,22 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
       setInternalAadhaarLast4(clean);
     }
   };
+  const secondPartyAadhaarLast4 =
+    controlledSecondAadhaarLast4 !== undefined
+      ? controlledSecondAadhaarLast4
+      : internalSecondAadhaarLast4;
+  const setSecondPartyAadhaarLast4 = (raw: string) => {
+    const clean = raw.replace(/\D/g, '').slice(0, 4);
+    if (onSecondPartyAadhaarLast4Change) {
+      onSecondPartyAadhaarLast4Change(clean);
+    } else {
+      setInternalSecondAadhaarLast4(clean);
+    }
+  };
   const { planSummaries, rule } = pricing;
   const isSelfSign = selectedPlan === 'self_sign';
+  const cleanFirstName = (firstPartyLabelName || '').trim();
+  const cleanSecondName = (secondPartyLabelName || '').trim();
 
   const plans: Array<{
     id: CheckoutPlanId;
@@ -193,25 +220,53 @@ export const CheckoutPlansSection: React.FC<CheckoutPlansSectionProps> = ({
         })}
       </div>
 
-      {/* Masked Last 4 Digits of Aadhaar (Shown on Self-Sign / Draft + Stamp Only across ALL forms) */}
+      {/* Masked Last 4 Digits of Aadhaar (Shown ONLY on Self-Sign / Without e-Sign) */}
       {isSelfSign && (
-        <div className="mt-2 p-4 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] space-y-2.5 animate-fadeIn">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <label className="block text-xs sm:text-sm font-bold text-slate-900">
-              Enter your last 4 digits of Aadhaar card{' '}
-              <span className="text-red-500 font-bold">*</span>
-            </label>
-            <span className="text-[11px] font-semibold text-[#15803d]">
-              Only last 4 digits required
-            </span>
+        <div className="mt-2 p-4 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] space-y-4 animate-fadeIn">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="block text-xs sm:text-sm font-bold text-slate-900">
+                First Party{cleanFirstName ? ` (${cleanFirstName})` : ''} — Aadhaar Card (Last 4
+                Digits) <span className="text-red-500 font-bold">*</span>
+              </label>
+              <span className="text-[11px] font-semibold text-[#15803d]">
+                Only last 4 digits required
+              </span>
+            </div>
+            <MaskedAadhaarLast4Input
+              value={aadhaarLast4}
+              onValueChange={setAadhaarLast4}
+              accentColor="green"
+              validationKey="first party aadhaar last 4 digits"
+              ariaLabel={`First Party${cleanFirstName ? ` ${cleanFirstName}` : ''} last 4 digits of Aadhaar card`}
+            />
+            {firstPartyAadhaarSourceHint && (
+              <p className="text-[11px] font-medium text-[#15803d]">
+                {firstPartyAadhaarSourceHint}
+              </p>
+            )}
           </div>
-          <MaskedAadhaarLast4Input
-            value={aadhaarLast4}
-            onValueChange={setAadhaarLast4}
-            accentColor="green"
-            validationKey="last 4 digits of aadhaar card"
-            ariaLabel="Last 4 digits of Aadhaar card"
-          />
+
+          {showSecondPartyAadhaar && (
+            <div className="pt-3 border-t border-[#bbf7d0] space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="block text-xs sm:text-sm font-bold text-slate-900">
+                  Second Party{cleanSecondName ? ` (${cleanSecondName})` : ''} — Aadhaar Card (Last
+                  4 Digits) <span className="text-red-500 font-bold">*</span>
+                </label>
+                <span className="text-[11px] font-semibold text-[#15803d]">
+                  Only last 4 digits required
+                </span>
+              </div>
+              <MaskedAadhaarLast4Input
+                value={secondPartyAadhaarLast4}
+                onValueChange={setSecondPartyAadhaarLast4}
+                accentColor="green"
+                validationKey="second party aadhaar last 4 digits"
+                ariaLabel={`Second Party${cleanSecondName ? ` ${cleanSecondName}` : ''} last 4 digits of Aadhaar card`}
+              />
+            </div>
+          )}
         </div>
       )}
 

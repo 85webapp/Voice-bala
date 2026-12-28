@@ -3,6 +3,7 @@ import { AddressData, AddressFieldGroup } from './AddressFieldGroup';
 import { useExampleDetails } from '../hooks/useExampleDetails';
 import { CircleIndicator, optionCardClass } from './OptionControl';
 import { OptionalWord } from './TopicHeader';
+import { MaskedAadhaarLast4Input } from './SmartIdentityInputs';
 
 interface WitnessDetailsCardProps {
   witnessNumber: 1 | 2;
@@ -22,6 +23,9 @@ interface WitnessDetailsCardProps {
   onAddressChange: (val: string) => void;
   onAddressDetailsChange?: (details: AddressData) => void;
   highlightOptionalWord?: boolean;
+  showAadhaarLast4?: boolean;
+  aadhaarLast4?: string;
+  onAadhaarLast4Change?: (digits: string) => void;
 }
 
 export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
@@ -41,7 +45,10 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
   address,
   onAddressChange,
   onAddressDetailsChange,
-  highlightOptionalWord = false
+  highlightOptionalWord = false,
+  showAadhaarLast4 = false,
+  aadhaarLast4 = '',
+  onAadhaarLast4Change
 }) => {
   const { getPlaceholder } = useExampleDetails();
 
@@ -138,6 +145,27 @@ export const WitnessDetailsCard: React.FC<WitnessDetailsCardProps> = ({
         required
         highlightOptionalWord={highlightOptionalWord}
       />
+
+      {showAadhaarLast4 && (
+        <div className="pt-1 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="block text-[11px] font-bold text-slate-700">
+              Aadhaar Card (Last 4 Digits) <OptionalWord highlight={highlightOptionalWord} />
+            </label>
+            <span className="text-[10px] font-medium text-slate-500">
+              Optional · Leave blank if not available
+            </span>
+          </div>
+          <MaskedAadhaarLast4Input
+            value={aadhaarLast4}
+            onValueChange={(digits) => onAadhaarLast4Change?.(digits)}
+            accentColor="blue"
+            required={false}
+            validationKey={`witness ${witnessNumber} aadhaar last 4 digits`}
+            ariaLabel={`Witness ${witnessNumber}${name.trim() ? ` ${name.trim()}` : ''} last 4 digits of Aadhaar card (optional)`}
+          />
+        </div>
+      )}
 
       {/* Mandatory Age Confirmation Box */}
       <div>
