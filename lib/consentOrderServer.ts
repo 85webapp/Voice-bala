@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import CryptoJS from 'crypto-js';
-import { linkPhotoWithSiteTwo } from './signedPhotoUpload.ts';
+import { linkPhotoWithSiteTwo } from './signedPhotoUpload.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -994,10 +994,24 @@ function unwrapErrorCauseChain(err: any): {
   return { name, code, message, causeCode, causeMessage };
 }
 
+function getWebsiteBRelayTimeoutMs(): number {
+  const raw = readFirstEnv(['WEBSITE_B_TIMEOUT_MS']);
+  if (raw) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 15_000) {
+      return Math.min(Math.floor(parsed), 55_000);
+    }
+  }
+  return 50_000;
+}
+
 function isTransientRelayFetchError(err: any): boolean {
   const info = unwrapErrorCauseChain(err);
-  const combined = `${info.code} ${info.causeCode} ${info.message} ${info.causeMessage}`.toUpperCase();
+  const combined = `${info.name} ${info.code} ${info.causeCode} ${info.message} ${info.causeMessage}`.toUpperCase();
   return (
+    combined.includes('TIMEOUTERROR') ||
+    combined.includes('UND_ERR_HEADERS_TIMEOUT') ||
+    combined.includes('UND_ERR_BODY_TIMEOUT') ||
     combined.includes('ECONNRESET') ||
     combined.includes('EAI_AGAIN') ||
     combined.includes('ETIMEDOUT') ||
@@ -1006,7 +1020,11 @@ function isTransientRelayFetchError(err: any): boolean {
   );
 }
 
-function describeRelayFetchError(err: any, targetUrl: string): {
+function describeRelayFetchError(
+  err: any,
+  targetUrl: string,
+  timeoutBudgetMs = 50_000
+): {
   publicMessage: string;
   logContext: Record<string, string>;
 } {
@@ -1023,9 +1041,10 @@ function describeRelayFetchError(err: any, targetUrl: string): {
   const effectiveCode = info.causeCode || info.code;
   const effectiveMsg = info.causeMessage || info.message;
 
+  const timeoutSec = Math.round(timeoutBudgetMs / 1000);
   let publicMessage = `Failed to reach Website B (${targetHost})`;
   if (info.name === 'TimeoutError' || info.name === 'AbortError' || effectiveCode === 'UND_ERR_HEADERS_TIMEOUT' || effectiveCode === 'UND_ERR_CONNECT_TIMEOUT') {
-    publicMessage = `Request to Website B (${targetHost}) timed out after 15s`;
+    publicMessage = `Request to Website B (${targetHost}) timed out after ${timeoutSec}s`;
   } else if (effectiveCode || (effectiveMsg && effectiveMsg.toLowerCase() !== 'fetch failed')) {
     const parts = [effectiveCode, effectiveMsg].filter(Boolean).join(': ');
     publicMessage = `Website B connection error on ${targetHost} (${parts})`;
@@ -1095,24 +1114,30 @@ function describeRelayFetchError(err: any, targetUrl: string): {
       };
     }
 
+    const totalTimeoutBudgetMs = getWebsiteBRelayTimeoutMs();
+    const relayDeadlineMs = Date.now() + totalTimeoutBudgetMs;
+    const firstAttemptTimeoutMs = Math.min(35_000, totalTimeoutBudgetMs);
+
     let upstreamRes: Response;
     try {
       upstreamRes = await fetch(targetParsed.toString(), {
         method: 'POST',
         headers: outboundHeaders,
         body: outboundBody,
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(firstAttemptTimeoutMs)
       });
     } catch (firstErr: any) {
-      if (!isTransientRelayFetchError(firstErr)) {
+      const remainingMs = relayDeadlineMs - Date.now();
+      if (!isTransientRelayFetchError(firstErr) || remainingMs < 8_000) {
         throw firstErr;
       }
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 500));
+      const retryTimeoutMs = Math.min(35_000, Math.max(8_000, relayDeadlineMs - Date.now()));
       upstreamRes = await fetch(targetParsed.toString(), {
         method: 'POST',
         headers: outboundHeaders,
         body: outboundBody,
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(retryTimeoutMs)
       });
     }
 
@@ -1159,7 +1184,7 @@ function describeRelayFetchError(err: any, targetUrl: string): {
       }
     };
   } catch (err: any) {
-    const diagnosed = describeRelayFetchError(err, targetUrl);
+    const diagnosed = describeRelayFetchError(err, targetUrl, getWebsiteBRelayTimeoutMs());
     console.error('[Website B Relay Fetch Error]:', diagnosed.logContext);
     return {
       statusCode: 502,

@@ -6,6 +6,10 @@ import {
   sendVercelJson
 } from '../../lib/consentOrderServer.js';
 
+export const config = {
+  maxDuration: 60
+};
+
 export default async function handler(req: VercelRequest, res: ServerResponse) {
   if (req.method !== 'POST') {
     sendVercelJson(res, 405, { success: false, error: 'Method Not Allowed' });
